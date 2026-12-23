@@ -316,6 +316,10 @@ ssh -t zap@sparky "sudo systemctl restart voice"
 ssh -t zap@sparky "journalctl -u voice -f"
 ```
 
+**The log can't fill the card.** Raspberry Pi OS keeps it in memory, and drops the oldest
+entries. The limit is about 8 MB on a Zero 2 W. A reboot clears it, but restarting the
+service doesn't.
+
 **Don't also start it by hand.** Only one copy can use the microphone, button and light.
 Stop the service first:
 
