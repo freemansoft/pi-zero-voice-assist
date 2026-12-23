@@ -60,7 +60,7 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 ## What stays on the Pi
 
 The Pi handles simple requests without Google. That is quicker, and works when Google is
-busy. Ask "What commands stay private?" for a summary.
+busy. Ask "What can you do locally?" for a summary.
 
 | Request | For example | What is sent |
 |---|---|---|
@@ -70,6 +70,7 @@ busy. Ask "What commands stay private?" for a summary.
 | Time and date | "What time is it?", "What day is today?" | Nothing |
 | Device status | "How hot are you?", "What is your status?" | Nothing |
 | Its own setup | "What Whisper model are you using?", "How long did that take?" | Nothing |
+| What it heard | "What did you hear?", "Say that again" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
 
@@ -78,9 +79,23 @@ busy. Ask "What commands stay private?" for a summary.
 - **The log** stays on the Pi. It includes the text of your requests.
 - **Google** may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
-- **Follow-ups** work too, such as "And tomorrow?" or "Do it again".
+- **Follow-ups** work too, such as "And tomorrow?" after the weather.
 - **Gemini doesn't know** about requests that the Pi handled.
 - **If the Pi can't do one,** such as an unknown place, it asks Gemini.
+
+### Check what it heard
+
+Use this to tell a mishearing from a poor answer:
+
+| Ask | What happens |
+|---|---|
+| "What did you hear?" or "What was my last request?" | It says your last request back, and whether the Pi or Google handled it |
+| "Say that again" or "What did you say?" | It repeats its last answer. Nothing is done again |
+| "Do it again" | It repeats the last action, such as flashing the light |
+
+It only remembers the last request, and forgets it at a restart. The
+[log](#now-that-it-is-a-service) has older ones. This doesn't work with
+`--destination gemini-only`.
 
 ### Ask about its setup
 

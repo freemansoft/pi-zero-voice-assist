@@ -19,6 +19,7 @@ def SETUP(about):
     return "get_setup", {"about": about}
 
 
+HEARD, ANSWER = ("recall", {"what": "request"}), ("recall", {"what": "answer"})
 SAY = "say", {"text": commands.SUMMARY}
 
 
@@ -75,7 +76,10 @@ LOCAL = {
     "How long did that take?": SETUP("timing"), "What was the response time?": SETUP("timing"),
     "How are you set up?": SETUP("all"), "Tell me about your setup.": SETUP("all"), "What models are you running?": SETUP("all"),
     "What commands stay local?": SAY, "What commands stay private?": SAY, "Which commands stay private": SAY,
-    "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
+    "What did you hear?": HEARD, "What did you just hear?": HEARD, "What was my last request?": HEARD,
+    "Repeat the previous request.": HEARD, "What did I say?": HEARD, "Hey Jarvis, can you repeat my last request, please?": HEARD,
+    "Say that again.": ANSWER, "Repeat that.": ANSWER, "What did you say?": ANSWER, "Could you say that again, please?": ANSWER,
+    "What can you do locally?": SAY, "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
     "What's the weather for tomorrow?": forecast("tomorrow"), "How's the weather for Saturday?": forecast("saturday"),
     "What's the weather in Paris for tomorrow?": forecast("tomorrow", "paris"), "What's the weather for Boston?": forecast("now", "boston"),
     "Turn up the volume to 20": ("set_volume", {"percent": 20}),
@@ -95,6 +99,7 @@ GEMINI = [
     "Cancel timer for 5 minutes", "Reset timer for 5 minutes", "Set a timer for 5 minutes and 10 minutes.",
     "How hot is it in here?", "What's the temperature in Celsius?", "How hot is it in July?", "How cold is it in space?",
     "What is the temperature for baking bread?", "What's the weather for Christmas?",
+    "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did he say?",
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 
@@ -141,7 +146,7 @@ class LocalTest(unittest.TestCase):
     def test_commands_only_use_real_tools(self):
         declared = {d["name"]: d.get("parameters", {}).get("properties", {}) for d in tools.DECLARATIONS}
         for name, args, pattern in local.PATTERNS:
-            if name != "say":
+            if name not in ("say", "recall"):
                 used = {local.SLOTS[group.rsplit("_", 1)[0]][1] for group in pattern.groupindex}
                 self.assertLessEqual(used | set(args), set(declared[name]), pattern.pattern)
 
@@ -156,6 +161,35 @@ class LocalTest(unittest.TestCase):
             self.ask("What's the weather in Paris?")
             self.ask(text)
         self.assertEqual(self.passed_on, ["For real?", "In English?", "For how long?", "In total?"])
+
+    def test_what_was_heard(self):
+        self.assertIn("haven't heard", self.ask("What did you hear?"))
+        self.ask("Turn the light on.")
+        for _ in range(2):  # asking is not itself a request
+            self.assertEqual(self.ask("What did you hear?"), "I heard: Turn the light on. I handled it myself.")
+        self.ask("Why is this guy blue")
+        self.assertEqual(self.ask("What was my last request?"), "I heard: Why is this guy blue. I sent it to Google.")
+        self.ask("What's the weather in Nowhere?")  # which fails here first
+        self.assertIn("I sent it to Google.", self.ask("What did you hear?"))
+        self.assertEqual(len(self.passed_on), 2)
+
+    def test_last_answer_is_said_without_doing_it_again(self):
+        self.ask("Flash the light twice.")
+        self.assertEqual(self.ask("Say that again."), "Did flash led.")
+        self.assertEqual(len(self.tools.calls), 1)
+        self.ask("Do it again.")
+        self.assertEqual(len(self.tools.calls), 2)
+        self.ask("Tell me a joke.")
+        self.assertEqual((self.ask("Repeat that."), self.passed_on), ("From Gemini.", ["Tell me a joke."]))
+
+    def test_last_answer_can_be_an_error(self):
+        def fail(_):
+            raise local.SpokenError("Google is busy.")
+        self.ask.other = fail
+        with self.assertRaises(local.SpokenError):
+            self.ask("Tell me a joke.")
+        self.assertEqual(self.ask("What did you say?"), "Google is busy.")
+        self.assertIn("I sent it to Google.", self.ask("What did you hear?"))
 
     def test_again(self):
         self.ask("Flash the light twice.")

@@ -15,6 +15,7 @@ those. The whole request has to match. Anything else goes to Gemini.
 """
 
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
+           "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
            "Everything else you ask goes to Google, as text.")
 
@@ -166,12 +167,29 @@ COMMANDS = [
     ]),
     ("set_home", {}, ["(set|change) [my] home [town|city] to {place}"]),
 
+    # The last request and answer. "recall" is not a tool: local.py remembers them.
+    ("recall", {"what": "request"}, [
+        "what did you [just] (hear|think i said|think i asked|hear me say)",
+        "what did i [just] (say|ask|ask you|say to you)",
+        "what (is|was) (my|the) (last|previous) (request|question|command)",
+        "(repeat|read back|say) (my|the) (last|previous) (request|question|command)",
+        "(repeat|read back) (what i said|what you heard|what i asked)",
+    ]),
+    ("recall", {"what": "answer"}, [
+        "(say|repeat) (that|it) [again]",
+        "repeat (yourself|what you said)",
+        "what did you [just] say",
+        "what (is|was) your (last|previous) (answer|reply)",
+        "(repeat|say) (your|the) (last|previous) (answer|reply) [again]",
+    ]),
+
     # What is handled here. "say" is not a tool: the text is spoken as it is.
     ("say", {"text": SUMMARY}, [
         "(what|which) (commands|requests|questions|things) (stay|are|are kept) (local|private|on sparky|on the device|here)",
         "what stays (local|private|on sparky|on the device|here)",
         "(what|which) (commands|requests|questions|things) (do not|never) (go to|leave|use) (google|gemini|sparky|the device)",
         "what can you do without (google|gemini|the internet)",
+        "what can you (do|handle) (locally|privately|yourself|by yourself)",
         "(what|which) (commands|requests|questions|things) can you (do|handle) (locally|privately|yourself)",
     ]),
 ]

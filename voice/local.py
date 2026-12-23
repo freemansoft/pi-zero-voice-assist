@@ -11,7 +11,7 @@ import re
 import sys
 
 from commands import COMMANDS, WORDS
-from gemini import speakable
+from gemini import SpokenError, speakable
 from weather import WEEKDAYS
 
 UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
@@ -159,13 +159,39 @@ class LocalFirst:
         self.tools = tools
         self.other = other
         self.last = None  # the last request, if it was handled here
+        # For "what did you hear?" and "say that again". Only kept in memory.
+        self.heard = self.handled_by = self.answer = ""
 
     def __call__(self, text: str) -> str:
         calls = understand(text) or self.follow_up(text)
+        if calls and all(name == "recall" for name, _ in calls):
+            # Not a request in itself, so that asking twice gives the same answer.
+            self.answer = " ".join(self.recall(**args) for _, args in calls)
+            print("Local: recall", flush=True)
+            return self.answer
+        self.heard, self.handled_by = text, "I handled it myself."
+        self.answer = "I couldn't get a reply."  # unless there is one
+        try:
+            self.answer = self.handle(text, calls)
+        except SpokenError as error:
+            self.answer = str(error)
+            raise
+        return self.answer
+
+    def recall(self, what: str) -> str:
+        if not self.heard:
+            return "I haven't heard a request since I started."
+        if what == "answer":
+            return self.answer
+        end = "" if self.heard[-1] in ".?!" else "."
+        return speakable(f"I heard: {self.heard}{end} {self.handled_by}")
+
+    def handle(self, text: str, calls: list | None) -> str:
         said = []
         for name, args in calls or []:
             try:
-                said.append(args["text"] if name == "say" else self.tools.call(name, args))
+                said.append(args["text"] if name == "say" else self.recall(**args) if name == "recall"
+                            else self.tools.call(name, args))
             except Exception as error:
                 print(f"Local: {name}({json.dumps(args)}) failed: {error}", file=sys.stderr, flush=True)
                 if not said:
@@ -176,6 +202,7 @@ class LocalFirst:
             self.last = calls
             return speakable(" ".join(said))
         self.last = None
+        self.handled_by = "I sent it to Google."
         return self.other(text)
 
     def follow_up(self, text: str) -> list | None:
@@ -183,7 +210,7 @@ class LocalFirst:
         if not self.last:
             return None
         text = tidy(text)
-        if re.fullmatch(r"(?:do (?:it|that) )?(?:again|once more)|repeat that|say that again", text):
+        if re.fullmatch(r"(?:do (?:it|that) )?(?:again|once more)", text):
             return self.last
         name, args = self.last[-1]
         m = re.fullmatch(rf"(?:and |what about |how about )*(?:(?P<when>{WHEN})|in (?P<place>{PLACE}))", text)
