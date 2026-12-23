@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Tests that need no Pi hardware: python3 -m unittest discover tests"""
+import array
+import io
+import sys
+import unittest
+import wave
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import voice_loop  # noqa: E402
+
+
+class FakeWhisper:
+    def __init__(self, text):
+        self.text = text
+
+    def transcribe(self, wav):
+        return voice_loop.clean_transcript(self.text)
+
+
+class VoiceLoopTest(unittest.TestCase):
+    def test_sound_labels_are_not_speech(self):
+        for text in ("", " [BLANK_AUDIO]\n", "(wind blowing)", " ... ", " You\n", "you."):
+            self.assertEqual(voice_loop.clean_transcript(text), "")
+
+    def test_speech_is_kept_on_one_line(self):
+        self.assertEqual(voice_loop.clean_transcript(" Hello\n there. [MUSIC]"), "Hello there.")
+
+    def test_sentences_with_you_are_kept(self):
+        self.assertEqual(voice_loop.clean_transcript("Who are you?"), "Who are you?")
+
+    def test_wav_format_with_odd_trailing_byte(self):
+        with wave.open(io.BytesIO(voice_loop.to_wav(b"\0" * 3201))) as w:
+            self.assertEqual((w.getframerate(), w.getnchannels(), w.getnframes()), (16000, 1, 1600))
+
+    def test_quiet_speech_is_boosted_despite_offset_and_click(self):
+        quiet = array.array("h", [9 + (400 if i % 2 else -400) for i in range(16000)])
+        quiet[100] = 32000  # button click
+        louder, gain = voice_loop.boost(quiet.tobytes())
+        self.assertAlmostEqual(gain, 40, delta=1)
+        self.assertAlmostEqual(max(array.array("h", louder)[200:]), 16000, delta=400)
+
+    def test_boost_is_capped_and_never_lowers_or_overflows(self):
+        self.assertEqual(voice_loop.boost(array.array("h", [1, -1] * 800).tobytes())[1], voice_loop.MAX_BOOST)
+        self.assertEqual(voice_loop.boost(array.array("h", [32767, -32768] * 800).tobytes())[1], 1.0)
+        self.assertEqual(voice_loop.boost(b""), (b"", 1.0))
+
+    def test_text_goes_to_destination(self):
+        self.assertEqual(voice_loop.answer(FakeWhisper(" Hi."), b"", voice_loop.DESTINATIONS["echo"](None)),
+                         "You said: Hi.")
+
+    def test_silence_never_reaches_destination(self):
+        reply = voice_loop.answer(FakeWhisper("[BLANK_AUDIO]"), b"", self.fail)
+        self.assertIn("didn't catch", reply)
+
+    def test_false_alarm_says_nothing(self):
+        self.assertEqual(voice_loop.answer(FakeWhisper("Hey Jarvis."), b"", self.fail, lambda text: ""), "")
+
+    def test_failing_destination_gives_a_spoken_error(self):
+        def broken(_):
+            raise OSError("no network")
+        self.assertIn("couldn't get a reply", voice_loop.answer(FakeWhisper("Hi."), b"", broken))
+
+
+if __name__ == "__main__":
+    unittest.main()

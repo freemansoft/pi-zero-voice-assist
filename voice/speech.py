@@ -1,0 +1,155 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Speaking: a Piper neural voice if it is installed, otherwise Flite."""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import wave
+from pathlib import Path
+
+from listening import AUDIO_DEVICE
+from volume import Volume
+
+PIPER_VOICE = Path.home() / "voice" / "models" / "en_US-lessac-low.onnx"
+
+# Sentences longer than this are made in pieces, split at commas. Speech starts
+# sooner, and Piper needs less memory at once.
+LONG_SENTENCE = 60
+SHORTEST_PIECE = 20
+# The first sentence is split sooner, because the listener is waiting for it.
+LONG_FIRST = 30
+SHORTEST_FIRST = 10
+
+volume = Volume()
+in_use = threading.Lock()  # Piper can only make one thing at a time
+piper = None  # the loaded voice, or None to use Flite
+
+
+def load_piper(model: Path = PIPER_VOICE) -> None:
+    """Load the Piper voice, which takes several seconds the first time."""
+    global piper
+    start = time.monotonic()
+    try:
+        import onnxruntime
+        from piper_tts import PiperVoice
+        from piper_tts.config import PiperConfig
+
+        config = PiperConfig.from_dict(json.loads(Path(f"{model}.json").read_text(encoding="utf-8")))
+        mapped = model.with_suffix(".ort")
+        if not mapped.exists() or mapped.stat().st_mtime < model.stat().st_mtime:
+            print("Preparing the voice. This happens once.", flush=True)
+            # In its own process, so that the memory it needs is given back.
+            subprocess.run([sys.executable, __file__, str(model), str(mapped)], check=True)
+        # Made here and not by PiperVoice.load(), to set the options. The weights
+        # are used straight from the file, which halves the memory that is held,
+        # and idle threads do not slow Whisper.
+        options = onnxruntime.SessionOptions()
+        options.enable_cpu_mem_arena = False
+        for name in ("use_memory_mapped_ort_model", "use_ort_model_bytes_for_initializers", "disable_prepacking"):
+            options.add_session_config_entry(f"session.{name}", "1")
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        session = onnxruntime.InferenceSession(str(mapped), sess_options=options, providers=["CPUExecutionProvider"])
+        voice = PiperVoice(session=session, config=config, download_dir=model.parent)
+        list(voice.synthesize("Ready."))  # the first use is slow
+    except Exception as error:  # any problem must leave a voice that works
+        print(f"No Piper voice, using Flite: {error}", flush=True)
+        return
+    piper = voice
+    print(f"Loaded {model.stem} in {time.monotonic() - start:.1f} s", flush=True)
+
+
+def prepare(model: str, mapped: str) -> None:
+    """Save the voice in the format that can be used straight from the file."""
+    import onnxruntime
+    part = Path(f"{mapped}.part")
+    options = onnxruntime.SessionOptions()
+    options.add_session_config_entry("session.save_model_format", "ORT")
+    options.optimized_model_filepath = str(part)
+    onnxruntime.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
+    part.replace(mapped)
+
+
+def pieces(text: str) -> list[str]:
+    """Split text into sentences, and long sentences at commas."""
+    result = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        longest, shortest = (LONG_SENTENCE, SHORTEST_PIECE) if result else (LONG_FIRST, SHORTEST_FIRST)
+        if len(sentence) <= longest:
+            result.append(sentence)
+            continue
+        piece = ""
+        for part in re.split(r"(?<=[,;:])\s+", sentence):
+            piece = f"{piece} {part}".strip()
+            if len(piece) >= shortest:
+                result.append(piece)
+                piece = ""
+        if piece:  # too short to stand alone
+            result[-1:] = [f"{result[-1]} {piece}"] if result else [piece]
+    return [r for r in result if r]
+
+
+def warm_up() -> None:
+    """Get Piper ready while something else is being waited for.
+
+    Whisper pushes it out of memory, and reading it back delays the reply.
+    """
+    def run():
+        with in_use:
+            try:
+                list(piper.synthesize("Ready."))
+            except Exception as error:  # speak() deals with a broken voice
+                print(f"Piper warm-up failed: {error}", file=sys.stderr, flush=True)
+    if piper:
+        threading.Thread(target=run, daemon=True).start()
+
+
+def speak(text: str) -> None:
+    if piper:
+        with in_use:
+            if speak_with_piper(text):
+                return
+    speak_with_flite(text)
+
+
+def speak_with_piper(text: str) -> bool:
+    """Play each piece as soon as it is made. False if nothing was played."""
+    start = time.monotonic()
+    player = None
+    try:
+        for sentence in (made for piece in pieces(text) for made in piper.synthesize(piece)):
+            if player is None:
+                print(f"Speaking after {time.monotonic() - start:.1f} s", flush=True)
+                player = subprocess.Popen(
+                    ["aplay", "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE",
+                     "-r", str(sentence.sample_rate), "-c", "1"], stdin=subprocess.PIPE)
+            player.stdin.write(volume.apply(sentence.audio_int16_bytes))
+            player.stdin.flush()
+    except Exception as error:
+        print(f"Piper failed: {error}", file=sys.stderr, flush=True)
+    finally:
+        if player:
+            try:
+                player.stdin.close()
+            except BrokenPipeError:
+                pass
+            player.wait()
+    return player is not None and player.returncode == 0
+
+
+def speak_with_flite(text: str) -> None:
+    with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
+        subprocess.run(["flite", "-voice", "slt", "-t", text, "-o", wav.name], check=True)
+        with wave.open(wav.name) as made:
+            settings, pcm = made.getparams(), made.readframes(made.getnframes())
+        with wave.open(wav.name, "wb") as scaled:
+            scaled.setparams(settings)
+            scaled.writeframes(volume.apply(pcm))
+        subprocess.run(["aplay", "-q", "-D", AUDIO_DEVICE, wav.name], check=True)
+
+
+if __name__ == "__main__":
+    prepare(*sys.argv[1:])

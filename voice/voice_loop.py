@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Voice loop for a Pi Zero 2 W with a Google AIY Voice HAT v1.
+
+Say "Hey Jarvis" and then your request, or hold the button while you speak. The
+speech is transcribed on the Pi, sent to a destination, and the reply is spoken.
+
+LED: on = listening, breathing = working. Otherwise it is as the user asked, or off.
+"""
+import argparse
+import array
+import io
+import json
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+import wave
+from pathlib import Path
+
+import speech
+from destinations import DESTINATIONS
+from gemini import SpokenError
+from listening import RATE, Microphone, record_until_quiet, record_while_held, wait_for_start
+from speech import load_piper, speak
+from tools import Light, Tools
+
+BUTTON_PIN = 23
+LED_PIN = 25
+
+# Whisper's audio window is cut to 512 steps (10.24 s) for speed, so longer
+# recordings would lose their end. listening.MAX_RECORD keeps within it.
+AUDIO_CTX = 512
+
+# Sent with every clip. whisper-server ignores its own --no-fallback option, and
+# an unclear clip could take over 20 s: up to five retries, each of which can
+# repeat words until it hits Whisper's limit. This allows one retry and caps the
+# length. Ten seconds of fast speech is about 50 tokens. max_tokens needs the
+# server built by scripts/build-whisper.sh; others ignore it.
+WHISPER_FIELDS = {"response_format": "json", "temperature_inc": "0.6", "max_tokens": "80"}
+MIN_RECORD_S = 0.4
+
+# The Voice HAT's microphones are very quiet: normal speech averages about
+# -51 dB. Recordings are boosted before Whisper sees them. The gain is capped so
+# that a silent recording does not become loud noise.
+BOOST_TARGET = 16000  # of 32767, for the loudest 0.5% of samples
+MAX_BOOST = 40.0
+
+BASE = Path.home() / "voice"
+SERVER_BIN = BASE / "bin" / "whisper-server"
+MODEL = BASE / "models" / "ggml-tiny.en-q5_1.bin"
+SERVER_PORT = 8178
+
+# Held from the start of a request to the spoken reply, so that a timer never talks over the
+# user or finds the speaker busy.
+conversation = threading.Lock()
+
+
+class Whisper:
+    """A whisper-server process that keeps the model loaded."""
+
+    def __init__(self):
+        self.url = f"http://127.0.0.1:{SERVER_PORT}"
+        self.log = tempfile.TemporaryFile()
+        self.process = subprocess.Popen(
+            [str(SERVER_BIN), "-m", str(MODEL), "--host", "127.0.0.1",
+             "--port", str(SERVER_PORT), "-t", "4", "-ac", str(AUDIO_CTX),
+             "-nt", "-sns", "-bs", "1", "-bo", "1"],
+            stdout=self.log, stderr=subprocess.STDOUT)
+
+    def wait_ready(self, timeout: float = 60) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.check_running()
+            try:
+                with urllib.request.urlopen(f"{self.url}/health", timeout=2):
+                    return
+            except (urllib.error.URLError, OSError):
+                time.sleep(0.25)
+        raise RuntimeError("whisper-server did not become ready")
+
+    def check_running(self) -> None:
+        if self.process.poll() is not None:
+            self.log.seek(0)
+            tail = self.log.read().decode(errors="replace")[-800:]
+            raise RuntimeError(f"whisper-server stopped:\n{tail}")
+
+    def transcribe(self, wav: bytes) -> str:
+        self.check_running()
+        boundary = uuid.uuid4().hex
+        fields = "".join(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+            for name, value in WHISPER_FIELDS.items())
+        body = (
+            f'{fields}--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
+            f"Content-Type: audio/wav\r\n\r\n").encode() + wav + f"\r\n--{boundary}--\r\n".encode()
+        request = urllib.request.Request(
+            f"{self.url}/inference", data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return clean_transcript(json.load(response).get("text", ""))
+
+    def stop(self) -> None:
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+
+
+def clean_transcript(text: str) -> str:
+    """Drop sound labels such as [BLANK_AUDIO] or (music); "" means no speech.
+
+    Whisper tiny.en also turns pure silence into the single word "You".
+    """
+    text = " ".join(re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text).split())
+    words = re.sub(r"[^a-z0-9]", "", text.lower())
+    return "" if words in ("", "you") else text
+
+
+def boost(pcm: bytes) -> tuple[bytes, float]:
+    """Remove the DC offset and raise quiet speech. Returns the audio and gain.
+
+    The level is taken near the top of the range, not at the single highest
+    peak, so that a button click does not decide the gain.
+    """
+    samples = array.array("h", pcm[:len(pcm) // 2 * 2])
+    if not samples:
+        return b"", 1.0
+    offset = sum(samples) // len(samples)
+    levels = sorted(abs(s - offset) for s in samples[::4])
+    level = max(1, levels[int(len(levels) * 0.995)])
+    gain = min(MAX_BOOST, max(1.0, BOOST_TARGET / level))
+    louder = array.array("h", (max(-32768, min(32767, int((s - offset) * gain))) for s in samples))
+    return louder.tobytes(), gain
+
+
+def to_wav(pcm: bytes) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm[:len(pcm) // 2 * 2])
+    return out.getvalue()
+
+
+def announce(text: str) -> None:
+    """Speak from another thread, such as a timer, once the device is free."""
+    with conversation:
+        print(f"Announcing: {text}", flush=True)
+        speak(text)
+
+
+def answer(whisper: Whisper, wav: bytes, destination, tidy=None) -> str:
+    """Transcribe the audio and return the text to speak.
+
+    After the wake phrase, tidy removes that phrase from the text. If nothing is
+    left, it was probably a false alarm, so there is nothing to say ("").
+    """
+    start = time.monotonic()
+    text = whisper.transcribe(wav)
+    if tidy:
+        text = tidy(text)
+    print(f"Heard ({time.monotonic() - start:.1f} s): {text or '(no speech)'}", flush=True)
+    if not text:
+        return "" if tidy else "Sorry, I didn't catch that."
+    speech.warm_up()
+    return ask(destination, text)
+
+
+def ask(destination, text: str) -> str:
+    start = time.monotonic()
+    try:
+        reply = destination(text)
+    except SpokenError as error:
+        reply = str(error)
+    except Exception as error:  # a failing service must not end the loop
+        print(f"Destination failed: {error}", file=sys.stderr, flush=True)
+        return "Sorry, I couldn't get a reply."
+    print(f"Reply ({time.monotonic() - start:.1f} s): {reply}", flush=True)
+    return reply
+
+
+def load_wake_word():
+    """The wake module and a detector, or (None, None) if it is not installed."""
+    try:
+        import wake
+    except ImportError as error:
+        print(f"No wake word, button only: {error}", flush=True)
+        return None, None
+    return wake, wake.WakeWord()
+
+
+def run_loop(whisper: Whisper, destination, button, light: Light, use_wake_word: bool) -> None:
+    wake, detector = load_wake_word() if use_wake_word else (None, None)
+    level = wake.level if wake else None
+    speak("Ready.")
+    how = f'Say "{wake.PHRASE}", or hold the button and speak.' if wake else "Hold the button and speak."
+    print(f"{how} Press Ctrl+C to stop.", flush=True)
+    while True:
+        with Microphone() as mic:
+            recent = wait_for_start(mic, button, detector, level, conversation.locked)
+            with conversation:
+                light.listening()
+                try:
+                    if recent is None:
+                        pcm, tidy = record_while_held(mic, button), None
+                    else:
+                        print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
+                        pcm, tidy = record_until_quiet(mic, level, recent), wake.without_phrase
+                    mic.close()  # not needed until the reply has been spoken
+                    reply = respond(whisper, destination, light, pcm, tidy)
+                finally:
+                    light.idle()
+                if reply:
+                    speak(reply)
+
+
+def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
+    """Turn a recording into the words to speak, or "" for none."""
+    if pcm is None:
+        print("Nobody spoke.", flush=True)
+        return ""
+    if len(pcm) < MIN_RECORD_S * RATE * 2:
+        print("Too short. Hold the button while you speak.", flush=True)
+        return ""
+    light.working()
+    pcm, gain = boost(pcm)
+    print(f"Recorded {len(pcm) / RATE / 2:.1f} s, boosted {gain:.0f}x", flush=True)
+    return answer(whisper, to_wav(pcm), destination, tidy)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--destination", choices=sorted(DESTINATIONS), default="gemini")
+    parser.add_argument("--wav", nargs="+", metavar="FILE",
+                        help="answer these 16 kHz mono files instead of using the button")
+    parser.add_argument("--text", nargs="+", metavar="WORDS",
+                        help="send these questions in order, printing the replies, without audio")
+    parser.add_argument("--flite", action="store_true", help="use the simpler voice, which needs far less memory")
+    parser.add_argument("--no-wake-word", action="store_true", help="only listen while the button is held")
+    args = parser.parse_args()
+
+    # Turn a service stop or a dropped SSH session into a normal exit, so that
+    # whisper-server is stopped too.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: sys.exit(0))
+
+    from gpiozero import PWMLED, Button
+    light = Light(PWMLED(LED_PIN))
+    destination = DESTINATIONS[args.destination](Tools(light, announce, speech.volume))
+    if args.text:
+        for text in args.text:
+            print(f"\nAsked: {text}", flush=True)
+            ask(destination, text)
+            light.idle()
+        return 0
+
+    print("Loading Whisper...", flush=True)
+    whisper = Whisper()
+    try:
+        if not args.wav and not args.flite:
+            load_piper()
+        whisper.wait_ready()
+        if args.wav:
+            for name in args.wav:
+                with wave.open(name) as w:
+                    if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (RATE, 1, 2):
+                        parser.error(f"{name} is not 16 kHz 16-bit mono")
+                    pcm = w.readframes(w.getnframes())
+                start = time.monotonic()
+                pcm, gain = boost(pcm)
+                print(f"\n{name}: boosted {gain:.0f}x in {time.monotonic() - start:.2f} s", flush=True)
+                answer(whisper, to_wav(pcm), destination)
+        else:
+            run_loop(whisper, destination,
+                     Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light, not args.no_wake_word)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        whisper.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

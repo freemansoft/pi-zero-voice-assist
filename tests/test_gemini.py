@@ -1,0 +1,244 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Tests with fake Gemini replies: no network, key or Pi needed."""
+import copy
+import socket
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import gemini  # noqa: E402
+import tools  # noqa: E402
+import volume  # noqa: E402
+
+REAL_SLEEP = time.sleep
+
+
+class FakeLed:
+    def __init__(self):
+        self.log = []
+
+    def on(self):
+        self.log.append("on")
+
+    def off(self):
+        self.log.append("off")
+
+    def blink(self, on_time, off_time, n=None, background=True):
+        self.log.append(f"blink {n}")
+
+    def pulse(self, fade_in_time, fade_out_time, n=None, background=True):
+        self.log.append(f"pulse {n}")
+
+
+def text(words):
+    return {"parts": [{"text": words}]}
+
+
+def call(name, call_id="c1", **args):
+    return {"parts": [{"functionCall": {"name": name, "id": call_id, "args": args},
+                       "thoughtSignature": "sig"}]}
+
+
+class GeminiTest(unittest.TestCase):
+    def setUp(self):
+        self.led = FakeLed()
+        self.said = []
+        self.light = tools.Light(self.led)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.volume_file = Path(folder.name) / "voice" / "volume"
+        self.loudness = volume.Volume(self.volume_file)
+        self.tools = tools.Tools(self.light, self.said.append, self.loudness)
+        self.sent = []
+        patcher = mock.patch("tools.time.sleep")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self.tools.cancel_timers)
+
+    def ask(self, question, *replies):
+        replies = list(replies)
+
+        def send(url, key, body):
+            self.sent.append(copy.deepcopy(body))
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return {"candidates": [{"content": reply}]}
+        if not hasattr(self, "gemini"):
+            self.gemini = gemini.Gemini(self.tools, key="k")
+        self.gemini.send = send
+        answer = self.gemini(question)
+        self.assertEqual(replies, [], "expected more requests")
+        return answer
+
+    def test_plain_answer_is_cleaned_for_speech(self):
+        self.assertEqual(self.ask("hi", text("It’s **20°C** in the café 🙂")),
+                         "It's 20 degrees Celsius in the cafe")
+
+    def test_action_needs_one_request(self):
+        self.assertEqual(self.ask("flash", call("flash_led", times=3)), "I flashed the light 3 times.")
+        self.assertIn("blink 3", self.led.log)
+
+    def test_question_beside_an_action_is_answered(self):
+        self.assertEqual(self.ask("Light on, and what is the capital of France?",
+                                  call("set_led", on=True), text("It's on, and it's Paris.")),
+                         "It's on, and it's Paris.")
+        self.assertEqual(self.light.user_state, "on")
+
+    def test_text_beside_an_action_is_kept(self):
+        both = {"parts": [{"text": "Sure."}] + call("set_led", on=True)["parts"]}
+        self.assertEqual(self.ask("Light on.", both), "Sure. The light is on.")
+
+    def test_light_the_user_turned_on_survives_the_loop_signals(self):
+        self.ask("light on", call("set_led", on=True))
+        self.light.working()
+        self.light.idle()
+        self.assertEqual(self.led.log[-1], "on")
+
+    def test_volume_changes_in_steps_and_is_remembered(self):
+        self.assertEqual(self.ask("turn it up", call("set_volume", change="up")), "The volume is 55 percent.")
+        self.assertEqual(volume.Volume(self.volume_file).percent, 55)
+        self.assertEqual(self.ask("set volume to 100", call("set_volume", percent=100)), "The volume is 100 percent.")
+        self.assertEqual(self.ask("louder", call("set_volume", change="up")), "The volume is already at its highest.")
+        self.assertEqual(self.ask("volume zero", call("set_volume", percent=0)), "The volume is 10 percent.")
+        self.assertEqual(self.ask("volume level", call("get_volume")), "The volume is 10 percent.")
+        for bad in ({}, {"percent": 50, "change": "up"}, {"percent": 150}, {"change": "loud"}):
+            with self.assertRaises(ValueError):
+                self.tools.call("set_volume", bad)
+
+    def test_pulse_lasts_until_the_light_is_turned_off(self):
+        self.assertEqual(self.ask("pulse the light", call("pulse_led")), "The light is pulsing.")
+        self.light.listening()
+        self.light.idle()
+        self.assertEqual(self.led.log[-1], "pulse None")
+        self.ask("turn it off", call("set_led", on=False))
+        self.light.idle()
+        self.assertEqual(self.led.log[-1], "off")
+
+    def test_counted_pulses_leave_the_light_as_it_was(self):
+        self.assertEqual(self.ask("pulse twice", call("pulse_led", times=2)), "I pulsed the light 2 times.")
+        self.assertIn("pulse 2", self.led.log)
+        self.assertEqual(self.light.user_state, "off")
+
+    def test_data_goes_back_to_gemini_with_signature_and_id(self):
+        reply = self.ask("time in Tokyo?", call("get_date_time", "abc", wanted="other"), text("It is noon."))
+        self.assertEqual(reply, "It is noon.")
+        _, model, result = self.sent[1]["contents"]
+        self.assertEqual(model["parts"][0]["thoughtSignature"], "sig")
+        self.assertEqual(result["parts"][0]["functionResponse"]["id"], "abc")
+
+    def test_simple_lookups_need_one_request(self):
+        for question, wanted, start in (("What time is it?", "time", "It is "), ("What day is today?", "date", "Today is "),
+                                        ("Can you tell me what day it is?", "date", "Today is ")):
+            self.assertTrue(self.ask(question, call("get_date_time", wanted=wanted)).startswith(start))
+        self.assertEqual(self.ask("Could you turn the light on?", call("set_led", on=True)), "The light is on.")
+
+    def test_lookup_with_another_question_goes_back(self):
+        for question in ("What time is it, and who wrote Hamlet?", "What day is it? Why is the sky blue?"):
+            self.assertEqual(self.ask(question, call("get_date_time", wanted="time"), text("Both.")), "Both.")
+        self.assertEqual(self.ask("Turn the light on. What is two plus two?", call("set_led", on=True), text("Both.")), "Both.")
+
+    def test_bad_arguments_never_reach_the_hardware(self):
+        for bad in (call("flash_led", times=5000), call("flash_led", times="3"), call("flash_led", times=2.5),
+                    call("flash_led", times=True), call("pulse_led", times=99), call("flash_led"), call("flash_led", times=1, x=1),
+                    call("set_led", on="yes"), call("set_timer", seconds=-5),
+                    call("get_date_time", wanted="x"), call("_finish", timer=1), call("announce", text="x"), call("rm")):
+            self.ask("x", bad, text("I can't."))
+            response = self.sent[-1]["contents"][-1]["parts"][0]["functionResponse"]["response"]
+            self.assertIn("error", response)
+        self.assertEqual((self.led.log, self.said, self.light.user_state), ([], [], "off"))
+
+    def test_endless_tool_calls_stop(self):
+        with self.assertRaises(gemini.SpokenError):
+            self.ask("x", *[call("get_date_time", wanted="other")] * gemini.MAX_ROUNDS)
+
+    def test_history_is_kept_limited_and_expires(self):
+        for i in range(gemini.HISTORY_TURNS + 2):
+            self.ask(f"q{i}", text("ok"))
+        self.assertEqual(self.sent[-1]["contents"][0]["parts"][0]["text"], "q1")
+        self.gemini.last_used = time.monotonic() - gemini.HISTORY_EXPIRES_S - 1
+        self.ask("new", text("ok"))
+        self.assertEqual(len(self.sent[-1]["contents"]), 1)
+
+    def test_failed_turn_is_forgotten(self):
+        with self.assertRaises(gemini.SpokenError):
+            self.ask("a", call("get_date_time", wanted="other"), gemini.SpokenError("down"))
+        self.ask("b", text("ok"))
+        self.assertEqual(len(self.sent[-1]["contents"]), 1)
+
+    def test_timer_is_announced_and_cancelled_ones_are_not(self):
+        self.tools.set_timer(60, "tea")
+        timer = next(iter(self.tools.timers))
+        timer.cancel()
+        self.tools._finish(timer)
+        self.tools._finish(timer)
+        self.assertEqual(self.said, ["Your tea timer is done."])
+        self.assertEqual(self.tools.set_timer(90), "Timer set for 1 minute and 30 seconds.")
+        self.assertEqual(self.tools.list_timers(), "Your timer has 1 minute and 30 seconds left.")
+        self.assertEqual(self.tools.cancel_timers(), "Cancelled 1 timer.")
+        self.assertEqual(self.tools.list_timers(), "No timers are running.")
+
+    def test_every_declared_tool_exists(self):
+        for declared in tools.DECLARATIONS:
+            self.assertTrue(callable(getattr(self.tools, declared["name"])))
+
+
+class PostTest(unittest.TestCase):
+    def post(self, *replies):
+        with mock.patch("gemini.send_once", side_effect=replies) as sent, \
+                mock.patch("gemini.time.sleep"), mock.patch("gemini.sys.stderr"):
+            try:
+                return gemini.post("/x", "secret", {}), sent.call_count
+            except gemini.SpokenError as error:
+                return str(error), sent.call_count
+
+    def test_errors_are_spoken_and_only_server_errors_retried(self):
+        self.assertEqual(self.post((429, "")), ("I've reached Google's usage limit. Please try again later.", 1))
+        self.assertEqual(self.post((400, "API key not valid")), ("Google didn't accept my key.", 1))
+        self.assertEqual(self.post(*[(503, "")] * 3), ("Google couldn't answer that.", 3))
+        self.assertEqual(self.post((503, ""), (200, '{"a": 1}')), ({"a": 1}, 2))
+        self.assertEqual(self.post(*[TimeoutError()] * 3), ("I can't reach Google right now.", 3))
+
+    def race(self, *delays_and_results):
+        """The result, how many attempts were made and how long it took."""
+        attempts = iter(delays_and_results)
+        made = []
+
+        def attempt():
+            delay, result = next(attempts)
+            made.append(result)
+            REAL_SLEEP(delay)
+            return result
+        start = time.monotonic()
+        return gemini.first_answer(attempt, waits=(0.05, 0.05)), len(made), time.monotonic() - start
+
+    def test_backup_wins_when_the_first_is_slow(self):
+        result, attempts, took = self.race((1, (200, "slow")), (0, (200, "quick")))
+        self.assertEqual((result, attempts), ((200, "quick"), 2))
+        self.assertLess(took, 0.5)
+
+    def test_quick_answer_needs_no_backup(self):
+        self.assertEqual(self.race((0, (200, "a")))[:2], ((200, "a"), 1))
+
+    def test_refused_backup_does_not_spoil_a_slow_answer(self):
+        self.assertEqual(self.race((0.2, (200, "slow")), (0, (429, "")))[:2], ((200, "slow"), 2))
+
+    def test_ipv4_is_tried_first_and_attempts_are_limited(self):
+        v6 = (socket.AF_INET6, 1, 6, "", ("::1", 443, 0, 0))
+        v4 = (socket.AF_INET, 1, 6, "", ("127.0.0.1", 443))
+        with mock.patch("gemini.socket.getaddrinfo", return_value=[v6] * 8 + [v4] * 8), \
+                mock.patch("gemini.socket.socket") as made:
+            made.return_value.connect.side_effect = TimeoutError
+            with self.assertRaises(TimeoutError):
+                gemini.Connection("example.test", timeout=20).connect()
+        self.assertEqual([c.args[0] for c in made.call_args_list],
+                         [socket.AF_INET, socket.AF_INET, socket.AF_INET6])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,241 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Things the assistant can do on the Pi.
+
+To add a tool, write a method on Tools and add an entry to DECLARATIONS with the
+same name. Check every argument here: they come from a language model.
+
+Raise ValueError with a plain message when an argument is unacceptable.
+"""
+import shutil
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+import volume
+
+MAX_FLASHES = 10
+MAX_PULSES = 5
+PULSE_FADE_S = 1.2  # each way, so a breath takes twice this
+MAX_TIMER_S = 24 * 60 * 60
+MAX_TIMERS = 10
+
+
+class Light:
+    """The button LED, shared by the voice loop's signals and the user.
+
+    The loop's signals are temporary; idle() goes back to what the user asked for.
+    """
+
+    def __init__(self, led):
+        """led is a gpiozero PWMLED, which can fade as well as switch."""
+        self.led = led
+        self.user_state = "off"  # or "on" or "pulse"
+
+    def listening(self):
+        self.led.on()
+
+    def working(self):
+        """A quicker breath than the one the user can ask for."""
+        self.led.pulse(fade_in_time=0.4, fade_out_time=0.4)
+
+    def idle(self):
+        if self.user_state == "on":
+            self.led.on()
+        elif self.user_state == "pulse":
+            self.led.pulse(fade_in_time=PULSE_FADE_S, fade_out_time=PULSE_FADE_S)
+        else:
+            self.led.off()
+
+    def flash(self, times: int):
+        """Sharp on and off, with a pause first, to look different from working()."""
+        self.led.off()
+        time.sleep(0.5)
+        self.led.blink(on_time=0.35, off_time=0.35, n=times, background=False)
+
+    def pulse(self, times: int):
+        self.led.off()
+        time.sleep(0.3)
+        self.led.pulse(fade_in_time=PULSE_FADE_S, fade_out_time=PULSE_FADE_S, n=times, background=False)
+
+
+STATUS = ["temperature", "memory", "storage", "uptime", "all"]
+MOMENTS = ["time", "date", "both", "other"]
+THERMOMETER = "/sys/class/thermal/thermal_zone0/temp"
+
+DECLARATIONS = [
+    {"name": "set_led", "description": "Turn the light on this device on or off. It stays that way.",
+     "parameters": {"type": "object", "required": ["on"],
+                    "properties": {"on": {"type": "boolean"}}}},
+    {"name": "flash_led", "description": "Flash the light on this device a number of times.",
+     "parameters": {"type": "object", "required": ["times"],
+                    "properties": {"times": {"type": "integer",
+                                             "description": f"1 to {MAX_FLASHES}"}}}},
+    {"name": "pulse_led",
+     "description": "Make the light on this device breathe: fade smoothly up and down. "
+                    "Leave out times to keep it going until the light is turned on or off.",
+     "parameters": {"type": "object",
+                    "properties": {"times": {"type": "integer",
+                                             "description": f"1 to {MAX_PULSES} breaths"}}}},
+    {"name": "set_volume",
+     "description": "Change how loud this device speaks. Give either percent or change, not both.",
+     "parameters": {"type": "object",
+                    "properties": {"percent": {"type": "integer",
+                                               "description": f"{volume.LOWEST} to 100; {volume.NORMAL} is normal"},
+                                   "change": {"type": "string", "enum": ["up", "down"],
+                                              "description": "One step louder or quieter"}}}},
+    {"name": "set_timer", "description": "Start a timer. It is announced aloud when it ends.",
+     "parameters": {"type": "object", "required": ["seconds"],
+                    "properties": {"seconds": {"type": "integer",
+                                               "description": f"1 to {MAX_TIMER_S}"},
+                                   "label": {"type": "string",
+                                             "description": "Short name, such as pasta"}}}},
+    {"name": "get_volume", "description": "Find out how loud this device is set to speak, in percent."},
+    {"name": "list_timers", "description": "List running timers and the time left on each."},
+    {"name": "get_device_status", "description": "Get facts about this device.",
+     "parameters": {"type": "object", "required": ["about"],
+                    "properties": {"about": {"type": "string", "enum": STATUS}}}},
+    {"name": "get_date_time", "description": "Get the current local date and time.",
+     "parameters": {"type": "object", "required": ["wanted"],
+                    "properties": {"wanted": {"type": "string", "enum": MOMENTS,
+                                              "description": "time, date (which includes the weekday) or both, only if "
+                                                             "that alone answers the user. Use other if you need it to "
+                                                             "work something out, such as the time in another place, "
+                                                             "the year, or the days until an event."}}}},
+    {"name": "cancel_timers", "description": "Cancel every running timer."},
+]
+
+
+def whole_number(value, name: str, low: int, high: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+        raise ValueError(f"{name} must be a whole number")
+    if not low <= value <= high:
+        raise ValueError(f"{name} must be from {low} to {high}")
+    return int(value)
+
+
+def duration_words(seconds: int) -> str:
+    parts = []
+    for size, unit in ((3600, "hour"), (60, "minute"), (1, "second")):
+        count, seconds = divmod(seconds, size)
+        if count:
+            parts.append(f"{count} {unit}{'' if count == 1 else 's'}")
+    return " and ".join(parts) or "0 seconds"
+
+
+class Tools:
+    def __init__(self, light: Light, announce, loudness: volume.Volume):
+        """announce(text) speaks from another thread once the device is free."""
+        self.light = light
+        self.announce = announce
+        self.loudness = loudness
+        self.timers = {}  # threading.Timer -> (label, end time)
+        self.lock = threading.Lock()
+
+    def call(self, name: str, args: dict):
+        """Run a declared tool. Unknown names and bad arguments raise ValueError."""
+        if name not in {d["name"] for d in DECLARATIONS}:
+            raise ValueError(f"There is no tool called {name}")
+        try:
+            return getattr(self, name)(**args)
+        except TypeError as error:
+            raise ValueError(f"Wrong arguments for {name}") from error
+
+    def set_led(self, on):
+        if not isinstance(on, bool):
+            raise ValueError("on must be true or false")
+        self.light.user_state = "on" if on else "off"
+        return f"The light is {'on' if on else 'off'}."
+
+    def flash_led(self, times):
+        times = whole_number(times, "times", 1, MAX_FLASHES)
+        self.light.flash(times)
+        return f"I flashed the light {times} time{'' if times == 1 else 's'}."
+
+    def pulse_led(self, times=None):
+        if times is None:
+            self.light.user_state = "pulse"  # starts when the loop calls idle()
+            return "The light is pulsing."
+        times = whole_number(times, "times", 1, MAX_PULSES)
+        self.light.pulse(times)
+        return f"I pulsed the light {times} time{'' if times == 1 else 's'}."
+
+    def set_volume(self, percent=None, change=None):
+        if (percent is None) == (change is None):
+            raise ValueError("Give either percent or change")
+        before = self.loudness.percent
+        if change is None:
+            percent = whole_number(percent, "percent", 0, 100)
+        elif change in ("up", "down"):
+            percent = before + (volume.STEP if change == "up" else -volume.STEP)
+        else:
+            raise ValueError("change must be up or down")
+        self.loudness.set(percent)
+        now = self.loudness.percent
+        if change and now == before:
+            return f"The volume is already at its {'highest' if change == 'up' else 'lowest'}."
+        return f"The volume is {now} percent."
+
+    def get_volume(self):
+        return f"The volume is {self.loudness.percent} percent."
+
+    def set_timer(self, seconds, label=""):
+        seconds = whole_number(seconds, "seconds", 1, MAX_TIMER_S)
+        label = " ".join(str(label).split())[:40]
+        with self.lock:
+            if len(self.timers) >= MAX_TIMERS:
+                raise ValueError(f"There are already {MAX_TIMERS} timers")
+            timer = threading.Timer(seconds, lambda: self._finish(timer))
+            timer.daemon = True
+            self.timers[timer] = (label, time.monotonic() + seconds)
+            timer.start()
+        return f"{label.capitalize() + ' timer' if label else 'Timer'} set for {duration_words(seconds)}."
+
+    def _finish(self, timer):
+        with self.lock:
+            found = self.timers.pop(timer, None)
+        if found:
+            self.announce(f"Your {found[0] + ' ' if found[0] else ''}timer is done.")
+
+    def cancel_timers(self):
+        with self.lock:
+            count = len(self.timers)
+            for timer in self.timers:
+                timer.cancel()
+            self.timers.clear()
+        return f"Cancelled {count} timer{'' if count == 1 else 's'}." if count else "No timers are running."
+
+    def list_timers(self):
+        with self.lock:
+            left = [(label, max(0, round(end - time.monotonic()))) for label, end in self.timers.values()]
+        return " ".join(f"Your {label + ' ' if label else ''}timer has {duration_words(seconds)} left."
+                        for label, seconds in left) or "No timers are running."
+
+    def get_device_status(self, about="all"):
+        memory = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
+        facts = {
+            "temperature": f"My processor is at {round(int(Path(THERMOMETER).read_text()) / 1000)} degrees Celsius.",
+            "memory": f"I have {int(memory['MemAvailable'].split()[0]) // 1024} megabytes of memory free.",
+            "storage": f"I have {shutil.disk_usage('/').free // 10**9} gigabytes of storage free.",
+            "uptime": "I have been running for "
+                      f"{duration_words(int(float(Path('/proc/uptime').read_text().split()[0])) // 60 * 60)}.",
+        }
+        if about == "all":
+            return " ".join(facts.values())
+        if about not in facts:
+            raise ValueError(f"about must be one of {', '.join(STATUS)}")
+        return facts[about]
+
+    def get_date_time(self, wanted="other"):
+        now = datetime.now().astimezone()
+        clock, day = f"{now:%I:%M %p}".lstrip("0"), f"{now:%A, %B} {now.day}"
+        if wanted == "time":
+            return f"It is {clock}."
+        if wanted == "date":
+            return f"Today is {day}."
+        if wanted == "both":
+            return f"It is {clock} on {day}."
+        if wanted != "other":
+            raise ValueError(f"wanted must be one of {', '.join(MOMENTS)}")
+        return {"now": now.strftime("%A %d %B %Y, %H:%M %Z (UTC%z)")}

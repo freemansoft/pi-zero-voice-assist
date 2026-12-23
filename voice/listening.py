@@ -1,0 +1,146 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""The microphone, and deciding when a request starts and ends.
+
+Audio is only held in memory. Nothing is written to disk.
+"""
+import subprocess
+import tempfile
+from collections import deque
+
+AUDIO_DEVICE = "plughw:CARD=sndrpigooglevoi,DEV=0"
+RATE = 16000
+BLOCK_S = 0.08
+BLOCK_BYTES = int(RATE * BLOCK_S) * 2
+
+
+def blocks(seconds: float) -> int:
+    return round(seconds / BLOCK_S)
+
+
+MAX_RECORD = blocks(10)  # what Whisper is set up to take, see AUDIO_CTX
+RELEASE_TAIL = blocks(0.16)  # people let go of the button on their last syllable
+
+# After the wake phrase:
+HISTORY = blocks(5)  # how far back to look for the room's background level
+PHRASE = blocks(1.2)  # the wake phrase itself, kept in case the request follows at once
+PHRASE_TAIL = blocks(0.4)  # the detector can react before the phrase has quite ended
+WAIT_FOR_SPEECH = blocks(4)
+END_SILENCE = blocks(1.0)  # raise this if you are cut off when you pause
+MARGIN = blocks(0.32)  # kept either side of the speech
+
+
+class Microphone:
+    """A running recording, read one block at a time."""
+
+    def __init__(self):
+        self.errors = tempfile.TemporaryFile()
+        self.recorder = subprocess.Popen(
+            ["arecord", "-q", "-D", AUDIO_DEVICE, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw"],
+            stdout=subprocess.PIPE, stderr=self.errors)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def read(self) -> bytes:
+        block = self.recorder.stdout.read(BLOCK_BYTES)
+        if len(block) < BLOCK_BYTES:
+            self.recorder.wait(timeout=5)
+            self.errors.seek(0)
+            raise RuntimeError(f"The microphone stopped: {self.errors.read().decode(errors='replace').strip()}")
+        return block
+
+    def close(self) -> None:
+        if self.recorder.poll() is None:
+            self.recorder.terminate()
+            self.recorder.wait(timeout=5)
+        self.recorder.stdout.close()
+        self.errors.close()
+
+
+def wait_for_start(mic, button, wake, level, busy):
+    """Wait for the button or the wake phrase.
+
+    Returns None for the button, or the recent (block, level) pairs for the wake
+    phrase. Neither counts while busy(), when the assistant itself is speaking.
+    wake is None if there is no detector.
+    """
+    recent = deque(maxlen=HISTORY)
+    if wake:
+        wake.reset()
+    # A press must start now, not be left over from a recording that reached
+    # the time limit while the button was still held.
+    released = False
+    was_busy = False
+    while True:
+        block = mic.read()
+        if busy():
+            was_busy = True
+            continue
+        if was_busy:
+            was_busy = False
+            recent.clear()
+            if wake:
+                wake.reset()
+        if not button.is_pressed:
+            released = True
+        elif released:
+            return None
+        if wake:
+            recent.append((block, level(block)))
+            if wake.heard(block):
+                return list(recent)
+
+
+def record_while_held(mic, button) -> bytes:
+    recording = []
+    while button.is_pressed and len(recording) < MAX_RECORD:
+        recording.append(mic.read())
+    for _ in range(min(RELEASE_TAIL, MAX_RECORD - len(recording))):
+        recording.append(mic.read())
+    return b"".join(recording)
+
+
+def speech_threshold(levels: list[float]) -> float:
+    """A level between the background and the voice that just said the phrase."""
+    background = sorted(levels)[len(levels) // 5]
+    voice = max(levels[-PHRASE:])
+    return background + max(6.0, 0.4 * (voice - background))
+
+
+def record_until_quiet(mic, level, recent) -> bytes | None:
+    """Record the request that follows the wake phrase, until the speaker stops.
+
+    Returns None if nobody speaks. The wake phrase is included only when the
+    request followed it without a pause, so that no word of it is lost.
+    """
+    threshold = speech_threshold([l for _, l in recent])
+    recording = [b for b, _ in recent][-PHRASE:]
+    after = len(recording)  # where the detector reacted
+    first = last = None  # positions of the first and last loud blocks
+    loud = 0
+    while True:
+        block = mic.read()
+        position = len(recording)
+        recording.append(block)
+        if level(block) > threshold:
+            last = position
+            if position >= after + PHRASE_TAIL:
+                loud += 1
+                first = position if first is None else first
+        speaking = loud >= 2  # one loud block alone could be a knock
+        if not speaking and position - after >= WAIT_FOR_SPEECH:
+            return None
+        if speaking:
+            start = start_of_request(first, after, recording, level, threshold)
+            if position - last >= END_SILENCE or position + 1 - start >= MAX_RECORD:
+                return b"".join(recording[start:last + 1 + MARGIN][:MAX_RECORD])
+
+
+def start_of_request(first, after, recording, level, threshold) -> int:
+    before = recording[max(0, first - MARGIN):first]
+    paused = first - MARGIN >= after and all(level(b) <= threshold for b in before)
+    return first - MARGIN if paused else 0

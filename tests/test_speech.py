@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+import io
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import speech  # noqa: E402
+
+SENTENCE = SimpleNamespace(sample_rate=16000, audio_int16_bytes=b"\1\0" * 10)
+
+
+class FakePiper:
+    def __init__(self, *sentences):
+        self.sentences = sentences
+
+    def synthesize(self, _):
+        for item in self.sentences:
+            if isinstance(item, Exception):
+                raise item
+            yield item
+
+
+class SpeechTest(unittest.TestCase):
+    def speak(self, piper, player_status=0):
+        player = mock.Mock(returncode=player_status)
+        with mock.patch.object(speech, "piper", piper), \
+                mock.patch.object(speech.subprocess, "Popen", return_value=player) as popen, \
+                mock.patch.object(speech, "speak_with_flite") as flite, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            speech.speak("Hello.")
+        return popen.call_count, player.stdin.write.call_count, flite.call_count
+
+    def test_sentences_share_one_player(self):
+        self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 2, 0))
+
+    def test_long_sentences_are_split_at_commas(self):
+        self.assertEqual(speech.pieces("Today is Wednesday, December 23. The light is on, and I am well."),
+                         ["Today is Wednesday,", "December 23.", "The light is on, and I am well."])
+        self.assertEqual(speech.pieces("The moon is Earth's only natural satellite, and its gravity causes tides, too."),
+                         ["The moon is Earth's only natural satellite,", "and its gravity causes tides, too."])
+        self.assertEqual(speech.pieces("No commas " * 10), [("No commas " * 10).strip()])
+        self.assertEqual(speech.pieces("It is 3.5 degrees."), ["It is 3.5 degrees."])
+        self.assertEqual(speech.pieces(" "), [])
+
+    def test_flite_when_piper_is_missing_or_fails(self):
+        self.assertEqual(self.speak(None), (0, 0, 1))
+        self.assertEqual(self.speak(FakePiper(RuntimeError("broken"))), (0, 0, 1))
+        self.assertEqual(self.speak(FakePiper(SENTENCE), player_status=1), (1, 1, 1))
+
+    def test_later_failure_does_not_repeat_what_was_said(self):
+        self.assertEqual(self.speak(FakePiper(SENTENCE, RuntimeError("broken"))), (1, 1, 0))
+
+    def test_missing_voice_is_not_fatal(self):
+        with redirect_stdout(io.StringIO()) as out:
+            speech.load_piper(Path("/nowhere/voice.onnx"))
+        self.assertIsNone(speech.piper)
+        self.assertIn("using Flite", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
