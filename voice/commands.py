@@ -24,7 +24,8 @@ WORDS = {
     "volume": "[the|your] volume",
     "timer": "[all] [of] [the|my] (timer|timers)",
     "using": "(are you|is sparky) (using|running)",
-    "where": "(outside|here|at home|at my (home|house)|(in|for) {place})",
+    "where": "(outside|here|at home|at my (home|house)|in {place})",
+    "day": "[for] {when}",
 }
 
 COMMANDS = [
@@ -45,8 +46,9 @@ COMMANDS = [
 
     # The volume
     ("set_volume", {}, [
-        "[set|turn|change|put] {volume} [up|down] [to|at] {percent}",
-        "turn (up|down) {volume} to {percent}",
+        "[set|turn|change|put] {volume} [to|at] {percent}",
+        "[set|turn|change|put] {volume} (up|down) (to|at) {percent}",  # "up 20" is not "to 20"
+        "turn (up|down) {volume} (to|at) {percent}",
     ]),
     ("set_volume", {"change": "up"}, [
         "[turn] {volume} up",
@@ -152,15 +154,15 @@ COMMANDS = [
 
     # The weather
     ("get_weather", {"when": "now"}, [
-        "[(what|how) is] [the] weather [like] [{when}] [{where}] [{when}]",
-        "how (hot|cold|warm) is it [{when}] [{where}] [{when}]",
-        "what is the temperature {where} [{when}]",
+        "[(what|how) is] [the] weather [like] [{day}] [{where}|for {place}] [{day}]",
+        "how (hot|cold|warm) is it [{day}] [{where}] [{day}]",
+        "what is the temperature {where} [{day}]",
     ]),
     ("get_weather", {"when": "today"}, [
-        "(what|how) (is|will) the weather [{when}] (going to be|be) [like] [{when}] [{where}] [{when}]",
-        "[what is] [the] [weather] forecast [for] [{when}] [{where}] [{when}]",
-        "(will it|is it going to) (rain|snow) [{when}] [{where}] [{when}]",
-        "(do|will) i need an umbrella [{when}] [{where}] [{when}]",
+        "(what|how) (is|will) the weather [{day}] (going to be|be) [like] [{day}] [{where}] [{day}]",
+        "[what is] [the] [weather] forecast [{day}] [{where}|for {place}] [{day}]",
+        "(will it|is it going to) (rain|snow) [{day}] [{where}] [{day}]",
+        "(do|will) i need an umbrella [{day}] [{where}] [{day}]",
     ]),
     ("set_home", {}, ["(set|change) [my] home [town|city] to {place}"]),
 

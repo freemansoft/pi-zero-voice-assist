@@ -26,7 +26,8 @@ HEY = r"(?:(?:hey|hay|he|hi|they|a|okay)\W+)?"
 PHRASES = {
     "jarvis": Phrase("Hey Jarvis", "hey_jarvis", HEY + r"j[aeiou]+r?[vb][aeiou]+r?[sc]e?"),
     "nabu": Phrase("Okay Nabu", "okay_nabu",
-                   r"(?:o\W?k(?:ay)?\W*)?n[aeiou]+h?[bv]h?[aeiou]+h?|o\W?k(?:ay)?\W*now(?:\W+uh)?"),
+                   # Without "okay", only close spellings: "Nova Scotia" is a place.
+                   r"o\W?k(?:ay)?\W*n[aeiou]+h?[bv]h?[aeiou]+h?|n[ae]+h?b(?:u|oo|ou)h?|o\W?k(?:ay)?\W*now(?:\W+uh)?"),
     "mycroft": Phrase("Hey Mycroft", "hey_mycroft", HEY + r"m[iy]\W?[ck]r[aeo]+(?:ff?|s|pp?)(?:t|ed)"),
     "alexa": Phrase("Alexa", "alexa", r"(?:hey\W+)?[aei]l[ae]x(?:a|er|uh)"),
 }

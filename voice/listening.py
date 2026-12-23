@@ -155,6 +155,9 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
     # Positions of the first and last loud blocks.
     first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
     loud = len(spoken)
+    loudest = []  # the three loudest so far, so that a knock is not taken for the voice
+    # The end of the wake phrase is not the request, nor is the click of the button.
+    tail = PHRASE_TAIL if quiet is None else CLICK
     while True:
         block = mic.read()
         position = len(recording)
@@ -162,9 +165,10 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
         loudness = level(block)
         if loudness > threshold:
             last = position
-            if position >= after + PHRASE_TAIL:
-                if quiet is not None:
-                    threshold = max(threshold, quiet + 0.4 * (loudness - quiet))
+            if position >= after + tail:
+                loudest = sorted([*loudest, loudness])[-3:]
+                if quiet is not None and len(loudest) == 3:
+                    threshold = max(threshold, quiet + 0.4 * (loudest[0] - quiet))
                 loud += 1
                 first = position if first is None else first
         speaking = loud >= 2  # one loud block alone could be a knock

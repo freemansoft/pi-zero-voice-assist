@@ -18,11 +18,12 @@ from pathlib import Path
 BASE = Path.home() / "voice"
 CLI = BASE / "bin" / "whisper-cli"
 
-# name, model, audio context (0 = Whisper's full 30 s window; 512 = about 10 s)
+# name, model, window in steps of 0.02 s: the sizes that voice_loop.py uses
 CONFIGS = [
-    ("tiny.en full window", "ggml-tiny.en.bin", 0),
-    ("tiny.en ac=512", "ggml-tiny.en.bin", 512),
-    ("tiny.en-q5_1 ac=512", "ggml-tiny.en-q5_1.bin", 512),
+    ("base, 6.4 s window", "ggml-base.en-q5_1.bin", 320),
+    ("base, 7.7 s window", "ggml-base.en-q5_1.bin", 384),
+    ("base, 10.2 s window", "ggml-base.en-q5_1.bin", 512),
+    ("tiny, 10.2 s window", "ggml-tiny.en-q5_1.bin", 512),
 ]
 
 
@@ -44,9 +45,7 @@ def main() -> int:
         print(f"{'config':22} {'wall':>6} {'process':>8} {'encode':>7}  text")
         for name, model, ctx in CONFIGS:
             cmd = [str(CLI), "-m", str(BASE / "models" / model), "-f", clip,
-                   "-t", "4", "-nt", "-nf", "-sns", "-bs", "1", "-bo", "1"]
-            if ctx:
-                cmd += ["-ac", str(ctx)]
+                   "-t", "4", "-ac", str(ctx), "-nt", "-nf", "-sns", "-bs", "1", "-bo", "1"]
             start = time.monotonic()
             run = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
             wall = time.monotonic() - start

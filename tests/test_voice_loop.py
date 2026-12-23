@@ -66,6 +66,18 @@ class VoiceLoopTest(unittest.TestCase):
         self.assertIn("couldn't get a reply", voice_loop.answer(FakeWhisper("Hi."), b"", broken))
 
 
+class FailureTest(unittest.TestCase):
+    def test_one_failure_is_spoken_unless_whisper_stopped(self):
+        whisper = mock.Mock()
+        whisper.transcribe.side_effect = TimeoutError("slow")
+        ask = lambda: voice_loop.respond_safely(whisper, self.fail, mock.Mock(), bytes(3200), None)  # noqa: E731
+        with mock.patch.object(voice_loop.setup, "whisper", "tiny", create=True), mock.patch("voice_loop.sys.stderr"):
+            self.assertIn("went wrong", ask())
+            whisper.check_running.side_effect = RuntimeError("whisper-server stopped")
+            with self.assertRaises(RuntimeError):
+                ask()
+
+
 class WhisperTest(unittest.TestCase):
     def test_window_has_room_to_spare(self):
         for seconds, steps in ((0.5, 320), (4.0, 320), (4.1, 384), (6.0, 384), (6.1, 512), (10.0, 512)):
@@ -84,6 +96,8 @@ class WhisperTest(unittest.TestCase):
             (models / voice_loop.WHISPER_MODELS["base"]).touch()
             self.assertEqual(voice_loop.choose_model(None), "base")
             self.assertEqual(voice_loop.choose_model("tiny"), "tiny")
+            self.assertEqual(voice_loop.choose_model(None, prefer_small=True), "tiny")
+            self.assertEqual(voice_loop.choose_model("base", prefer_small=True), "base")
 
 
 if __name__ == "__main__":

@@ -43,13 +43,18 @@ rhvoice = True  # False to use only Flite
 started_after = 0.0  # seconds that the last speech took to start
 
 
-def should_use_piper(model: Path = PIPER_VOICE) -> bool:
-    """Whether Piper is installed and the system is big enough for it."""
+def small_system() -> bool:
+    """Whether memory is too short for Piper, or unknown."""
     try:
         memory = dict(line.split(":") for line in MEMORY_FILE.read_text().splitlines())
-        return model.exists() and int(memory["MemTotal"].split()[0]) > SMALL_SYSTEM_MB * 1024
+        return int(memory["MemTotal"].split()[0]) <= SMALL_SYSTEM_MB * 1024
     except (OSError, KeyError, ValueError):
-        return False
+        return True
+
+
+def should_use_piper(model: Path = PIPER_VOICE) -> bool:
+    """Whether Piper is installed and the system is big enough for it."""
+    return model.exists() and not small_system()
 
 
 def load_piper(model: Path = PIPER_VOICE) -> None:

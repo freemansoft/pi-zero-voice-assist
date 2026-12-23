@@ -1,0 +1,163 @@
+# How requests are answered
+
+[Back to the README](../README.md)
+
+These four requests show what costs time. The [timings](../README.md#how-long-answers-take)
+come from the same tests.
+
+## A simple request: "What day is today?"
+
+There are no round trips to Google. The Pi recognizes it and words the answer.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Voice as voice_loop.py
+    participant Whisper as whisper-server
+    participant Local as local.py
+    participant Tools as tools.py
+    participant Speech as speech.py
+    You->>Voice: "What day is today?"
+    Note over Voice: 1 s of quiet: you have finished
+    Voice->>Whisper: WAV
+    Whisper-->>Voice: text (about 3.7 s)
+    Voice->>Local: text
+    Note over Local: Matches a phrase in commands.py:<br/>Gemini is not asked
+    Local->>Tools: call("get_date_time", {"wanted": "date"})
+    Tools-->>Local: "Today is Wednesday, December 23."
+    Local-->>Voice: the sentence
+    Voice->>Speech: speak()
+    Speech->>You: "Today is Wednesday," (after 1.0 s)
+    Speech->>You: "December 23."
+```
+
+## When Gemini is needed: "Give me three flashes"
+
+This takes one round trip. The Pi knows "Flash the light three times", but not this wording.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Voice as voice_loop.py
+    participant Whisper as whisper-server
+    participant Gem as gemini.py
+    participant API as Gemini API
+    participant Tools as tools.py
+    participant LED as LED (GPIO 25)
+    You->>Voice: "Hey Jarvis", or press the button
+    Voice->>LED: on (listening)
+    You->>Voice: Speak, then stop or release
+    Voice->>LED: quick breathing (working)
+    Voice->>Voice: boost() the quiet recording
+    Voice->>Whisper: POST /inference (WAV)
+    Whisper-->>Voice: "Give me three flashes."
+    Note over Voice: local.py: not a simple request
+    Voice->>Gem: destination(text)
+    Gem->>API: POST generateContent: text, history,<br/>instructions, 13 tool descriptions
+    API-->>Gem: functionCall flash_led, times = 3
+    Gem->>Tools: call("flash_led", {"times": 3})
+    Tools->>Tools: whole_number(3, 1 to 10)
+    Tools->>LED: Light.flash(3): off, then blink 3 times
+    Tools-->>Gem: "I flashed the light 3 times."
+    Note over Gem,API: This sentence can be spoken as it is,<br/>so no second request is needed
+    Gem-->>Voice: "I flashed the light 3 times."
+    Voice->>LED: back to how you left it
+    Voice->>You: RHVoice and aplay speak the reply
+```
+
+This is sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
+
+```json
+{"systemInstruction": {"parts": [{"text": "You are Sparky, a voice assistant..."}]},
+ "contents": [{"role": "user", "parts": [{"text": "Give me three flashes."}]}],
+ "tools": [{"functionDeclarations": [
+   {"name": "flash_led", "description": "Flash the light on this device a number of times.",
+    "parameters": {"type": "object", "required": ["times"],
+                   "properties": {"times": {"type": "integer", "description": "1 to 10"}}}}]}],
+ "generationConfig": {"maxOutputTokens": 1024}}
+```
+
+Gemini returns this, shortened:
+
+```json
+{"candidates": [{"content": {"role": "model", "parts": [{
+    "functionCall": {"name": "flash_led", "args": {"times": 3}, "id": "call_1675..."},
+    "thoughtSignature": "..."}]},
+  "finishReason": "STOP"}],
+ "usageMetadata": {"promptTokenCount": 438, "candidatesTokenCount": 15}}
+```
+
+Gemini only asks. `tools.py` checks the name and arguments, then does the work. The result
+stays in the history as a `functionResponse`, so that "do it again" works.
+
+A second request follows straight away in three cases:
+
+- The tool returned data for Gemini to put into words.
+- The tool failed.
+- You asked for more than one thing.
+
+## A question that needs working out: "What time is it in Tokyo?"
+
+This takes two round trips. The tool gives the Pi's own time, and Gemini converts it.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Voice as voice_loop.py
+    participant Gem as gemini.py
+    participant API as Gemini API
+    participant Tools as tools.py
+    You->>Voice: "What time is it in Tokyo?"
+    Note over Voice: 1 s of quiet, then Whisper (2.6 s)
+    Voice->>Gem: text
+    Gem->>API: 1st trip: text, history, tool descriptions
+    API-->>Gem: functionCall get_date_time, wanted = other
+    Gem->>Tools: call("get_date_time", {"wanted": "other"})
+    Tools-->>Gem: {"now": "Wednesday 23 December 2026, 09:32 EST (UTC-0500)"}
+    Note over Gem: Data, not a sentence: ask again
+    Gem->>API: 2nd trip: the same, plus the call and its result
+    API-->>Gem: "It's 11:32 PM in Tokyo." (2.0 s for both trips)
+    Gem-->>Voice: the sentence
+    Voice->>You: The reply is spoken (after 1.3 s)
+```
+
+## Two requests in one: "Turn the light off, and tell me the capital of France"
+
+This takes two round trips. The "and" shows that you wanted more.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Gem as gemini.py
+    participant API as Gemini API
+    participant Tools as tools.py
+    participant LED as LED (GPIO 25)
+    You->>Gem: the text, by way of Whisper (3.0 s)
+    Gem->>API: 1st trip: text, history, tool descriptions
+    API-->>Gem: functionCall set_led, on = false
+    Gem->>Tools: call("set_led", {"on": false})
+    Tools->>LED: off, once the reply is ready
+    Tools-->>Gem: "The light is off."
+    Note over Gem: needs_more() finds "and" and "tell": ask again
+    Gem->>API: 2nd trip: the same, plus the call and its result
+    API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
+    Gem->>You: The reply is spoken (after 1.2 s)
+```
+
+## When Google is slow
+
+The program asks another model after 1 second. The README has
+[the order](../README.md#when-google-is-slow-or-busy).
+
+```mermaid
+sequenceDiagram
+    participant Gem as gemini.py
+    participant A as gemini-3-flash-preview
+    participant B as gemini-3.5-flash-lite
+    Gem->>A: request
+    Note over Gem,B: 1 s, no answer
+    Gem->>B: the same request
+    B-->>Gem: answer (0.6 s later)
+    Note over Gem: Used after 1.6 s in all
+    A-->>Gem: answer (after 6 s): ignored
+```

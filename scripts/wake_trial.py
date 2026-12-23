@@ -129,6 +129,9 @@ def main():
         led.off()
         listener.close()
 
+    if not listener.notes:
+        print("The microphone gave no sound. Is the service stopped?", file=sys.stderr)
+        return 1
     print()
     for place in dict.fromkeys(r[0] for r in results):
         scores = [r[2] for r in results if r[0] == place]

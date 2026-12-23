@@ -104,12 +104,17 @@ class Weather:
                          timezone="auto", forecast_days=7, **units)
         except (OSError, http.client.HTTPException) as error:
             return self.unreachable(error)
-        where = f" in {place['name']}" if name else ""
+        try:
+            return self.describe(data, place["name"], f" in {place['name']}" if name else "", when)
+        except (LookupError, TypeError, StopIteration) as error:  # something was missing
+            return self.unreachable(error)
+
+    def describe(self, data: dict, name: str, where: str, when: str) -> str | dict:
         if when == "now":
             return self.now(data["current"], where)
         days = self.days(data["daily"])
         if when == "week":
-            return {"place": place["name"], "degrees": "Fahrenheit" if FAHRENHEIT else "Celsius", "days": days}
+            return {"place": name, "degrees": "Fahrenheit" if FAHRENHEIT else "Celsius", "days": days}
         if when in WEEKDAYS:
             day = next(d for d in days if d["day"].lower() == when)
             when = f"on {day['day']}"

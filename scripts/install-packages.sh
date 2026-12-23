@@ -17,6 +17,7 @@ MODELS="ggml-base.en-q5_1.bin 4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00d
 ggml-tiny.en-q5_1.bin c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b"
 VOICE=en_US-lessac-low
 VOICE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low"
+PACKAGES=(pymicro-wakeword==2.5.0 pymicro-features==2.0.2 numpy==2.5.5 piper-tts==1.9.2 onnxruntime==1.32.0)
 PLATFORMS=(--platform manylinux2014_aarch64)
 for glibc in 17 27 28 34 35; do PLATFORMS+=(--platform "manylinux_2_${glibc}_aarch64"); done
 
@@ -39,7 +40,7 @@ mkdir -p "$WHEELS"
 python3 -m pip download --quiet --disable-pip-version-check --dest "$WHEELS" \
     --only-binary=:all: --python-version 3.13 --implementation cp \
     --abi cp313 --abi abi3 --abi none "${PLATFORMS[@]}" \
-    pymicro-wakeword==2.5.0 pymicro-features==2.0.2 numpy==2.5.5 piper-tts==1.9.2 onnxruntime==1.32.0
+    "${PACKAGES[@]}"
 mkdir -p build/voices
 for file in "$VOICE.onnx" "$VOICE.onnx.json"; do
     [ -s "build/voices/$file" ] || {
@@ -50,6 +51,6 @@ done
 rsync -az build/voices/ "$PI:voice/models/"
 rsync -az --delete "$WHEELS/" "$PI:voice/wheels/"
 # The system packages stay visible, because gpiozero comes from apt.
-ssh "$PI" 'cd voice && python3 -m venv --system-site-packages venv &&
-    venv/bin/pip install --quiet --no-index --find-links wheels pymicro-wakeword piper-tts &&
+ssh "$PI" "PACKAGES='${PACKAGES[*]}'; "'cd voice && python3 -m venv --system-site-packages venv &&
+    venv/bin/pip install --quiet --no-index --find-links wheels $PACKAGES &&
     rm -r wheels && venv/bin/python -c "import gpiozero, pymicro_wakeword, piper_tts; print(\"Installed.\")"'

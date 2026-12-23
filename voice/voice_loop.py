@@ -77,12 +77,17 @@ def window(seconds: float, model: str) -> int:
     return next((steps for longest, steps in WINDOWS if seconds <= longest), FULL_WINDOW)
 
 
-def choose_model(name: str | None) -> str:
-    """The model to use: the one asked for, or else the first that is installed."""
+def choose_model(name: str | None, prefer_small: bool = False) -> str:
+    """The model to use: the one asked for, or else the first that is installed.
+
+    prefer_small is for when Piper leaves little memory.
+    """
     installed = [n for n, file in WHISPER_MODELS.items() if (BASE / "models" / file).exists()]
+    if prefer_small:
+        installed.reverse()
     if name in installed or not name and installed:
         return name or installed[0]
-    raise RuntimeError(f"The Whisper model {name or ''} is not installed. Run scripts/install-packages.sh on the Mac.")
+    raise RuntimeError(f"Whisper model not found: {name or 'any'}. Run scripts/install-packages.sh on the Mac.")
 
 
 def describe_whisper(model: str) -> None:
@@ -257,12 +262,25 @@ def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
                         pcm, tidy = record_until_quiet(mic, level, recent), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
-                    reply = respond(whisper, destination, light, pcm, tidy)
+                    reply = respond_safely(whisper, destination, light, pcm, tidy)
                 finally:
                     light.idle()
                 if reply:
-                    speak(reply)
+                    try:
+                        speak(reply)
+                    except Exception as error:
+                        print(f"Could not speak: {error}", file=sys.stderr, flush=True)
                     setup.finished(speech.started_after)
+
+
+def respond_safely(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
+    """respond(), but one failure does not end the program, and its timers with it."""
+    try:
+        return respond(whisper, destination, light, pcm, tidy)
+    except Exception as error:
+        whisper.check_running()  # if it stopped, end after all: a restart brings it back
+        print(f"Request failed: {error!r}", file=sys.stderr, flush=True)
+        return "Sorry, something went wrong."
 
 
 def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
@@ -313,13 +331,13 @@ def main() -> int:
             light.idle()
         return 0
 
-    model = choose_model(args.whisper)
+    speech.rhvoice = not args.flite
+    use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()
+    model = choose_model(args.whisper, prefer_small=use_piper and speech.small_system())
     print(f"Loading Whisper ({model})...", flush=True)
     whisper = Whisper(model)
     describe_whisper(model)
     try:
-        speech.rhvoice = not args.flite
-        use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()
         if use_piper and not args.wav:
             load_piper()
         whisper.wait_ready()

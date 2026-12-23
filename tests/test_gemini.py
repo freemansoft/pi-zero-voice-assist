@@ -174,6 +174,30 @@ class GeminiTest(unittest.TestCase):
         self.ask("b", text("ok"))
         self.assertEqual(len(self.sent[-1]["contents"]), 1)
 
+    def test_what_was_done_is_said_when_a_later_request_fails(self):
+        for problem in (gemini.SpokenError("Google is busy."), text("")):
+            self.assertIn("Timer set for 5 minutes.",
+                          self.ask("Set a timer for 5 minutes and tell me a joke.", call("set_timer", seconds=300), problem))
+            self.addCleanup(self.tools.cancel_timers)
+        self.assertEqual([m["role"] for m in self.gemini.turns[0]], ["user", "model", "user", "model"])
+
+    def test_symbols_are_put_into_words(self):
+        for symbols, words in {
+            "Use ½ cup and 2¼ cups.": "Use a half cup and 2 and a quarter cups.",
+            "It is −5 °C.": "It is minus 5 degrees Celsius.",
+            "£20 or €2.5 million.": "20 pounds or 2.5 million euros.",
+            "50 m² and 10⁶, or 10⁻³": "50 m squared and 10 to the power of 6, or 10 to the power of minus 3",
+            "3 × 4, π ≈ 3.14": "3 times 4, pi about 3.14",
+            "Plain café, 5-6 - fine.": "Plain cafe, 5-6 - fine.",
+        }.items():
+            self.assertEqual(gemini.speakable(symbols), words)
+
+    def test_a_fault_in_a_tool_is_not_blamed_on_the_arguments(self):
+        with mock.patch.object(self.tools, "get_volume", lambda: None + 1), self.assertRaises(TypeError):
+            self.tools.call("get_volume", {})
+        with self.assertRaisesRegex(ValueError, "Wrong arguments"):
+            self.tools.call("get_volume", {"loud": 1})
+
     def test_timer_is_announced_and_cancelled_ones_are_not(self):
         self.tools.set_timer(60, "tea")
         timer = next(iter(self.tools.timers))
@@ -256,6 +280,10 @@ class PostTest(unittest.TestCase):
         now = time.monotonic()
         with mock.patch("gemini.time.monotonic", return_value=now + 502):
             self.assertEqual(self.post(good), ({}, ["best"]))
+
+    def test_daily_limit_means_a_longer_rest(self):
+        self.post((429, '{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier", "retryDelay": "5s"}'), (200, "{}"))
+        self.assertGreater(gemini.resting["best"], time.monotonic() + 3000)
 
     def test_all_are_tried_if_all_are_over_their_limits(self):
         gemini.resting.update({model: time.monotonic() + 100 for model in self.MODELS})

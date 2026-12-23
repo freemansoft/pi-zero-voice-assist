@@ -168,6 +168,14 @@ class RecordAfterPressTest(unittest.TestCase):
     def test_speaking_on_past_a_short_hold(self):
         self.assertEqual(self.record(8, [self.CLICK, QUIET] + [VOICE] * 25).count(VOICE), 25)
 
+    def test_a_loud_knock_does_not_hide_the_voice(self):
+        for knock in ([-12], [-12, -15]):
+            heard = self.record(3, [self.CLICK, QUIET, self.CLICK] + [QUIET] * 8 + knock + [QUIET] * 5 + [VOICE] * 20)
+            self.assertEqual(heard.count(VOICE), 20)
+
+    def test_short_word_straight_after_a_tap(self):
+        self.assertIsNotNone(self.record(3, [self.CLICK, QUIET, self.CLICK] + [QUIET] * 2 + [VOICE] * 3))
+
     def test_noisy_room(self):
         noise = [-57, -52] * 60
         self.assertIsNone(self.record(3, noise, room=-57))

@@ -29,15 +29,25 @@ WHEN = r"(?:right now|now|today|tomorrow|(?:on |this )?(?:" + "|".join(WEEKDAYS)
 PLACE = r"(?!(?:the|my|a) )[a-z][a-z.,' ]{1,50}?"
 
 # Words that mean the request is about more than a place.
-NOT_A_PLACE = re.compile(r"\b(and|or|tonight|week|weekend|next|month|morning|evening|afternoon|compared|home|house)\b")
-NOT_A_LABEL = {"a", "an", "the", "new", "another", "my"}
+NOT_A_PLACE = re.compile(r"\b(" + "|".join([
+    "and|or|an|tonight|today|tomorrow|now|week|weekend|next|month|year|morning|evening|afternoon|night|compared|home|house",
+    *WEEKDAYS, "january|february|march|april|may|june|july|august|september|october|november|december",
+    "spring|summer|autumn|fall|winter|christmas|easter|here|there|space|celsius|fahrenheit|degrees|kelvin",
+    "how|what|why|who|when|where|like|long|real|sure|example|general|total|me|you|it|that|this",
+    "english|spanish|french|german|italian"]) + r")\b")
+NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
+               "check", "list", "restart", "end"}
 
 
 def seconds(words: str) -> int:
     """How long "1 hour and 30 minutes" or "2 and a half minutes" is."""
     total = 0.0
+    seen = set()
     for count, half, unit, half_after in re.findall(
             r"(\d+|half an?|an?)( and a half)? (second|minute|hour)s?( and a half)?", words):
+        if unit in seen:  # "5 minutes and 10 minutes" is not 15
+            raise ValueError(f"{unit} was given twice")
+        seen.add(unit)
         amount = 0.5 if count.startswith("half") else int(count) if count.isdigit() else 1
         total += (amount + (0.5 if half or half_after else 0)) * SECONDS[unit]
     return round(total)
@@ -107,8 +117,9 @@ PATTERNS = [(tool, args, compile_phrase(phrase)) for tool, args, phrases in COMM
 
 def command(text: str) -> tuple[str, dict] | None:
     """The tool and arguments for one tidied request."""
-    # Places keep their commas and full stops: "portland, maine".
-    plain = NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), re.sub(r"[.,!?]", "", text))
+    # Places keep their commas and full stops: "portland, maine". So do numbers: "1.5"
+    # is not 15, and matches nothing here.
+    plain = NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), re.sub(r"(?<!\d)[.,]|[.,](?!\d)|[!?]", "", text))
     for tool, args, pattern in PATTERNS:
         found = pattern.fullmatch(plain + " ") or "place" in pattern.pattern and pattern.fullmatch(text + " ")
         if not found:
@@ -175,7 +186,7 @@ class LocalFirst:
         if re.fullmatch(r"(?:do (?:it|that) )?(?:again|once more)|repeat that|say that again", text):
             return self.last
         name, args = self.last[-1]
-        m = re.fullmatch(rf"(?:and |what about |how about )*(?:(?P<when>{WHEN})|(?:in|for) (?P<place>{PLACE}))", text)
+        m = re.fullmatch(rf"(?:and |what about |how about )*(?:(?P<when>{WHEN})|in (?P<place>{PLACE}))", text)
         if name != "get_weather" or not m:
             return None
         try:

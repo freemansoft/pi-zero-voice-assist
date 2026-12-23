@@ -7,6 +7,7 @@ same name. Check every argument here: they come from a language model.
 
 Raise ValueError with a plain message when an argument is unacceptable.
 """
+import inspect
 import shutil
 import threading
 import time
@@ -185,10 +186,12 @@ class Tools:
         """Run a declared tool. Unknown names and bad arguments raise ValueError."""
         if name not in {d["name"] for d in DECLARATIONS}:
             raise ValueError(f"There is no tool called {name}")
+        method = getattr(self, name)
         try:
-            return getattr(self, name)(**args)
+            inspect.signature(method).bind(**args)
         except TypeError as error:
             raise ValueError(f"Wrong arguments for {name}") from error
+        return method(**args)
 
     def set_led(self, on):
         if not isinstance(on, bool):

@@ -86,6 +86,15 @@ class WeatherTest(unittest.TestCase):
         week = self.weather.report("Portland", "week")
         self.assertEqual((len(week["days"]), week["days"][0]["day"], week["degrees"]), (7, "Wednesday", "Fahrenheit"))
 
+    def test_incomplete_forecast(self):
+        self.places = [PARIS]
+        gap = {"current": {**FORECAST["current"], "apparent_temperature": None},
+               "daily": {**FORECAST["daily"], "temperature_2m_max": [None] * 7}}
+        for data in (gap, {}):
+            for when in ("now", "today", "week"):
+                with mock.patch.dict(FORECAST, data, clear=True), mock.patch("weather.sys.stderr"):
+                    self.assertEqual(self.weather.report("Paris", when), weather.UNREACHABLE)
+
     def test_problems(self):
         with self.assertRaises(ValueError):
             self.weather.report("Portland", "next year")

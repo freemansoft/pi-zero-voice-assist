@@ -1,24 +1,25 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
+# First set-up of a new Pi, from the Mac: copy your SSH key, install the packages,
+# turn on the Voice HAT, save the Gemini key, and reboot. Safe to run again.
+# Usage: scripts/setup-ssh.sh [user@host]
+set -euo pipefail
+PI="${1:-zap@sparky}"
+cd "$(dirname "$0")/.."
 
-# is this idempotent?
-ssh-copy-id -i ~/.ssh/id_rsa.pub zap@sparky
+# Skips a key that is already there. Asks for the Pi's password the first time.
+ssh-copy-id "$PI"
+scp scripts/setup-pi.sh "$PI:"
+ssh -t "$PI" "sudo bash setup-pi.sh"
 
-# Run this command later to use the key for ssh
-# ssh zap@sparky
-# or
-# ssh -i ~/.ssh/id_rsa 'zap@sparky'
+# Create a key at https://aistudio.google.com/apikey first.
+if ssh "$PI" 'test -s ~/.config/voice/gemini.key'; then
+    echo "The Gemini key is already saved."
+else
+    ssh -t "$PI" 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
+fi
 
-
-# Copy and run the pi setup script
-scp "$(dirname "$0")/setup-pi.sh" zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh"
-
-# set up the google gemini api key
-# you will prompted for a key you got form
-ssh -t zap@sparky 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
-
-# to get the voice hat loaded
-# echo rebooting pi zero to enable hat
-ssh -t zap@sparky "sudo reboot"
-
+# The Voice HAT works after a reboot, which also ends the connection.
+ssh -t "$PI" "sudo reboot" || true
+echo "Rebooting. Wait about a minute before the next step."

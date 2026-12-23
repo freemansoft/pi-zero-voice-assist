@@ -76,6 +76,9 @@ LOCAL = {
     "How are you set up?": SETUP("all"), "Tell me about your setup.": SETUP("all"), "What models are you running?": SETUP("all"),
     "What commands stay local?": SAY, "What commands stay private?": SAY, "Which commands stay private": SAY,
     "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
+    "What's the weather for tomorrow?": forecast("tomorrow"), "How's the weather for Saturday?": forecast("saturday"),
+    "What's the weather in Paris for tomorrow?": forecast("tomorrow", "paris"), "What's the weather for Boston?": forecast("now", "boston"),
+    "Turn up the volume to 20": ("set_volume", {"percent": 20}),
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
 }
 GEMINI = [
@@ -88,6 +91,10 @@ GEMINI = [
     "How much time is left in the game?", "How long is the Nile?", "How long?", "What is the temperature?",
     "How hot is the sun?", "How much storage does a phone need?", "What is the status of my order?", "Set a timer.",
     "How long is a football game?", "What is the time difference with Paris?", "What about tomorrow?", "What is a language model?", "How long did the war take?", "How big is the window in my car?",
+    "Set a timer for 1.5 minutes.", "Set a 1.5 hour timer.", "Set the volume to 7.5", "Turn the volume up 20 percent.", "Volume down 10",
+    "Cancel timer for 5 minutes", "Reset timer for 5 minutes", "Set a timer for 5 minutes and 10 minutes.",
+    "How hot is it in here?", "What's the temperature in Celsius?", "How hot is it in July?", "How cold is it in space?",
+    "What is the temperature for baking bread?", "What's the weather for Christmas?",
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 
@@ -143,6 +150,12 @@ class LocalTest(unittest.TestCase):
         self.ask("And tomorrow?")
         self.ask("What about in Rome?")
         self.assertEqual(self.tools.calls[1:], [forecast("tomorrow", "paris"), forecast("tomorrow", "rome")])
+
+    def test_other_short_questions_are_not_about_the_weather(self):
+        for text in ("For real?", "In English?", "For how long?", "In total?"):
+            self.ask("What's the weather in Paris?")
+            self.ask(text)
+        self.assertEqual(self.passed_on, ["For real?", "In English?", "For how long?", "In total?"])
 
     def test_again(self):
         self.ask("Flash the light twice.")

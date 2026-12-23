@@ -78,8 +78,31 @@ class SpokenError(Exception):
     """A failure whose message is fit to be read out to the user."""
 
 
+SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+SYMBOLS = {"½": "half", "¼": "quarter", "¾": "three quarters"}
+WORDS = {"×": "times", "÷": "divided by", "≈": "about", "≤": "at most", "≥": "at least", "±": "plus or minus",
+         "≠": "is not", "→": "to", "π": "pi", "−": "minus"}
+MONEY = {"£": "pounds", "€": "euros", "¥": "yen"}
+
+
+def power(found: re.Match) -> str:
+    digits = found[0].translate(SUPERSCRIPTS)
+    return {"2": " squared", "3": " cubed"}.get(digits, f" to the power of {digits.replace('-', 'minus ')}")
+
+
+def spell_out(text: str) -> str:
+    """Put symbols into words, because losing one can change a number."""
+    text = re.sub("[½¼¾]", lambda m: ("a " if m[0] != "¾" else "") + SYMBOLS[m[0]],
+                  re.sub(r"(?<=\d)\s*(?=[½¼¾])", " and ", text))
+    text = re.sub("[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", power, text)
+    text = re.sub(r"([£€¥])\s?(\d[\d,]*(?:\.\d+)?(?: (?:thousand|million|billion|trillion))?)",
+                  lambda m: f"{m[2]} {MONEY[m[1]]}", text)
+    return re.sub("[" + "".join(WORDS) + "]", lambda m: f" {WORDS[m[0]]} ", text)
+
+
 def speakable(text: str) -> str:
     """Make a reply safe for Flite, which reads plain ASCII."""
+    text = spell_out(text)
     text = re.sub(r"°\s*C\b", " degrees Celsius", text)
     text = re.sub(r"°\s*F\b", " degrees Fahrenheit", text)
     text = text.replace("°", " degrees").replace("’", "'").replace("—", ", ").replace("–", "-")
@@ -144,6 +167,7 @@ def first_answer(attempts: list, wait: float = NEXT_AFTER_S) -> tuple[int, str]:
             return failure
 
 
+DAILY_LIMIT_REST_S = 3600
 resting = {}  # model -> when it can be used again, after going over its limit
 
 
@@ -160,7 +184,10 @@ def ask_model(model: str, key: str, body: dict) -> tuple[int, str]:
     print(f"{model} error {status}: {' '.join(reply.split())[:300]}", file=sys.stderr, flush=True)
     if status == 429:
         delay = re.search(r'"retryDelay":\s*"(\d+)', reply)
-        resting[model] = time.monotonic() + (int(delay[1]) + 1 if delay else 60)
+        rest = int(delay[1]) + 1 if delay else 60
+        if "PerDay" in reply:  # Google still suggests a short delay
+            rest = max(rest, DAILY_LIMIT_REST_S)
+        resting[model] = time.monotonic() + rest
     return status, reply
 
 
@@ -208,20 +235,38 @@ class Gemini:
 
     def _answer(self, turn: list) -> str:
         question = turn[0]["parts"][0]["text"]
+        done = []  # what the tools have said so far
         for _ in range(MAX_ROUNDS):
-            message = self._request(turn)
+            try:
+                message = self._request(turn)
+            except SpokenError as error:
+                return self._partly(turn, done, error)
             turn.append(message)  # unchanged: it can hold signatures Google checks
             text = " ".join(p["text"] for p in message["parts"] if p.get("text") and not p.get("thought"))
             calls = [p["functionCall"] for p in message["parts"] if "functionCall" in p]
             if not calls:
-                return speakable(text) or "I don't have an answer for that."
+                if reply := speakable(text):
+                    return reply
+                turn.pop()  # empty
+                return self._partly(turn, done, SpokenError("I don't have an answer for that."))
             results, spoken = self._run(calls)
             turn.append({"role": "user", "parts": results})
+            done += [r["functionResponse"]["response"].get("result") for r in results]
             if spoken is not None and not needs_more(question, calls):
                 reply = speakable(f"{text} {spoken}")
                 turn.append({"role": "model", "parts": [{"text": reply}]})
                 return reply
-        raise SpokenError("Sorry, I got stuck on that one.")
+        return self._partly(turn, done, SpokenError("Sorry, I got stuck on that one."))
+
+    @staticmethod
+    def _partly(turn: list, done: list, error: SpokenError) -> str:
+        """Say what was done before the error, so that nobody asks for it again."""
+        said = list(dict.fromkeys(s for s in done if isinstance(s, str)))
+        if not said:
+            raise error
+        reply = speakable(f"{' '.join(said)} {error}")
+        turn.append({"role": "model", "parts": [{"text": reply}]})
+        return reply
 
     def _run(self, calls: list) -> tuple[list, str | None]:
         """Run the tools. Also returns a sentence if no second request is needed."""

@@ -38,7 +38,7 @@ class RemovePhraseTest(unittest.TestCase):
         for phrase in PHRASES.values():
             for text in ("Stop.", "Set a timer.", "Hey, what time is it?", "Jobs are hard to find.", "Who is Jarvis?",
                          "Now stop.", "Okay, stop.", "Nobody is home.", "Never mind.", "My lights are on.",
-                         "Microphone test.", "Alexander who?", "Who is Alexa?"):
+                         "Microphone test.", "Alexander who?", "Nova Scotia weather.", "Naive question.", "Who is Alexa?"):
                 with self.subTest(phrase=phrase.words, text=text):
                     self.assertEqual(phrase.remove_from(text), text)
 
