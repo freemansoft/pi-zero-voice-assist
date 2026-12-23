@@ -3,10 +3,10 @@
 Voice assistant for a Raspberry Pi Zero 2 W with a Google AIY Voice HAT v1.
 
 Say **"Hey Jarvis"**, wait for the button to light up, and ask. It notices when
-you stop. Or hold the button while you speak. The Pi transcribes your speech with Whisper, sends the
-text to Google's Gemini, and speaks the reply with Piper. Gemini can also use the
-[tools](#tools) in `voice/tools.py`: the button LED, timers, device status and
-the clock.
+you stop. Or hold the button while you speak. The Pi transcribes your speech with
+Whisper, sends the text to Google's Gemini, and speaks the reply with RHVoice. Gemini
+can also use the [tools](#tools) in `voice/tools.py`: the button LED, volume, timers,
+device status and the clock.
 
 The LED is on while listening and breathes while working. Otherwise it is as you
 last asked (on, off or slowly pulsing).
@@ -44,9 +44,9 @@ flowchart TB
         subgraph colima["Colima: arm64 Linux VM with Docker"]
             container["debian:trixie container<br/>git, cmake, g++<br/>builds whisper.cpp"]
         end
-        repo -->|"scripts/build-whisper.sh"| container
+        repo -->|"scripts/build-whisper.sh:<br/>build steps and patch"| container
         container -->|"whisper-server, whisper-cli,<br/>whisper-bench in build/pi"| deploy
-        repo -->|"voice/*.py"| deploy
+        repo -->|"voice/*.py and scripts"| deploy
     end
 
     subgraph pi["sparky: Raspberry Pi Zero 2 W"]
@@ -56,7 +56,7 @@ flowchart TB
             loop["voice_loop.py<br/>boost, transcribe"]
             gem["gemini.py<br/>requests and history"]
             tools["tools.py<br/>LED, volume, timers, status"]
-            speech["speech.py, volume.py<br/>Piper voice, or Flite"]
+            speech["speech.py, volume.py<br/>RHVoice, Piper or Flite"]
         end
         whisper["whisper-server<br/>tiny.en-q5_1 model<br/>127.0.0.1:8178"]
         alsa["arecord / aplay"]
@@ -71,19 +71,26 @@ flowchart TB
         api["Gemini API<br/>gemini-3.5-flash-lite"]
     end
 
-    deploy -->|"rsync over SSH"| python
+    deploy -->|"rsync over SSH: programs and binaries"| python
     systemd -->|"starts at boot"| loop
-    loop -->|"starts, sends WAV"| whisper
-    loop -->|"reply"| speech
-    speech -->|"aplay"| alsa
-    alsa -->|"arecord"| ears
-    alsa <--> audio
-    button --> ears
-    ears -->|"your request"| loop
-    loop -->|"text"| gem
-    gem -->|"runs"| tools
-    tools --> led
-    gem <-->|"HTTPS: text and tool calls,<br/>never audio"| api
+
+    button -->|"pressed, released"| ears
+    audio -->|"your voice, quiet (I2S)"| alsa
+    alsa -->|"arecord: 16 kHz audio"| ears
+    ears -->|"recording of your request"| loop
+    loop -->|"boosted WAV"| whisper
+    whisper -->|"text of your request"| loop
+    loop -->|"text of your request"| gem
+    gem -->|"HTTPS: text, history,<br/>tool descriptions and results,<br/>never audio"| api
+    api -->|"HTTPS: answers<br/>and tool calls"| gem
+    gem -->|"tool name and arguments"| tools
+    tools -->|"sentence or data"| gem
+    tools -->|"on, off, flash, pulse"| led
+    loop -->|"listening, working"| led
+    gem -->|"reply to speak"| loop
+    loop -->|"reply to speak"| speech
+    speech -->|"aplay: speech"| alsa
+    alsa -->|"sparky's voice (I2S)"| audio
 ```
 
 ### What happens when you say "Flash the light three times"
@@ -115,7 +122,7 @@ sequenceDiagram
     Note over Gem,API: This sentence can be spoken as it is,<br/>so no second request is needed
     Gem-->>Voice: "I flashed the light 3 times."
     Voice->>LED: back to how you left it
-    Voice->>You: Piper and aplay speak the reply
+    Voice->>You: RHVoice and aplay speak the reply
 ```
 
 Sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
@@ -162,19 +169,23 @@ France?").
 Measured on the Pi on 23 December 2026, from the end of the recording to the first
 sound of the reply. Noticing that you have stopped talking adds about 1 second.
 
-| Question | Whisper | Gemini | Piper | Total | Round trips to Gemini | Tool calls | Backups |
-|---|---|---|---|---|---|---|---|
-| Turn the light on. | 2.8 s | 0.8 s | 0.9 s | **4.6 s** | 1 | `set_led` | 0 |
-| What time is it? | 2.6 s | 0.9 s | 1.3 s | **4.7 s** | 1 | `get_date_time` | 0 |
-| What day is today? | 4.0 s | 1.0 s | 0.9 s | **5.9 s** | 1 | `get_date_time` | 0 |
-| How many states are there in the US? | 2.8 s | 1.9 s | 1.5 s | **6.1 s** | 1 | None | 1 |
-| What is the volume? | 2.6 s | 2.2 s | 1.3 s | **6.2 s** | 1 | `get_volume` | 2 |
-| What time is it in Tokyo? | 2.6 s | 2.0 s | 2.0 s | **6.6 s** | 2 | `get_date_time` | 1 |
-| How much disk space is on this device? | 2.8 s | 1.8 s | 2.3 s | **6.8 s** | 1 | `get_device_status` | 1 |
-| Turn the light off, and tell me the capital of France. | 3.0 s | 2.7 s | 1.3 s | **7.0 s** | 2 | `set_led` | 2 |
-| What is the status of this device? | 2.8 s | 1.9 s | 3.6 s | **8.4 s** | 1 | `get_device_status` | 1 |
+The voice columns are the time until speech starts. RHVoice is the voice in use.
 
-Each was timed once, with a computer voice, so expect a second or two either way.
+| Question | Whisper | Gemini | RHVoice | Total | Piper instead | Total with Piper | Round trips to Gemini | Tool calls | Backups |
+|---|---|---|---|---|---|---|---|---|---|
+| Turn the light on. | 2.8 s | 0.8 s | 0.9 s | **4.6 s** | 0.9 s | 4.6 s | 1 | `set_led` | 0 |
+| What time is it? | 2.6 s | 0.9 s | 1.1 s | **4.5 s** | 1.3 s | 4.7 s | 1 | `get_date_time` | 0 |
+| What day is today? | 4.0 s | 1.0 s | 1.1 s | **6.1 s** | 0.9 s | 5.9 s | 1 | `get_date_time` | 0 |
+| How many states are there in the US? | 2.8 s | 1.9 s | 1.3 s | **5.9 s** | 1.5 s | 6.1 s | 1 | None | 1 |
+| What is the volume? | 2.6 s | 2.2 s | 1.1 s | **6.0 s** | 1.3 s | 6.2 s | 1 | `get_volume` | 2 |
+| What time is it in Tokyo? | 2.6 s | 2.0 s | 1.3 s | **5.9 s** | 2.0 s | 6.6 s | 2 | `get_date_time` | 1 |
+| How much disk space is on this device? | 2.8 s | 1.8 s | 1.3 s | **5.8 s** | 2.3 s | 6.8 s | 1 | `get_device_status` | 1 |
+| Turn the light off, and tell me the capital of France. | 3.0 s | 2.7 s | 1.2 s | **6.9 s** | 1.3 s | 7.0 s | 2 | `set_led` | 2 |
+| What is the status of this device? | 2.8 s | 1.9 s | 1.5 s | **6.3 s** | 3.6 s | 8.4 s | 1 | `get_device_status` | 1 |
+
+Each question was timed once, with a computer voice and Piper replying, so expect a
+second or two either way. RHVoice was timed later on the same kind of replies, straight
+after running Whisper, and its totals are worked out from that.
 Backups are not extra round trips; see [below](#when-google-is-slow).
 
 What keeps it down:
@@ -182,8 +193,8 @@ What keeps it down:
 - **One round trip where possible.** `tools.py` words the time, date, device status,
   volume and timers itself. These took two trips before.
 - **Backup requests** when Google is slow.
-- **Speaking early.** The first sentence is split at a comma if it is long, and Piper
-  is warmed up while waiting for Gemini, because Whisper pushes it out of memory.
+- **Speaking early.** The first sentence is split at a comma if it is long. Piper, if
+  used, is warmed up while waiting for Gemini, because Whisper pushes it out of memory.
 
 ### A lookup: "What day is today?"
 
@@ -203,7 +214,6 @@ sequenceDiagram
     Note over Voice: 1 s of quiet: you have finished
     Voice->>Whisper: WAV
     Whisper-->>Voice: text (2.6 to 4 s)
-    Voice->>Speech: warm_up() in the background
     Voice->>Gem: text
     Gem->>API: 1st trip: text, history, tool descriptions
     API-->>Gem: functionCall get_date_time, wanted = date (about 1 s)
@@ -212,7 +222,7 @@ sequenceDiagram
     Note over Gem: A sentence, and nothing else was asked:<br/>no second trip
     Gem-->>Voice: the sentence
     Voice->>Speech: speak()
-    Speech->>You: "Today is Wednesday," (after 0.9 s)
+    Speech->>You: "Today is Wednesday," (after 1.0 s)
     Speech->>You: "December 23."
 ```
 
@@ -239,7 +249,7 @@ sequenceDiagram
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "It's 11:32 PM in Tokyo." (2.0 s for both trips)
     Gem-->>Voice: the sentence
-    Voice->>You: Piper speaks (after 2.0 s)
+    Voice->>You: The reply is spoken (after 1.3 s)
 ```
 
 ### Two requests in one: "Turn the light off, and tell me the capital of France"
@@ -263,7 +273,7 @@ sequenceDiagram
     Note over Gem: needs_more() finds "and" and "tell": ask again
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
-    Gem->>You: Piper speaks (after 1.3 s)
+    Gem->>You: The reply is spoken (after 1.2 s)
 ```
 
 ### When Google is slow
@@ -313,8 +323,7 @@ this folder, and assume the Pi is `zap@sparky`.
    scripts/deploy.sh
    ```
 
-4. Install the wake word detector and the Piper voice on the Pi. Without them,
-   only the button works, and Flite speaks:
+4. Install the wake word detector on the Pi. Without it, only the button works:
 
    ```bash
    scripts/install-packages.sh
@@ -342,8 +351,8 @@ may review it. Audio never leaves the Pi; only the transcribed text is sent.
 ssh -t zap@sparky "voice/venv/bin/python voice/voice_loop.py"
 ```
 
-Add `--no-wake-word` to listen only while the button is held, or `--flite` for the
-simpler voice, which needs far less memory.
+Add `--no-wake-word` to listen only while the button is held, or `--piper` or `--flite` for
+another [voice](#voices).
 
 Requests are limited to 10 seconds. The microphone is on all the time for the wake
 phrase, but that audio is only checked in memory on the Pi and is never saved.
@@ -367,6 +376,17 @@ ssh -t zap@sparky "sudo bash voice/install-service.sh"
 ```
 
 It says "Ready." when it can listen, and restarts itself after a crash.
+
+To change how the service runs, install it again with the options you want:
+
+| Option | Does |
+|---|---|
+| None | Speaks with RHVoice and uses Gemini |
+| `--piper` or `--flite` | Uses another [voice](#voices) |
+| `--destination NAME` | Uses [something other than Gemini](#use-something-other-than-gemini), such as `echo` |
+
+You can combine a voice and a destination. Options from last time are not kept, so
+give all the ones you want.
 
 ### Now that it is a service
 
@@ -406,18 +426,28 @@ Other commands, on the Pi:
 ## Settings
 
 The model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to use another. Use
-`--destination echo` to run without a network.
+`--destination echo` to run without a network, or
+[add your own](#use-something-other-than-gemini).
 
 ## Voices
 
-The program speaks with Piper's `en_US-lessac-low`, one phrase at a time, and falls
-back to Flite if Piper fails. These voices were tried on the Pi Zero 2 W, on
+The program speaks with RHVoice's `slt`, one phrase at a time, and falls back to
+Flite if that fails. See [below](#change-the-voice) to change it. These voices were tried on the Pi Zero 2 W, on
 23 December 2026. All of them run on the Pi, without the cloud.
 
 | Voice | Sounds like | File | Peak memory | Load | Short reply | Long reply |
 |---|---|---|---|---|---|---|
 | Flite `slt` (fallback) | US woman, mechanical | Built in | 15 MB | None | 0.7 to 1.0 s | 0.7 s |
-| Piper `en_US-lessac-low` (in use) | US woman | 63 MB | 194 MB | 7.1 s | 0.9 s | 2.8 s |
+| Flite `eey` | US woman | 12 MB | 34 MB | None | 0.7 to 1.3 s | 1.2 s |
+| Flite `ljm` | US woman | 12 MB | 32 MB | None | 0.6 to 1.1 s | 1.1 s |
+| Flite `clb` | US woman | 27 MB | 54 MB | None | 2.0 to 2.1 s | 2.6 s |
+| Flite `bdl` | US man | 22 MB | 46 MB | None | 0.9 to 1.7 s | 1.3 s |
+| Flite `aew` | US man | 27 MB | 54 MB | None | 1.0 to 2.1 s | 1.7 s |
+| RHVoice `slt` (in use) | US woman | 8 MB | 20 MB | None | 1.1 to 1.5 s | 1.7 s |
+| RHVoice `clb` | US woman | 10 MB | 21 MB | None | 1.2 to 1.3 s | 1.8 s |
+| RHVoice `bdl` | US man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
+| RHVoice `alan` | Scottish man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
+| Piper `en_US-lessac-low` (with `--piper`) | US woman | 63 MB | 194 MB | 7.1 s | 0.9 s | 2.8 s |
 | Piper `en_US-ryan-low` | US man | 63 MB | 184 MB | 6.8 s | 0.9 s | 2.4 s |
 | Piper `en_US-amy-low` | US woman | 63 MB | 202 MB | 12.3 s | 1.3 s | 3.3 s |
 | Piper `en_GB-alan-low` | British man | 63 MB | 202 MB | 6.8 s | 1.2 s | 3.3 s |
@@ -431,12 +461,39 @@ The reply times are how long the Pi takes to make all the speech, for "Timer set
 ten minutes." and "The processor is at forty five degrees, and I have been running
 for two hours." Peak memory is for the voice running alone, on the long reply.
 
+- **Flite** and **RHVoice** start afresh for each reply, so nothing stays in memory
+  in between, and the times include loading. RHVoice makes two phrases at once while
+  speaking, so that the next is ready in time; that takes about 20 MB each. The first run is the slower one. Flite's
+  extra voices are files from <http://www.festvox.org/flite/packed/flite-2.0/voices/>.
+  RHVoice is `rhvoice` and `rhvoice-english` in Debian's packages.
 - **Kitten** normally needs PyTorch and spaCy to work out pronunciation, which are
   far too big here. These figures use Piper's eSpeak instead, so its pronunciation
   may be worse than it should be.
 - **Silero** has no English voice that runs without PyTorch, a 468 MB download.
 
+### Change the voice
+
+For another RHVoice voice, set `RHVOICE_VOICE` in `voice/speech.py` to `clb`, `bdl` or
+`alan`, run `scripts/deploy.sh` and restart the service. `RHVOICE_LOUDNESS` evens out
+how loud they are.
+
+Piper sounds more natural, but needs about 170 MB more memory. To use it, install it,
+then set up the service again with that option:
+
+```bash
+PIPER=1 scripts/install-packages.sh
+```
+
+```bash
+ssh -t zap@sparky "sudo bash voice/install-service.sh --piper"
+```
+
+Leave out `--piper` to go back to RHVoice. Add any other
+[options](#start-at-boot) you use, because they are not kept.
+
 ### Fitting Piper into memory
+
+This only matters with `--piper`.
 
 About 195 MB is free before a voice is loaded, and a Piper voice needs nearly all of
 it at its peak. `voice/speech.py` does two things about that.
@@ -483,15 +540,90 @@ To change the Piper voice, set `VOICE` and `VOICE_URL` in
 
 ## Add a tool
 
-In `voice/tools.py`, write a method on `Tools` and describe it in `DECLARATIONS`
-under the same name. Check the arguments, because a language model chooses them.
-Return a sentence if it can be spoken as it is, which saves a round trip, or a
-`dict` of data if Gemini should put it into words.
+A tool is something Gemini can ask the Pi to do. Each one has two parts, both in
+`voice/tools.py`:
 
-## Sample tools
+- **A description**, in the `DECLARATIONS` list. Gemini reads it to decide when to use
+  the tool.
+- **A method**, in the `Tools` class. It does the work on the Pi.
 
-These are not in the program. Copy the ones you want into `voice/tools.py`, then
-run `scripts/deploy.sh` and restart the service.
+The two must have the same name. For example, to add a tool that rolls dice:
+
+1. **Describe it.** Add this inside the `DECLARATIONS` list, before the closing `]`.
+   `parameters` lists what Gemini has to fill in. Leave it out if there is nothing:
+
+   ```python
+   {"name": "roll_dice", "description": "Roll some dice.",
+    "parameters": {"type": "object", "required": ["count"],
+                   "properties": {"count": {"type": "integer", "description": "1 to 5"}}}},
+   ```
+
+2. **Write the method.** Add this at the end of the `Tools` class, indented like the
+   methods above it:
+
+   ```python
+   def roll_dice(self, count):
+       count = whole_number(count, "count", 1, 5)
+       rolls = [random.randint(1, 6) for _ in range(count)]
+       return f"You rolled {' and '.join(str(roll) for roll in rolls)}."
+   ```
+
+3. **Import what it uses.** At the top of the file, with the other imports:
+
+   ```python
+   import random
+   ```
+
+4. **Copy it to the Pi:**
+
+   ```bash
+   scripts/deploy.sh
+   ```
+
+5. **Restart the service**, so that it uses the new code:
+
+   ```bash
+   ssh -t zap@sparky "sudo systemctl restart voice"
+   ```
+
+6. **Try it.** Say "Hey Jarvis", then "Roll two dice".
+
+Two things to know when you write the method:
+
+- **Check the values you are given.** Gemini chooses them and can get them wrong.
+  `whole_number()` above refuses anything but 1 to 5.
+- **What you return decides who words the reply:**
+
+  | Return | What happens | Good for |
+  |---|---|---|
+  | A sentence, like `"You rolled 4 and 2."` | The Pi speaks it as it is, which is faster | Most tools |
+  | Data, like `{"celsius": 21.5}` | It goes back to Gemini, which words the answer | Facts you might ask about in different ways |
+
+## Example tools for hardware you add
+
+**These five tools are not in the program.** They need parts that you connect yourself,
+so they are not in `voice/tools.py`, and `scripts/deploy.sh` does not install them. The
+tools that are already there are listed under [Tools](#tools).
+
+| Example | Part to connect | Say, for example |
+|---|---|---|
+| [`set_relay`](#digital-output-a-relay) | A relay that switches a fan | "Turn the fan on" |
+| [`set_lamp`](#pwm-a-dimmable-led) | An LED | "Set the lamp to 30 percent" |
+| [`get_door`](#digital-input-a-door-switch) | A door switch | "Is the door open?" |
+| [`get_room_temperature`](#i2c-a-temperature-sensor) | A TMP102 or LM75 sensor | "How warm is it in here?" |
+| [`get_knob`](#spi-an-analogue-knob) | A knob, on an MCP3008 chip | "Where is the knob set?" |
+
+To add one:
+
+1. Connect the part, using the [free pins](#pins).
+2. For I2C or SPI, [turn it on](#what-to-turn-on-in-the-pis-settings) and reboot.
+3. Copy the example's import, set-up line, description and method into
+   `voice/tools.py`. Each example says where they go.
+4. Run `scripts/deploy.sh` and restart the service, as in steps 4 and 5 of
+   [Add a tool](#add-a-tool).
+
+Only copy the examples you have parts for. The code is a starting point: it has not
+been tried with real parts.
 
 ### Pins
 
@@ -529,22 +661,18 @@ connected.
 Do not add `dtoverlay=pwm-2chan` without choosing pins. Its default pins, 18 and
 19, carry the HAT's sound.
 
-### Set up the parts
+### Digital output: a relay
 
-At the top of `tools.py`:
+At the top of the file:
 
 ```python
-from gpiozero import MCP3008, PWMLED, Button, OutputDevice
-from smbus2 import SMBus
+from gpiozero import OutputDevice
 ```
 
-At the end of `Tools.__init__`, only for the parts you have:
+At the end of `Tools.__init__`:
 
 ```python
-self.relay = OutputDevice(17)          # driver header 1
-self.lamp = PWMLED(12)                 # servo header 4
-self.door = Button(24, pull_up=True)   # servo header 5: switch between pin and ground
-self.knob = MCP3008(channel=0)         # SPI analogue converter
+self.relay = OutputDevice(17)  # driver header 1
 ```
 
 In `DECLARATIONS`:
@@ -553,18 +681,9 @@ In `DECLARATIONS`:
 {"name": "set_relay", "description": "Turn the fan on or off.",
  "parameters": {"type": "object", "required": ["on"],
                 "properties": {"on": {"type": "boolean"}}}},
-{"name": "set_lamp", "description": "Set the lamp's brightness.",
- "parameters": {"type": "object", "required": ["percent"],
-                "properties": {"percent": {"type": "integer",
-                                           "description": "0 is off, 100 is full"}}}},
-{"name": "get_door", "description": "Find out if the door is open or closed."},
-{"name": "get_room_temperature", "description": "Get the room temperature from the sensor."},
-{"name": "get_knob", "description": "Get the position of the knob, in percent."},
 ```
 
-The rest go inside `class Tools`.
-
-### Digital output: a relay
+At the end of the `Tools` class:
 
 ```python
 def set_relay(self, on):
@@ -576,6 +695,29 @@ def set_relay(self, on):
 
 ### PWM: a dimmable LED
 
+At the top of the file:
+
+```python
+from gpiozero import PWMLED
+```
+
+At the end of `Tools.__init__`:
+
+```python
+self.lamp = PWMLED(12)  # servo header 4
+```
+
+In `DECLARATIONS`:
+
+```python
+{"name": "set_lamp", "description": "Set the lamp's brightness.",
+ "parameters": {"type": "object", "required": ["percent"],
+                "properties": {"percent": {"type": "integer",
+                                           "description": "0 is off, 100 is full"}}}},
+```
+
+At the end of the `Tools` class:
+
 ```python
 def set_lamp(self, percent):
     percent = whole_number(percent, "percent", 0, 100)
@@ -585,14 +727,49 @@ def set_lamp(self, percent):
 
 ### Digital input: a door switch
 
+At the top of the file:
+
+```python
+from gpiozero import Button
+```
+
+At the end of `Tools.__init__`:
+
+```python
+self.door = Button(24, pull_up=True)  # servo header 5: switch between pin and ground
+```
+
+In `DECLARATIONS`:
+
+```python
+{"name": "get_door", "description": "Find out if the door is open or closed."},
+```
+
+At the end of the `Tools` class:
+
 ```python
 def get_door(self):
-    return {"door": "closed" if self.door.is_pressed else "open"}
+    return f"The door is {'closed' if self.door.is_pressed else 'open'}."
 ```
 
 ### I2C: a temperature sensor
 
 For a TMP102 or LM75 at its usual address, 0x48. Needs I2C turned on.
+There is nothing to add to `Tools.__init__`.
+
+At the top of the file:
+
+```python
+from smbus2 import SMBus
+```
+
+In `DECLARATIONS`:
+
+```python
+{"name": "get_room_temperature", "description": "Get the room temperature from the sensor."},
+```
+
+At the end of the `Tools` class:
 
 ```python
 def get_room_temperature(self):
@@ -613,15 +790,103 @@ the program's own environment, `voice/venv`.
 
 For a potentiometer on channel 0 of an MCP3008. Needs SPI turned on.
 
+At the top of the file:
+
 ```python
-def get_knob(self):
-    return {"percent": round(self.knob.value * 100)}
+from gpiozero import MCP3008
 ```
 
-## Add a destination
+At the end of `Tools.__init__`:
 
-Add an entry to `DESTINATIONS` in `voice/destinations.py`, and run with
-`--destination NAME`.
+```python
+self.knob = MCP3008(channel=0)
+```
+
+In `DECLARATIONS`:
+
+```python
+{"name": "get_knob", "description": "Get the position of the knob, in percent."},
+```
+
+At the end of the `Tools` class:
+
+```python
+def get_knob(self):
+    return f"The knob is at {round(self.knob.value * 100)} percent."
+```
+
+## Use something other than Gemini
+
+Your words go to a **destination** once Whisper has turned them into text. It sends
+back the reply to speak. Listening, transcribing and speaking stay the same whichever
+one you use:
+
+| Destination | Does |
+|---|---|
+| `gemini` (normal) | Sends the text to Gemini, which answers and can use the [tools](#tools) |
+| `echo` | Says "You said: ..." back to you, for testing without a network |
+
+You could add one for another AI service, a model on your Mac or a home automation
+system. In the code, it is a function that takes your text and returns the text to
+speak. For example, to add one that writes down what you say:
+
+1. **Write it.** In `voice/destinations.py`, add this above the `DESTINATIONS` line.
+   The outer function runs once, at the start. The inner one runs for each request:
+
+   ```python
+   def make_notes(_tools):
+       """Save what the user says to notes.txt in the home folder."""
+       def save(text):
+           with open(Path.home() / "notes.txt", "a", encoding="utf-8") as notes:
+               notes.write(text + "\n")
+           return "I wrote that down."
+       return save
+   ```
+
+2. **Import what it uses.** At the top of the file, with the other import:
+
+   ```python
+   from pathlib import Path
+   ```
+
+3. **Give it a name.** Add it to `DESTINATIONS`:
+
+   ```python
+   DESTINATIONS = {"gemini": Gemini, "echo": make_echo, "notes": make_notes}
+   ```
+
+4. **Copy it to the Pi, and stop the service** so that you can try it by hand:
+
+   ```bash
+   scripts/deploy.sh
+   ```
+
+   ```bash
+   ssh -t zap@sparky "sudo systemctl stop voice"
+   ```
+
+5. **Try it with typed text**, without the microphone or speaker:
+
+   ```bash
+   ssh -t zap@sparky "voice/venv/bin/python voice/voice_loop.py --destination notes --text 'Buy some milk'"
+   ```
+
+   Leave out `--text 'Buy some milk'` to talk to it instead.
+
+6. **Start the service again.** To go on using Gemini:
+
+   ```bash
+   ssh -t zap@sparky "sudo systemctl start voice"
+   ```
+
+   Or to use yours from now on:
+
+   ```bash
+   ssh -t zap@sparky "sudo bash voice/install-service.sh --destination notes"
+   ```
+
+Only `gemini` can use the tools. A new destination is given them (`_tools` above), but
+needs its own code to choose and run them, as `voice/gemini.py` does.
 
 ## Check things
 
@@ -649,6 +914,7 @@ advertised but does not work, and Python would otherwise stall for minutes.
 
 ## License
 
-[MIT](LICENSE). The packages that `scripts/install-packages.sh` downloads have their
-own licenses. Piper (`piper-tts`) is GPL-3.0-or-later, which matters if you pass on a
+[MIT](LICENSE). The packages that the set-up scripts install have their
+own licenses. RHVoice comes from the "non-free" part of Debian, and its voices have
+differing terms. Piper (`piper-tts`) is GPL-3.0-or-later, which matters if you pass on a
 copy of this program together with it. Each Piper voice also has its own terms.

@@ -26,13 +26,14 @@ class FakePiper:
 
 
 class SpeechTest(unittest.TestCase):
-    def speak(self, piper, player_status=0):
+    def speak(self, piper, player_status=0, rhvoice=RuntimeError("not installed"), text="Hello."):
         player = mock.Mock(returncode=player_status)
         with mock.patch.object(speech, "piper", piper), \
                 mock.patch.object(speech.subprocess, "Popen", return_value=player) as popen, \
                 mock.patch.object(speech, "speak_with_flite") as flite, \
+                mock.patch.object(speech, "make_with_rhvoice", side_effect=rhvoice), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            speech.speak("Hello.")
+            speech.speak(text)
         return popen.call_count, player.stdin.write.call_count, flite.call_count
 
     def test_sentences_share_one_player(self):
@@ -47,6 +48,17 @@ class SpeechTest(unittest.TestCase):
         self.assertEqual(speech.pieces("It is 3.5 degrees."), ["It is 3.5 degrees."])
         self.assertEqual(speech.pieces(" "), [])
 
+    def test_rhvoice_makes_a_piece_at_a_time(self):
+        made = [(24000, b"\1\0"), (24000, b"\1\0")]
+        self.assertEqual(self.speak(None, rhvoice=made, text="One. Two."), (1, 2, 0))
+
+    def test_rhvoice_when_piper_fails(self):
+        self.assertEqual(self.speak(FakePiper(RuntimeError("broken")), rhvoice=[(24000, b"\1\0")]), (1, 1, 0))
+
+    def test_flite_option_skips_rhvoice(self):
+        with mock.patch.object(speech, "rhvoice", False):
+            self.assertEqual(self.speak(None, rhvoice=[(24000, b"\1\0")]), (0, 0, 1))
+
     def test_flite_when_piper_is_missing_or_fails(self):
         self.assertEqual(self.speak(None), (0, 0, 1))
         self.assertEqual(self.speak(FakePiper(RuntimeError("broken"))), (0, 0, 1))
@@ -59,7 +71,7 @@ class SpeechTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as out:
             speech.load_piper(Path("/nowhere/voice.onnx"))
         self.assertIsNone(speech.piper)
-        self.assertIn("using Flite", out.getvalue())
+        self.assertIn("using RHVoice", out.getvalue())
 
 
 if __name__ == "__main__":

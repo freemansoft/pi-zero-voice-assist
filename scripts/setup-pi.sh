@@ -9,7 +9,7 @@
 set -euo pipefail
 
 OVERLAY="dtoverlay=googlevoicehat-soundcard"
-PACKAGES=(git vim tmux cmake sox flite python3-venv python3-gpiozero python3-lgpio)
+PACKAGES=(git vim tmux cmake sox flite rhvoice rhvoice-english python3-venv python3-gpiozero python3-lgpio)
 
 configure_audio() {
     local config="$1"

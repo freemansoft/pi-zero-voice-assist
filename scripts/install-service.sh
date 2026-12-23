@@ -2,14 +2,36 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
-# Safe to run again. "--print USER" only shows the service file.
+# Options, which replace the ones from last time:
+#   --piper or --flite    use another voice
+#   --destination NAME    use something other than Gemini, such as echo
+# Safe to run again. "--print USER [OPTIONS]" only shows the service file.
 set -euo pipefail
 
-unit() {
-    local user="$1" home python=/usr/bin/python3
-    home="$(getent passwd "$user" | cut -d: -f6)"
+# Set home and python for the user.
+find_program() {
+    home="$(getent passwd "$1" | cut -d: -f6)"
+    python=/usr/bin/python3
     # The environment with the wake word detector, if it is installed.
     if [ -x "$home/voice/venv/bin/python" ]; then python="$home/voice/venv/bin/python"; fi
+}
+
+# Only allow options that suit a service, with plain names.
+check_options() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --piper|--flite) shift ;;
+            --destination)
+                [[ "${2:-}" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Give a name after --destination" >&2; exit 1; }
+                shift 2 ;;
+            *) echo "Unknown option: $1" >&2; exit 1 ;;
+        esac
+    done
+}
+
+unit() {
+    local user="$1"
+    shift
     cat <<UNIT
 [Unit]
 Description=Voice assistant
@@ -22,7 +44,7 @@ StartLimitBurst=5
 User=$user
 WorkingDirectory=$home
 Environment=PYTHONUNBUFFERED=1
-ExecStart=$python $home/voice/voice_loop.py
+ExecStart=$python $home/voice/voice_loop.py${*:+ $*}
 Restart=always
 RestartSec=5
 TimeoutStopSec=15
@@ -33,15 +55,24 @@ UNIT
 }
 
 if [ "${1:-}" = "--print" ]; then
-    unit "${2:?give a user name}"
+    user="${2:?give a user name}"
+    shift 2
+    check_options "$@"
+    find_program "$user"
+    unit "$user" "$@"
     exit 0
 fi
+check_options "$@"
 if [ "$(id -u)" -ne 0 ] || [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ]; then
     echo "Run this with sudo from your normal account." >&2
     exit 1
 fi
 
-unit "$SUDO_USER" > /etc/systemd/system/voice.service
+find_program "$SUDO_USER"
+# Let the program check them too, so that a wrong name doesn't stop the service.
+sudo -u "$SUDO_USER" "$python" "$home/voice/voice_loop.py" "$@" --help > /dev/null
+
+unit "$SUDO_USER" "$@" > /etc/systemd/system/voice.service
 systemctl daemon-reload
 systemctl enable voice.service
 systemctl restart voice.service

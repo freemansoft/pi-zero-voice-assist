@@ -246,7 +246,9 @@ def main() -> int:
                         help="answer these 16 kHz mono files instead of using the button")
     parser.add_argument("--text", nargs="+", metavar="WORDS",
                         help="send these questions in order, printing the replies, without audio")
-    parser.add_argument("--flite", action="store_true", help="use the simpler voice, which needs far less memory")
+    voices = parser.add_mutually_exclusive_group()
+    voices.add_argument("--piper", action="store_true", help="use the more natural voice, which needs far more memory")
+    voices.add_argument("--flite", action="store_true", help="use the simplest voice")
     parser.add_argument("--no-wake-word", action="store_true", help="only listen while the button is held")
     args = parser.parse_args()
 
@@ -268,7 +270,8 @@ def main() -> int:
     print("Loading Whisper...", flush=True)
     whisper = Whisper()
     try:
-        if not args.wav and not args.flite:
+        speech.rhvoice = not args.flite
+        if args.piper and not args.wav:
             load_piper()
         whisper.wait_ready()
         if args.wav:

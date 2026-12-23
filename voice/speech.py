@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""Speaking: a Piper neural voice if it is installed, otherwise Flite."""
+"""Speaking: RHVoice, or a Piper neural voice if asked for. Flite if they fail."""
 import json
 import re
 import subprocess
@@ -9,11 +9,15 @@ import tempfile
 import threading
 import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from listening import AUDIO_DEVICE
 from volume import Volume
 
+RHVOICE = "RHVoice-test"  # what Debian calls its command
+RHVOICE_VOICE = "slt"  # or clb, bdl, alan
+RHVOICE_LOUDNESS = {"slt": 160}  # percent, to match the other voices; 100 if not listed
 PIPER_VOICE = Path.home() / "voice" / "models" / "en_US-lessac-low.onnx"
 
 # Sentences longer than this are made in pieces, split at commas. Speech starts
@@ -26,7 +30,8 @@ SHORTEST_FIRST = 10
 
 volume = Volume()
 in_use = threading.Lock()  # Piper can only make one thing at a time
-piper = None  # the loaded voice, or None to use Flite
+piper = None  # the loaded voice, or None to use RHVoice
+rhvoice = True  # False to use only Flite
 
 
 def load_piper(model: Path = PIPER_VOICE) -> None:
@@ -56,7 +61,7 @@ def load_piper(model: Path = PIPER_VOICE) -> None:
         voice = PiperVoice(session=session, config=config, download_dir=model.parent)
         list(voice.synthesize("Ready."))  # the first use is slow
     except Exception as error:  # any problem must leave a voice that works
-        print(f"No Piper voice, using Flite: {error}", flush=True)
+        print(f"No Piper voice, using RHVoice: {error}", flush=True)
         return
     piper = voice
     print(f"Loaded {model.stem} in {time.monotonic() - start:.1f} s", flush=True)
@@ -110,26 +115,47 @@ def warm_up() -> None:
 def speak(text: str) -> None:
     if piper:
         with in_use:
-            if speak_with_piper(text):
+            if play(made for piece in pieces(text) for made in make_with_piper(piece)):
+                return
+    if rhvoice:
+        # Two at a time, so that the next piece is ready when one has been played.
+        with ThreadPoolExecutor(2) as makers:
+            if play(makers.map(make_with_rhvoice, pieces(text))):
                 return
     speak_with_flite(text)
 
 
-def speak_with_piper(text: str) -> bool:
-    """Play each piece as soon as it is made. False if nothing was played."""
+def make_with_piper(text: str):
+    """Yield (samples per second, 16-bit audio) for each sentence."""
+    for sentence in piper.synthesize(text):
+        yield sentence.sample_rate, sentence.audio_int16_bytes
+
+
+def make_with_rhvoice(text: str) -> tuple[int, bytes]:
+    """Return (samples per second, 16-bit audio)."""
+    with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
+        subprocess.run([RHVOICE, "-p", RHVOICE_VOICE, "-v", str(RHVOICE_LOUDNESS.get(RHVOICE_VOICE, 100)),
+                        "-o", wav.name], input=text.encode(),
+                       check=True, timeout=20, stdout=subprocess.DEVNULL)
+        with wave.open(wav.name) as made:
+            return made.getframerate(), made.readframes(made.getnframes())
+
+
+def play(sounds) -> bool:
+    """Play each sound as soon as it is made. False if nothing was played."""
     start = time.monotonic()
     player = None
     try:
-        for sentence in (made for piece in pieces(text) for made in piper.synthesize(piece)):
+        for rate, pcm in sounds:
             if player is None:
                 print(f"Speaking after {time.monotonic() - start:.1f} s", flush=True)
                 player = subprocess.Popen(
                     ["aplay", "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE",
-                     "-r", str(sentence.sample_rate), "-c", "1"], stdin=subprocess.PIPE)
-            player.stdin.write(volume.apply(sentence.audio_int16_bytes))
+                     "-r", str(rate), "-c", "1"], stdin=subprocess.PIPE)
+            player.stdin.write(volume.apply(pcm))
             player.stdin.flush()
     except Exception as error:
-        print(f"Piper failed: {error}", file=sys.stderr, flush=True)
+        print(f"Speaking failed: {error}", file=sys.stderr, flush=True)
     finally:
         if player:
             try:
