@@ -6,7 +6,7 @@ Say **"Hey Jarvis"**, wait for the button to light up, and ask. It notices when
 you stop. Or hold the button while you speak. The Pi transcribes your speech with
 Whisper, sends the text to Google's Gemini, and speaks the reply with RHVoice. Gemini
 can also use the [tools](#tools) in `voice/tools.py`: the button LED, volume, timers,
-device status and the clock.
+weather, device status and the clock.
 
 The LED is on while listening and breathes while working. Otherwise it is as you
 last asked (on, off or slowly pulsing).
@@ -27,13 +27,20 @@ from what you ask, and can use several for one request.
 | `cancel_timers` | Cancels every running timer | None | "Cancel my timers" |
 | `list_timers` | Says which timers are running and the time left | None | "How long is left on the timer?" |
 | `get_device_status` | Gets the processor temperature, free memory, free storage and uptime | `about`: temperature, memory, storage, uptime or all | "How hot are you?" |
+| `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week; `place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
+| `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
 
 Up to 10 timers can run at once. They are lost if the program restarts.
 
+**Weather** comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), which is free
+for non-commercial use and needs no key or account. The Pi sends it the place, but not
+what you said. Your home is kept in `~/.config/voice/home` on the Pi. Temperatures are
+in Fahrenheit; set `FAHRENHEIT` to `False` in `voice/weather.py` for Celsius.
+
 ## How it fits together
 
-Everything runs on the Pi except Gemini. The Mac is only needed to edit, build
+Everything runs on the Pi except Gemini and the weather forecasts. The Mac is only needed to edit, build
 and deploy.
 
 ```mermaid
@@ -55,7 +62,7 @@ flowchart TB
             ears["listening.py, wake.py<br/>microphone, Hey Jarvis,<br/>end of speech"]
             loop["voice_loop.py<br/>boost, transcribe"]
             gem["gemini.py<br/>requests and history"]
-            tools["tools.py<br/>LED, volume, timers, status"]
+            tools["tools.py, weather.py<br/>LED, volume, timers,<br/>status, weather"]
             speech["speech.py, volume.py<br/>RHVoice, Piper or Flite"]
         end
         whisper["whisper-server<br/>tiny.en-q5_1 model<br/>127.0.0.1:8178"]
@@ -68,8 +75,9 @@ flowchart TB
     end
 
     subgraph google["Google"]
-        api["Gemini API<br/>gemini-3.5-flash-lite"]
+        api["Gemini API<br/>several models, in turn"]
     end
+    meteo["Open-Meteo<br/>weather forecasts"]
 
     deploy -->|"rsync over SSH: programs and binaries"| python
     systemd -->|"starts at boot"| loop
@@ -85,6 +93,8 @@ flowchart TB
     api -->|"HTTPS: answers<br/>and tool calls"| gem
     gem -->|"tool name and arguments"| tools
     tools -->|"sentence or data"| gem
+    tools -->|"HTTPS: place"| meteo
+    meteo -->|"HTTPS: forecast"| tools
     tools -->|"on, off, flash, pulse"| led
     loop -->|"listening, working"| led
     gem -->|"reply to speak"| loop
@@ -113,7 +123,7 @@ sequenceDiagram
     Voice->>Whisper: POST /inference (WAV)
     Whisper-->>Voice: "Flash the light three times."
     Voice->>Gem: destination(text)
-    Gem->>API: POST generateContent: text, history,<br/>instructions, 10 tool descriptions
+    Gem->>API: POST generateContent: text, history,<br/>instructions, 12 tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)
@@ -183,16 +193,16 @@ The voice columns are the time until speech starts. RHVoice is the voice in use.
 | Turn the light off, and tell me the capital of France. | 3.0 s | 2.7 s | 1.2 s | **6.9 s** | 1.3 s | 7.0 s | 2 | `set_led` | 2 |
 | What is the status of this device? | 2.8 s | 1.9 s | 1.5 s | **6.3 s** | 3.6 s | 8.4 s | 1 | `get_device_status` | 1 |
 
-Each question was timed once, with a computer voice and Piper replying, so expect a
+Each question was timed once, with `gemini-3.5-flash-lite`, a computer voice and Piper replying, so expect a
 second or two either way. RHVoice was timed later on the same kind of replies, straight
 after running Whisper, and its totals are worked out from that.
-Backups are not extra round trips; see [below](#when-google-is-slow).
+Backups are not extra round trips; see [below](#when-google-is-slow-or-busy).
 
 What keeps it down:
 
 - **One round trip where possible.** `tools.py` words the time, date, device status,
   volume and timers itself. These took two trips before.
-- **Backup requests** when Google is slow.
+- **Asking another model** when Google is slow or busy.
 - **Speaking early.** The first sentence is split at a comma if it is long. Piper, if
   used, is warmed up while waiting for Gemini, because Whisper pushes it out of memory.
 
@@ -276,29 +286,43 @@ sequenceDiagram
     Gem->>You: The reply is spoken (after 1.2 s)
 ```
 
-### When Google is slow
+### When Google is slow or busy
 
-Google took from 0.5 to 6.6 s for similar short questions, at random. So if there is
-no answer after 1 second, and again after 2, `first_answer()` sends the same request
-again and uses whichever answer comes first.
+Google took from 0.5 to 6.6 s for similar short questions, at random, and sometimes
+refuses because a model is busy or over its free limit. So `voice/gemini.py` has a list
+of models, `MODELS`, and asks them in this order:
+
+| | Model | Why |
+|---|---|---|
+| 1 | `gemini-3-flash-preview` | Better answers, but only 20 requests a day are free |
+| 2 | `gemini-3.5-flash-lite` | Quick and dependable. Handles everything once the first is used up |
+| 3 | `gemini-3.5-flash-lite` again | A second try is often quicker than waiting |
+| 4 | `gemini-helium` | Clever, but often too busy |
+
+It asks the next one when there has been no answer for 1 second, or at once if one is
+refused. The first good answer is used, whichever model it comes from.
 
 ```mermaid
 sequenceDiagram
     participant Gem as gemini.py
-    participant API as Gemini API
+    participant A as gemini-3-flash-preview
+    participant B as gemini-3.5-flash-lite
 
-    Gem->>API: request
-    Note over Gem,API: 1 s, no answer
-    Gem->>API: 1st backup, the same request
-    API-->>Gem: answer to the backup (0.6 s later)
+    Gem->>A: request
+    Note over Gem,B: 1 s, no answer
+    Gem->>B: the same request
+    B-->>Gem: answer (0.6 s later)
     Note over Gem: Used after 1.6 s in all
-    API-->>Gem: answer to the first request (after 6 s): ignored
+    A-->>Gem: answer (after 6 s): ignored
 ```
 
-Tools only run for the answer that is used, so nothing happens twice. The cost is up
-to three requests per round trip, which count towards the free tier's limits. If
-Google refuses one for that reason, no more backups are sent. Set `BACKUP_AFTER_S`
-to `()` in `voice/gemini.py` to turn them off.
+- **Tools only run for the answer that is used,** so nothing happens twice.
+- **A model over its limit is skipped** until the time Google gives, so it costs nothing.
+- **A bad key stops the search,** because no other model would accept it.
+- **The cost** is up to four requests per round trip, which count towards the free limits.
+
+To change the order, edit `MODELS`. `NEXT_AFTER_S` is the wait. The log shows which
+model answered each time.
 
 ## Set up
 
@@ -323,19 +347,14 @@ this folder, and assume the Pi is `zap@sparky`.
    scripts/deploy.sh
    ```
 
-4. Install the wake word detector on the Pi. Without it, only the button works:
+4. Install the Whisper model and the wake word detector on the Pi. This downloads
+   them to the Mac first, and only needs doing once:
 
    ```bash
    scripts/install-packages.sh
    ```
 
-5. Download the Whisper model on the Pi:
-
-   ```bash
-   ssh zap@sparky "curl -fL -o voice/models/ggml-tiny.en-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en-q5_1.bin"
-   ```
-
-6. Create a Gemini key in [AI Studio](https://aistudio.google.com/apikey) and
+5. Create a Gemini key in [AI Studio](https://aistudio.google.com/apikey) and
    save it on the Pi. Leave billing off to stay on the free tier:
 
    ```bash
@@ -343,7 +362,8 @@ this folder, and assume the Pi is `zap@sparky`.
    ```
 
 On the free tier, Google may use what you say to improve its products, and people
-may review it. Audio never leaves the Pi; only the transcribed text is sent.
+may review it. Audio never leaves the Pi; only the transcribed text is sent, and the
+place for a weather forecast.
 
 ## Run
 
@@ -425,7 +445,8 @@ Other commands, on the Pi:
 
 ## Settings
 
-The model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to use another. Use
+The models are listed [above](#when-google-is-slow-or-busy). Set `GEMINI_MODEL` to use
+others, separated by commas. Use
 `--destination echo` to run without a network, or
 [add your own](#use-something-other-than-gemini).
 

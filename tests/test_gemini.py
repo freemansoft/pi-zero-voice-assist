@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import gemini  # noqa: E402
+import net  # noqa: E402
 import tools  # noqa: E402
 import volume  # noqa: E402
 
@@ -63,7 +64,7 @@ class GeminiTest(unittest.TestCase):
     def ask(self, question, *replies):
         replies = list(replies)
 
-        def send(url, key, body):
+        def send(key, body):
             self.sent.append(copy.deepcopy(body))
             reply = replies.pop(0)
             if isinstance(reply, Exception):
@@ -189,50 +190,85 @@ class GeminiTest(unittest.TestCase):
 
 
 class PostTest(unittest.TestCase):
-    def post(self, *replies):
-        with mock.patch("gemini.send_once", side_effect=replies) as sent, \
-                mock.patch("gemini.time.sleep"), mock.patch("gemini.sys.stderr"):
-            try:
-                return gemini.post("/x", "secret", {}), sent.call_count
-            except gemini.SpokenError as error:
-                return str(error), sent.call_count
+    MODELS = ["best", "quick", "quick", "last"]
 
-    def test_errors_are_spoken_and_only_server_errors_retried(self):
-        self.assertEqual(self.post((429, "")), ("I've reached Google's usage limit. Please try again later.", 1))
-        self.assertEqual(self.post((400, "API key not valid")), ("Google didn't accept my key.", 1))
-        self.assertEqual(self.post(*[(503, "")] * 3), ("Google couldn't answer that.", 3))
-        self.assertEqual(self.post((503, ""), (200, '{"a": 1}')), ({"a": 1}, 2))
-        self.assertEqual(self.post(*[TimeoutError()] * 3), ("I can't reach Google right now.", 3))
+    def setUp(self):
+        self.asked = []
+        for patcher in (mock.patch.object(gemini, "MODELS", self.MODELS), mock.patch.dict(gemini.resting, clear=True),
+                        mock.patch("gemini.sys.stderr"), mock.patch("gemini.print", create=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def post(self, *replies):
+        """The answer or spoken error, and which models were asked."""
+        replies = iter(replies)
+        asked = []
+
+        def send(path, _key, _body):
+            asked.append(path.split("/")[-1].split(":")[0])
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        with mock.patch("gemini.send_once", send):
+            try:
+                return gemini.post("secret", {}), asked
+            except gemini.SpokenError as error:
+                return str(error), asked
+
+    def test_next_model_is_asked_when_one_cannot_answer(self):
+        for problem in ((429, ""), (503, ""), (404, ""), TimeoutError()):
+            gemini.resting.clear()
+            self.assertEqual(self.post(problem, (200, '{"a": 1}')), ({"a": 1}, ["best", "quick"]))
+
+    def test_bad_key_stops_at_once(self):
+        self.assertEqual(self.post((400, "API key not valid")), ("Google didn't accept my key.", ["best"]))
+
+    def test_errors_are_spoken_when_every_model_fails(self):
+        self.assertEqual(self.post(*[(503, "")] * 4), ("Google couldn't answer that.", self.MODELS))
+        self.assertEqual(self.post(*[TimeoutError()] * 4), ("I can't reach Google right now.", self.MODELS))
+        self.assertEqual(self.post(*[(429, "")] * 4)[0], "I've reached Google's usage limit. Please try again later.")
+
+    def test_model_over_its_limit_is_skipped_until_google_says(self):
+        good = (200, "{}")
+        self.post((429, '{"retryDelay": "500s"}'), good)
+        self.assertEqual(self.post(good), ({}, ["quick"]))
+        now = time.monotonic()
+        with mock.patch("gemini.time.monotonic", return_value=now + 502):
+            self.assertEqual(self.post(good), ({}, ["best"]))
+
+    def test_all_are_tried_if_all_are_over_their_limits(self):
+        gemini.resting.update({model: time.monotonic() + 100 for model in self.MODELS})
+        self.assertEqual(self.post((200, "{}")), ({}, ["best"]))
 
     def race(self, *delays_and_results):
         """The result, how many attempts were made and how long it took."""
-        attempts = iter(delays_and_results)
         made = []
 
-        def attempt():
-            delay, result = next(attempts)
+        def attempt(delay, result):
             made.append(result)
             REAL_SLEEP(delay)
             return result
         start = time.monotonic()
-        return gemini.first_answer(attempt, waits=(0.05, 0.05)), len(made), time.monotonic() - start
+        result = gemini.first_answer([lambda d=d, r=r: attempt(d, r) for d, r in delays_and_results], wait=0.05)
+        return result, len(made), time.monotonic() - start
 
-    def test_backup_wins_when_the_first_is_slow(self):
+    def test_next_wins_when_the_first_is_slow(self):
         result, attempts, took = self.race((1, (200, "slow")), (0, (200, "quick")))
         self.assertEqual((result, attempts), ((200, "quick"), 2))
         self.assertLess(took, 0.5)
 
-    def test_quick_answer_needs_no_backup(self):
-        self.assertEqual(self.race((0, (200, "a")))[:2], ((200, "a"), 1))
+    def test_quick_answer_needs_no_other(self):
+        self.assertEqual(self.race((0, (200, "a")), (0, (200, "b")))[:2], ((200, "a"), 1))
 
-    def test_refused_backup_does_not_spoil_a_slow_answer(self):
+    def test_refused_second_does_not_spoil_a_slow_answer(self):
         self.assertEqual(self.race((0.2, (200, "slow")), (0, (429, "")))[:2], ((200, "slow"), 2))
 
     def test_ipv4_is_tried_first_and_attempts_are_limited(self):
         v6 = (socket.AF_INET6, 1, 6, "", ("::1", 443, 0, 0))
         v4 = (socket.AF_INET, 1, 6, "", ("127.0.0.1", 443))
-        with mock.patch("gemini.socket.getaddrinfo", return_value=[v6] * 8 + [v4] * 8), \
-                mock.patch("gemini.socket.socket") as made:
+        with mock.patch("net.socket.getaddrinfo", return_value=[v6] * 8 + [v4] * 8), \
+                mock.patch("net.socket.socket") as made:
             made.return_value.connect.side_effect = TimeoutError
             with self.assertRaises(TimeoutError):
                 gemini.Connection("example.test", timeout=20).connect()

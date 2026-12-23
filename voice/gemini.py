@@ -10,28 +10,31 @@ import json
 import os
 import queue
 import re
-import socket
-import ssl
 import sys
 import threading
 import time
 import unicodedata
 from pathlib import Path
 
+from net import Connection
 from tools import DECLARATIONS
 
 KEY_FILE = Path.home() / ".config" / "voice" / "gemini.key"
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+# The models to ask, in order. One that is listed twice is asked again if it is slow.
+# On the free tier, the first gives better answers but only allows 20 requests a day,
+# and the last is clever but often busy.
+MODELS = os.environ.get(
+    "GEMINI_MODEL",
+    "gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.5-flash-lite,gemini-helium").split(",")
 HOST = "generativelanguage.googleapis.com"
 PATH = "/v1beta/models/{model}:generateContent"
 
-CONNECT_TIMEOUT_S = 3
 REPLY_TIMEOUT_S = 20
 
-# Google answers the same question in anything from 0.5 to over 6 s, at random. If
-# there is no answer after each of these waits, the request is sent again, and the
-# first answer to arrive is used.
-BACKUP_AFTER_S = (1.0, 1.0)
+# Google can take 0.5 or over 6 s for the same question, at random. If there is no
+# answer after this long, the next model is asked too, and the first answer is used.
+NEXT_AFTER_S = 1.0
 
 MAX_ROUNDS = 4  # requests per question, so that a confused model cannot loop
 HISTORY_TURNS = 6
@@ -55,7 +58,8 @@ the likely meaning, and ask if it is unclear.
 Use the tools to act on the device. Never say you did something unless a tool did it.
 When a request has several parts, deal with all of them. After using tools, your
 reply must cover everything the user asked for.
-You have no internet access, so say so when asked for news, weather or live facts.
+You have no internet access, apart from the weather tool, so say so when asked for
+news or other live facts.
 The time is not one of those: use get_date_time for anything to do with the time or
 date, and work out other places and dates from it."""
 
@@ -86,32 +90,6 @@ def speakable(text: str) -> str:
     return text
 
 
-class Connection(http.client.HTTPSConnection):
-    """HTTPS that tries IPv4 first and gives up quickly on dead addresses.
-
-    Python tries every address in turn, IPv6 first, with the full timeout each.
-    Google has eight, so a network with broken IPv6 would stall for minutes.
-    """
-
-    def connect(self):
-        found = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
-        v4 = [a for a in found if a[0] == socket.AF_INET]
-        v6 = [a for a in found if a[0] == socket.AF_INET6]
-        failure = OSError("no usable address")
-        for family, kind, proto, _, address in v4[:2] + v6[:1]:
-            sock = socket.socket(family, kind, proto)
-            sock.settimeout(CONNECT_TIMEOUT_S)
-            try:
-                sock.connect(address)
-                sock.settimeout(self.timeout)
-                self.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=self.host)
-                return
-            except OSError as error:
-                sock.close()
-                failure = error
-        raise failure
-
-
 def send_once(path: str, key: str, body: dict) -> tuple[int, str]:
     connection = Connection(HOST, timeout=REPLY_TIMEOUT_S)
     try:
@@ -123,42 +101,42 @@ def send_once(path: str, key: str, body: dict) -> tuple[int, str]:
         connection.close()
 
 
-def first_answer(attempt, waits=BACKUP_AFTER_S) -> tuple[int, str]:
-    """Run attempt(), and again after each wait. Returns the first good result.
+def first_answer(attempts: list, wait: float = NEXT_AFTER_S) -> tuple[int, str]:
+    """Run the attempts until one gives a good result, and return that.
 
-    Only the winner is used, so a tool never runs twice.
+    The next one starts when there has been no result for a while, or at once if one
+    fails. Earlier ones carry on, and only the winner is used, so a tool never runs
+    twice.
     """
     results = queue.Queue()
 
-    def run():
+    def run(attempt):
         try:
             results.put(attempt())
         except Exception as error:
             results.put(error)
 
-    waits = list(waits)
+    attempts = list(attempts)
     failure = None
     running = 0
     start = True
     while True:
         if start:
-            threading.Thread(target=run, daemon=True).start()
+            threading.Thread(target=run, args=(attempts.pop(0),), daemon=True).start()
             running += 1
             start = False
         try:
-            result = results.get(timeout=waits[0] if waits else None)
+            result = results.get(timeout=wait if attempts else None)
         except queue.Empty:
-            waits.pop(0)
             start = True
             continue
         running -= 1
         if not isinstance(result, Exception) and result[0] == 200:
             return result
         failure = result
-        if not isinstance(result, Exception) and result[0] < 500:
-            waits = []  # refused, for example over the limit: do not add to it
-        if waits:
-            waits.pop(0)
+        if not isinstance(result, Exception) and result[0] < 500 and result[0] not in (404, 429):
+            attempts = []  # such as a bad key, which no other model would accept
+        if attempts:
             start = True
         elif not running:
             if isinstance(failure, Exception):
@@ -166,16 +144,35 @@ def first_answer(attempt, waits=BACKUP_AFTER_S) -> tuple[int, str]:
             return failure
 
 
-def post(path: str, key: str, body: dict) -> dict:
-    """Send one request, with backups if Google is slow or briefly unavailable."""
+resting = {}  # model -> when it can be used again, after going over its limit
+
+
+def ask_model(model: str, key: str, body: dict) -> tuple[int, str]:
+    start = time.monotonic()
     try:
-        status, reply = first_answer(lambda: send_once(path, key, body))
+        status, reply = send_once(PATH.format(model=model), key, body)
+    except Exception as error:
+        print(f"{model} failed: {error!r}", file=sys.stderr, flush=True)
+        raise
+    if status == 200:
+        print(f"{model} answered in {time.monotonic() - start:.1f} s", flush=True)
+        return status, reply
+    print(f"{model} error {status}: {' '.join(reply.split())[:300]}", file=sys.stderr, flush=True)
+    if status == 429:
+        delay = re.search(r'"retryDelay":\s*"(\d+)', reply)
+        resting[model] = time.monotonic() + (int(delay[1]) + 1 if delay else 60)
+    return status, reply
+
+
+def post(key: str, body: dict) -> dict:
+    """Send a request to the models in turn, skipping those over their limit."""
+    ready = [m for m in MODELS if resting.get(m, 0) <= time.monotonic()] or MODELS
+    try:
+        status, reply = first_answer([lambda m=m: ask_model(m, key, body) for m in ready])
         if status == 200:
             return json.loads(reply)
     except (OSError, http.client.HTTPException, ValueError) as error:
-        print(f"Gemini connection failed: {error!r}", file=sys.stderr, flush=True)
         raise SpokenError("I can't reach Google right now.") from error
-    print(f"Gemini error {status}: {reply[:600]}", file=sys.stderr, flush=True)
     if status == 429:
         raise SpokenError("I've reached Google's usage limit. Please try again later.")
     if status in (401, 403) or "API key" in reply:
@@ -246,7 +243,7 @@ class Gemini:
         return results, None if None in sentences else " ".join(sentences)
 
     def _request(self, turn: list) -> dict:
-        data = self.send(PATH.format(model=MODEL), self.key, {
+        data = self.send(self.key, {
             "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
             "contents": [m for old in self.turns for m in old] + turn,
             "tools": [{"functionDeclarations": DECLARATIONS}],

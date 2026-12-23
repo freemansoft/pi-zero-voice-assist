@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 import volume
+import weather
 
 MAX_FLASHES = 10
 MAX_PULSES = 5
@@ -103,6 +104,17 @@ DECLARATIONS = [
                                                              "that alone answers the user. Use other if you need it to "
                                                              "work something out, such as the time in another place, "
                                                              "the year, or the days until an event."}}}},
+    {"name": "get_weather", "description": "Get the weather now, or the forecast for up to a week ahead.",
+     "parameters": {"type": "object", "required": ["when"],
+                    "properties": {"when": {"type": "string", "enum": weather.WHEN,
+                                            "description": "Use week only for several days"},
+                                   "place": {"type": "string",
+                                             "description": "Town, with its state or country if the user said it. "
+                                                            "Leave out for the user's home."}}}},
+    {"name": "set_home", "description": "Remember where the user lives, for the weather.",
+     "parameters": {"type": "object", "required": ["place"],
+                    "properties": {"place": {"type": "string",
+                                             "description": "Town, with its state or country if the user said it"}}}},
     {"name": "cancel_timers", "description": "Cancel every running timer."},
 ]
 
@@ -125,11 +137,13 @@ def duration_words(seconds: int) -> str:
 
 
 class Tools:
-    def __init__(self, light: Light, announce, loudness: volume.Volume):
+    def __init__(self, light: Light, announce, loudness: volume.Volume,
+                 forecaster: weather.Weather | None = None):
         """announce(text) speaks from another thread once the device is free."""
         self.light = light
         self.announce = announce
         self.loudness = loudness
+        self.forecaster = forecaster or weather.Weather()
         self.timers = {}  # threading.Timer -> (label, end time)
         self.lock = threading.Lock()
 
@@ -239,3 +253,11 @@ class Tools:
         if wanted != "other":
             raise ValueError(f"wanted must be one of {', '.join(MOMENTS)}")
         return {"now": now.strftime("%A %d %B %Y, %H:%M %Z (UTC%z)")}
+
+    def get_weather(self, when="today", place=""):
+        return self.forecaster.report(place, when)
+
+    def set_home(self, place):
+        if not isinstance(place, str) or not place.strip():
+            raise ValueError("place must be the name of a town")
+        return self.forecaster.set_home(place)
