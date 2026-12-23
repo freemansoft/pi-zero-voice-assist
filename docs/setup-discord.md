@@ -2,10 +2,14 @@
 
 [Back to the README](../README.md#post-to-discord)
 
-Sparky can post to-dos, notes and messages to a Discord channel. It doesn't read the channel.
+Sparky can post to-dos, notes and messages to a Discord channel, and read them back.
 
-It posts through a **webhook**: a secret web address for one channel. You don't need an
-API key or a bot. Discord may change its menus, so names can differ a little.
+- **To post,** it uses a **webhook**: a secret web address for one channel. Steps 1 to 4 set
+  that up.
+- **To read,** it needs a **bot** of yours in the channel. That is [step 5](#5-let-sparky-read-the-channel),
+  and is optional.
+
+Discord may change its menus, so names can differ a little.
 
 ## 1. Create a server, only if you don't have one
 
@@ -64,6 +68,52 @@ Sparky reads the item back, so that you can catch a mishearing.
 
 To change the URL, run `scripts/setup-discord.sh` again. That needs no restart.
 
+## 5. Let sparky read the channel
+
+This is optional. A webhook can only post, so reading needs a bot. It's free.
+
+1. Open <https://discord.com/developers/applications>, and click **New Application**. Enter
+   a name, such as "Sparky reader".
+2. Choose **Bot** on the left.
+3. Turn on **Message Content Intent**, and save. Without it, Discord hides the words.
+4. Click **Reset Token**, and copy the token. **Keep it secret,** like a password.
+5. Run this on the Mac, and paste the token when asked:
+
+   ```bash
+   scripts/setup-discord-reading.sh
+   ```
+
+6. Open the link that it prints, and add the bot to your server. It only asks to see
+   channels and read their history.
+7. If the channel is private, add the bot under **Edit Channel**, then **Permissions**.
+8. Press Return in the script. It checks that the bot can read.
+
+Now say "Hey Jarvis", then "What are my last three to-dos?" The service needs no restart,
+unless you copied new code.
+
+## Ask for your posts
+
+| Say | It reads |
+|---|---|
+| "What are my last three to-dos?" | The latest three `todo:` posts |
+| "What's on my list?" | Up to ten `todo:` posts |
+| "Read my last five notes" | The latest five `note:` posts |
+| "What was my last note?" | One `note:` post |
+| "Any messages?" | The latest three `message:` posts, and posts with no tag |
+| "What did I last post?" | The latest post of any kind, by anyone |
+| "Read the last ten posts" | The latest ten of any kind |
+
+- **Newest first.** You get three unless you say how many, and ten at most. A long answer
+  is cut short.
+- **To finish an item,** react to it with ✅ in Discord, or delete it. Sparky then skips it.
+  It also skips posts that are crossed out with `~~`.
+- **What you or a bot write** in the channel counts too. Without a tag, it is a message.
+- **It looks back** through the latest 500 posts.
+- **Nothing is saved.** Sparky asks Discord each time, so this needs the network.
+- **Google never gets the posts.** If Gemini has to work out your wording, it only learns
+  that you want to hear them.
+- **The log on the Pi** includes what was read out, until the Pi reboots.
+
 ## What the posts look like
 
 Each post is one line: a tag, a colon, a space, and the item. There are only three tags:
@@ -108,9 +158,11 @@ minutes, in the same order. A restart doesn't lose them.
 | File | Does |
 |---|---|
 | `voice/discord_webhook.py` | Checks the URL, and sends one item to Discord |
+| `voice/discord_reader.py` | Reads the channel through the bot |
 | `voice/outbox.py` | Holds the tags (`KINDS`), saves items, and tries again |
 | `voice/commands.py` | Has the wordings |
 | `~/.config/voice/discord` on the Pi | Holds the URL |
+| `~/.config/voice/discord-bot` on the Pi | Holds the bot's token |
 
 To use another service, copy `discord_webhook.py` and change how it sends. Then put it in
 place of `Discord()` in `voice/tools.py`. The outbox does the rest.
@@ -123,4 +175,9 @@ place of `Discord()` in `voice/tools.py`. The outbox does the rest.
 | "Discord answered 404" or "401" | The webhook was deleted, or part of the URL is missing. Copy it again, or make a new one |
 | Sparky says that Discord isn't set up | Run `scripts/setup-discord.sh` |
 | Sparky says that it will post later | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
+| "It needs a bot" | Do [step 5](#5-let-sparky-read-the-channel) |
+| "Discord is hiding the words" | Turn on **Message Content Intent**, on the bot's page |
+| "The bot isn't allowed to read that channel" | Add the bot to the server, and to the channel if it is private |
+| "Discord didn't accept the bot's token" | Click **Reset Token**, and run the script again |
+| Someone else has the token | Click **Reset Token**. The old one stops working. Then run the script again |
 | Someone else has the URL | Delete the webhook in Discord, make a new one, and run the script again |

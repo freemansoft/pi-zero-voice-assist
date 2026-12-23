@@ -28,6 +28,10 @@ def post(kind, text):
     return "post_item", {"kind": kind, "text": text}
 
 
+def read(kind=None, count=None):
+    return "read_items", {**({"kind": kind} if kind else {}), **({"count": count} if count else {})}
+
+
 def remind(text, **when):
     return "set_reminder", {"text": text, **when}
 
@@ -41,6 +45,16 @@ def forecast(when, place=None):
 
 
 LOCAL = {
+    "What are my last three to-dos?": read("todo", 3), "What are my last two to-dos?": read("todo", 2),
+    "Read my last five notes.": read("note", 5), "Read my 5 latest notes": read("note", 5),
+    "What did I last post?": read(None, 1), "Read the last 10 posts on Discord.": read(None, 10),
+    "What's on my list?": read("todo", 10), "Read me my shopping list.": read("todo", 10), "Read my to-do list": read("todo", 10),
+    "Read my notes.": read("note"), "What are my to-dos?": read("todo"), "Read my todas": read("todo"),
+    "What was my last note?": read("note", 1), "Read my last to-do.": read("todo", 1), "Read my last message": read("message", 1),
+    "What are the last two items on my list?": read("todo", 2), "Do I have any to-dos?": read("todo"),
+    "What notes do I have?": read("note"), "Read back my notes.": read("note"), "What did I just post?": read(None, 1),
+    "Any messages?": read("message"), "Do I have any new messages?": read("message"), "Read recent posts.": read(),
+    "Read the latest messages from Discord": read("message"), "Read my last todos": read("todo"),
     "Turn the light on.": ON, "Turn on the light": ON, "Can you turn the lights off, please?": OFF, "Lights off.": OFF,
     "Hey Jarvis, switch the light on.": ON, "Could you please turn off the LED?": OFF, "Stop pulsing.": OFF,
     "Flash the light three times.": ("flash_led", {"times": 3}), "Blink the light twice": ("flash_led", {"times": 2}),
@@ -138,7 +152,7 @@ GEMINI = [
     "How hot is it in here?", "What's the temperature in Celsius?", "How hot is it in July?", "How cold is it in space?",
     "What is the temperature for baking bread?", "What's the weather for Christmas?",
     "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did I last say about Google Docs?", "What was the last thing Einstein said?", "Did you hear the news?", "What did he say?",
-    "Take a note.", "Take note.", "Add milk to list", "Add it to my todos.", "Add a to-do.", "Add a to-do item.", "Make a note of that.", "Add it to my list.", "What's on my list?", "Note taking is hard.",
+    "Take a note.", "Take note.", "Add milk to list", "Add it to my todos.", "Add a to-do.", "Add a to-do item.", "Make a note of that.", "Add it to my list.", "Note taking is hard.", "Read my last note about Paris.", "Read me a story.", "What are notes?", "What is a message?", "Read my email.",
     "Add 5 and 6.", "How do I post to Discord?", "Send an email to Sam.", "Remind me to call Mom at 5.", "Remind me to call Sam on Friday at noon.", "Remind me at 5 PM to call Mom.",
     "Remind me.", "Remind me to do that.", "Remind me what you said about Paris.", "Remind me to feed the cat before work.",
     "Remind me to stand up every 20 minutes.", "Remind me to call Sam later.",

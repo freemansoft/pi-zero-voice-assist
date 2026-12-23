@@ -17,7 +17,7 @@ import unicodedata
 from pathlib import Path
 
 from net import Connection
-from tools import DECLARATIONS
+from tools import DECLARATIONS, PRIVATE
 
 KEY_FILE = Path.home() / ".config" / "voice" / "gemini.key"
 
@@ -227,6 +227,7 @@ class Gemini:
         self.send = send
         self.turns = []  # each turn is the list of messages for one question
         self.last_used = 0.0
+        self.said = []  # by the tools, just now
 
     def __call__(self, text: str) -> str:
         if time.monotonic() - self.last_used > HISTORY_EXPIRES_S:
@@ -257,6 +258,10 @@ class Gemini:
                 return self._partly(turn, done, SpokenError("I don't have an answer for that."))
             results, spoken = self._run(calls)
             turn.append({"role": "user", "parts": results})
+            if any(s and c.get("name") in PRIVATE for c, s in zip(calls, self.said)):
+                # Google can't add to what it isn't told, so stop here.
+                turn.append({"role": "model", "parts": [{"text": "I read them out."}]})
+                return speakable(" ".join(s for s in done + self.said if isinstance(s, str)))
             done += [r["functionResponse"]["response"].get("result") for r in results]
             if spoken is not None and not needs_more(question, calls):
                 reply = speakable(f"{text} {spoken}")
@@ -287,10 +292,13 @@ class Gemini:
                 response = {"error": str(error)}
                 sentences.append(None)
             print(f"Tool: {name}({json.dumps(args)}) -> {json.dumps(response)}", flush=True)
+            if name in PRIVATE and "result" in response:
+                response = {"result": "Read aloud to the user."}
             part = {"name": name, "response": response}
             if "id" in call:
                 part["id"] = call["id"]
             results.append({"functionResponse": part})
+        self.said = sentences
         return results, None if None in sentences else " ".join(sentences)
 
     def _request(self, turn: list) -> dict:

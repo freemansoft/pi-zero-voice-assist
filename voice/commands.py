@@ -21,7 +21,7 @@ STAYS_HERE = "Nothing goes to Google, so I can't do anything else."  # with no G
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
-           "Notes and to-dos go to Discord, if you have set that up. "
+           "Notes and to-dos go to Discord, if you have set that up, and I can read them back. "
            + GOES_TO_GOOGLE)
 
 # Shorthand for wording that is used more than once.
@@ -36,6 +36,8 @@ WORDS = {
     # What Whisper made of "to-dos", or could.
     "todos": "(todo|todos|todo's|todas|(to|two|2) (do|dos|do's|doss|dose|does|doors))",
     "list": "((my|the|our) [to do|todo|shopping|grocery] (list|lists)|[my|the|our] {todos})",
+    "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were))",
+    "latest": "(last|latest|newest|recent|most recent)",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -205,6 +207,24 @@ COMMANDS = [
         "(post|send) [a message] (to|on|in) discord [that|saying] {text}",
         "tell discord [that] {text}",
     ]),
+    # Reading them back. One is read for "my last note", and a few for "my notes".
+    *[("read_items", {**kind, **count}, phrases) for kind, one, many in (
+        ({"kind": "todo"}, "(todo|to do) [item]", "({todos}|(todo|to do) items)"),
+        ({"kind": "note"}, "note", "notes"),
+        ({"kind": "message"}, "message", "messages"),
+        ({}, "(post|discord post|item)", "(posts|discord posts|items|discord)"),
+    ) for count, phrases in (
+        ({"count": 1}, [f"{{read}} [my|the] {{latest}} {one} [on|in|from] [discord]"]),
+        ({}, [f"{{read}} [my|the] {{latest}} {{count}} {many} [on|in|from] [discord]",
+              f"{{read}} [my|the] {{count}} {{latest}} {many} [on|in|from] [discord]",
+              f"{{read}} (my|the) [{{latest}}] {many} [on|in|from] [discord]",
+              f"{{read}} {{latest}} {many} [on|in|from] [discord]",
+              f"(do i have|are there) any [new] {many} [on|in] [discord]", f"what {many} (do i have|are there)"]),
+    )],
+    ("read_items", {"kind": "todo", "count": 10}, ["{read} (on|in) {list}", "read [me|out] [me] {list}"]),
+    ("read_items", {"kind": "todo"}, ["{read} [the|my] {latest} {count} (items|things) (on|in|from) {list}"]),
+    ("read_items", {"count": 1}, ["what did i ({latest}|just) post [on|in|to] [discord]"]),
+    ("read_items", {"kind": "message"}, ["any [new] messages"]),
 
     # The last request and answer. "recall" is not a tool: local.py remembers them.
     ("recall", {"what": "request"}, [

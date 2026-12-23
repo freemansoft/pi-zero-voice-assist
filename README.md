@@ -53,6 +53,7 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
 | `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message; `text`: the item | "Add milk to my list" |
+| `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3; `kind`: todo, note, message, or none for all | "What are my last three to-dos?" |
 
 - **Timers and timed reminders:** up to 10 can run at once. A restart loses them.
 - **Weather** comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). It needs no
@@ -77,6 +78,7 @@ busy. Ask "What can you do locally?" for a summary.
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item, to Discord |
+| Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
 
 - **Your voice** is never sent, only text.
@@ -98,7 +100,7 @@ Nothing goes to Google. There are two ways to use it:
 - **With a key.** [Install the service again](#start-at-boot) with `--destination local`.
 
 Some things need Gemini, such as other wordings, the time in Tokyo, and "Remind me at 5 PM".
-Weather places still go to Open-Meteo, and to-dos to Discord.
+Weather places still go to Open-Meteo, and to-dos to Discord. Both still work.
 
 ### Check what it heard
 
@@ -636,6 +638,7 @@ what a bot needs to know.
 - "Add milk to my list" posts `todo: Milk`.
 - "Take a note, the plumber comes Tuesday" posts `note: The plumber comes Tuesday`.
 - "Tell Discord I'm home" posts `message: I'm home`.
+- "What are my last three to-dos?" reads them back. This needs a bot too.
 
 ## Reminders
 

@@ -108,6 +108,7 @@ def after(words: str) -> int:
 SLOTS = {
     "percent": (r"\d+(?: percent)?", "percent", lambda words: int(words.split()[0])),
     "times": (r"\d+ times?|once|twice", "times", flash_count),
+    "count": (r"\d+", "count", int),
     "duration": (rf"{AMOUNT}(?:(?: and)? {AMOUNT})*", "seconds", seconds),
     "label": (r"[a-z]+", "label", label),
     "when": (WHEN, "when", day),

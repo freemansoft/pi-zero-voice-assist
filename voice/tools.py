@@ -9,12 +9,14 @@ Raise ValueError with a plain message when an argument is unacceptable.
 """
 import inspect
 import shutil
+import sys
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
 
 import about as setup_facts
+import discord_reader
 import discord_webhook
 import outbox
 import volume
@@ -25,6 +27,7 @@ MAX_PULSES = 5
 PULSE_FADE_S = 1.2  # each way, so a breath takes twice this
 MAX_TIMER_S = 24 * 60 * 60
 MAX_TIMERS = 10
+MAX_READ, NORMAL_READ = 10, 3  # posts
 
 
 class Light:
@@ -158,6 +161,13 @@ DECLARATIONS = [
      "parameters": {"type": "object", "required": ["kind", "text"],
                     "properties": {"kind": {"type": "string", "enum": outbox.KINDS},
                                    "text": {"type": "string", "description": "The item alone, in the user's words"}}}},
+    {"name": "read_items",
+     "description": "Read the latest posts in the user's Discord channel aloud to them, newest first. "
+                    "You are not told what they say.",
+     "parameters": {"type": "object",
+                    "properties": {"count": {"type": "integer", "description": f"1 to {MAX_READ}"},
+                                   "kind": {"type": "string", "enum": outbox.KINDS,
+                                            "description": "Leave out for every kind"}}}},
     {"name": "set_reminder",
      "description": "Remind the user of something. With seconds, it is said aloud then. With neither seconds nor "
                     "when, it goes on their to-do list. Work out seconds for a clock time in the next 24 hours, "
@@ -169,6 +179,9 @@ DECLARATIONS = [
                                    "when": {"type": "string", "description": "Such as on April 10, or every Monday"}}}},
     {"name": "cancel_timers", "description": "Cancel every running timer and timed reminder."},
 ]
+
+# What these say is spoken, but never sent to Google.
+PRIVATE = {"read_items"}
 
 
 def whole_number(value, name: str, low: int, high: int) -> int:
@@ -190,13 +203,15 @@ def duration_words(seconds: int) -> str:
 
 class Tools:
     def __init__(self, light: Light, announce, loudness: volume.Volume,
-                 forecaster: weather.Weather | None = None, poster: outbox.Outbox | None = None):
+                 forecaster: weather.Weather | None = None, poster: outbox.Outbox | None = None,
+                 reader: discord_reader.Reader | None = None):
         """announce(text) speaks from another thread once the device is free."""
         self.light = light
         self.announce = announce
         self.loudness = loudness
         self.forecaster = forecaster or weather.Weather()
         self.poster = poster or outbox.Outbox(discord_webhook.Discord())
+        self.reader = reader or discord_reader.Reader()
         self.timers = {}  # threading.Timer -> (what it is, end time, what to say then)
         self.lock = threading.Lock()
 
@@ -213,6 +228,24 @@ class Tools:
 
     def post_item(self, kind, text):
         return self.poster.post(kind, text)
+
+    def read_items(self, count=NORMAL_READ, kind=None):
+        count = min(whole_number(count, "count", 1, 10**6), MAX_READ)
+        if kind is not None and kind not in outbox.KINDS:
+            raise ValueError(f"kind must be one of {', '.join(outbox.KINDS)}")
+        try:
+            posts = self.reader.latest(count, kind)
+        except discord_reader.Problem as problem:
+            return str(problem)
+        except OSError as error:
+            print(f"Reading failed: {error}", file=sys.stderr, flush=True)
+            return "I can't reach Discord right now."
+        name = {"todo": "to-do", None: "post"}.get(kind, kind)
+        if not posts:
+            return f"I didn't find any {name}s."
+        intro = f"Your latest {name}:" if len(posts) == 1 else f"Your latest {len(posts)} {name}s, newest first."
+        said = [("" if kind else {"todo": "To-do: "}.get(p.kind, f"{p.kind.capitalize()}: ")) + p.text for p in posts]
+        return " ".join([intro, *(s if s[-1] in ".?!" else f"{s}." for s in said)])
 
     def set_led(self, on):
         if not isinstance(on, bool):

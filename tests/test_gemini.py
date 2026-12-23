@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import discord_reader  # noqa: E402
 import gemini  # noqa: E402
 import net  # noqa: E402
 import outbox  # noqa: E402
@@ -63,6 +64,33 @@ class GeminiTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.tools.cancel_timers)
+
+    def test_posts_are_spoken_but_not_sent_to_google(self):
+        self.tools.reader = mock.Mock()
+        self.tools.reader.latest.return_value = [discord_reader.Post("note", "Secret plan")]
+        reply = self.ask("What notes do I have, and why?", call("read_items", kind="notes"),
+                         call("set_led", on=True), call("read_items", kind="note"))
+        self.assertEqual(reply, "The light is on. Your latest note: Secret plan.")
+        self.assertEqual(len(self.sent), 3)
+        self.ask("Thanks.", {"parts": [{"text": "Fine."}]})
+        self.assertIn("read_items", str(self.sent))
+        self.assertNotIn("Secret", str(self.sent))
+
+    def test_reading_posts(self):
+        self.tools.reader = mock.Mock()
+        post = discord_reader.Post
+        self.tools.reader.latest.return_value = [post("todo", "Milk"), post("message", "Done?")]
+        self.assertEqual(self.tools.call("read_items", {}), "Your latest 2 posts, newest first. To-do: Milk. Message: Done?")
+        self.tools.call("read_items", {"count": 50, "kind": "todo"})
+        self.tools.reader.latest.assert_called_with(10, "todo")
+        self.tools.reader.latest.return_value = []
+        self.assertEqual(self.tools.call("read_items", {"kind": "todo"}), "I didn't find any to-dos.")
+        self.tools.reader.latest.side_effect = discord_reader.Problem("It needs a bot.")
+        self.assertEqual(self.tools.call("read_items", {}), "It needs a bot.")
+        self.tools.reader.latest.side_effect = OSError("no network")
+        self.assertEqual(self.tools.call("read_items", {}), "I can't reach Discord right now.")
+        for args in ({"kind": "email"}, {"count": 0}, {"count": "3"}):
+            self.assertRaises(ValueError, self.tools.call, "read_items", args)
 
     def ask(self, question, *replies):
         replies = list(replies)
