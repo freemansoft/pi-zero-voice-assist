@@ -13,11 +13,14 @@ ssh-copy-id "$PI"
 scp scripts/setup-pi.sh "$PI:"
 ssh -t "$PI" "sudo bash setup-pi.sh"
 
-# Create a key at https://aistudio.google.com/apikey first.
+# Optional: create a key at https://aistudio.google.com/apikey first. Without one, only
+# simple requests work, and nothing goes to Google.
 if ssh "$PI" 'test -s ~/.config/voice/gemini.key'; then
     echo "The Gemini key is already saved."
 else
-    ssh -t "$PI" 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
+    ssh -t "$PI" 'read -rsp "Gemini key, or Return for none: " k; echo
+        if [ -z "$k" ]; then echo "No key saved. Only simple requests will work."; exit 0; fi
+        mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo "Saved."'
 fi
 
 # The Voice HAT works after a reboot, which also ends the connection.

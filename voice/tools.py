@@ -15,6 +15,8 @@ from datetime import datetime
 from pathlib import Path
 
 import about as setup_facts
+import discord_webhook
+import outbox
 import volume
 import weather
 
@@ -123,7 +125,7 @@ DECLARATIONS = [
                                    "label": {"type": "string",
                                              "description": "Short name, such as pasta"}}}},
     {"name": "get_volume", "description": "Find out how loud this device is set to speak, in percent."},
-    {"name": "list_timers", "description": "List running timers and the time left on each."},
+    {"name": "list_timers", "description": "List running timers and timed reminders, and the time left on each."},
     {"name": "get_device_status", "description": "Get facts about this device.",
      "parameters": {"type": "object", "required": ["about"],
                     "properties": {"about": {"type": "string", "enum": STATUS}}}},
@@ -150,7 +152,22 @@ DECLARATIONS = [
      "parameters": {"type": "object", "required": ["place"],
                     "properties": {"place": {"type": "string",
                                              "description": "Town, with its state or country if the user said it"}}}},
-    {"name": "cancel_timers", "description": "Cancel every running timer."},
+    {"name": "post_item",
+     "description": "Save something for the user by posting it to their Discord channel. Use it only when they ask "
+                    "to add to a list, take a note, or post or send a message.",
+     "parameters": {"type": "object", "required": ["kind", "text"],
+                    "properties": {"kind": {"type": "string", "enum": outbox.KINDS},
+                                   "text": {"type": "string", "description": "The item alone, in the user's words"}}}},
+    {"name": "set_reminder",
+     "description": "Remind the user of something. With seconds, it is said aloud then. With neither seconds nor "
+                    "when, it goes on their to-do list. Work out seconds for a clock time in the next 24 hours, "
+                    "using get_date_time. For a later or repeated time give when, and the user is told that this "
+                    "is not possible yet.",
+     "parameters": {"type": "object", "required": ["text"],
+                    "properties": {"text": {"type": "string", "description": "What to do, without the time"},
+                                   "seconds": {"type": "integer", "description": f"From now, 1 to {MAX_TIMER_S}"},
+                                   "when": {"type": "string", "description": "Such as on April 10, or every Monday"}}}},
+    {"name": "cancel_timers", "description": "Cancel every running timer and timed reminder."},
 ]
 
 
@@ -173,13 +190,14 @@ def duration_words(seconds: int) -> str:
 
 class Tools:
     def __init__(self, light: Light, announce, loudness: volume.Volume,
-                 forecaster: weather.Weather | None = None):
+                 forecaster: weather.Weather | None = None, poster: outbox.Outbox | None = None):
         """announce(text) speaks from another thread once the device is free."""
         self.light = light
         self.announce = announce
         self.loudness = loudness
         self.forecaster = forecaster or weather.Weather()
-        self.timers = {}  # threading.Timer -> (label, end time)
+        self.poster = poster or outbox.Outbox(discord_webhook.Discord())
+        self.timers = {}  # threading.Timer -> (what it is, end time, what to say then)
         self.lock = threading.Lock()
 
     def call(self, name: str, args: dict):
@@ -192,6 +210,9 @@ class Tools:
         except TypeError as error:
             raise ValueError(f"Wrong arguments for {name}") from error
         return method(**args)
+
+    def post_item(self, kind, text):
+        return self.poster.post(kind, text)
 
     def set_led(self, on):
         if not isinstance(on, bool):
@@ -234,34 +255,51 @@ class Tools:
     def set_timer(self, seconds, label=""):
         seconds = whole_number(seconds, "seconds", 1, MAX_TIMER_S)
         label = " ".join(str(label).split())[:40]
+        what = f"{label} timer" if label else "timer"
+        self._start(seconds, what, f"Your {what} is done.")
+        return f"{label.capitalize() + ' timer' if label else 'Timer'} set for {duration_words(seconds)}."
+
+    def set_reminder(self, text, seconds=None, when=None):
+        text = " ".join(str(text).split())[:200].rstrip(".")
+        if not text:
+            raise ValueError("text must say what to do")
+        if when or seconds is not None and whole_number(seconds, "seconds", 1, 10**9) > MAX_TIMER_S:
+            return ("I can't set reminders for a date yet, so nothing is set. "
+                    "Say yes if you want it on your to-do list instead.")
+        if seconds is None:
+            return self.post_item("todo", text)
+        self._start(whole_number(seconds, "seconds", 1, MAX_TIMER_S), f"reminder, {text},", f"Reminder: {text}.")
+        return f"I'll remind you in {duration_words(int(seconds))}: {text}."
+
+    def _start(self, seconds, what, say):
         with self.lock:
             if len(self.timers) >= MAX_TIMERS:
                 raise ValueError(f"There are already {MAX_TIMERS} timers")
             timer = threading.Timer(seconds, lambda: self._finish(timer))
             timer.daemon = True
-            self.timers[timer] = (label, time.monotonic() + seconds)
+            self.timers[timer] = (what, time.monotonic() + seconds, say)
             timer.start()
-        return f"{label.capitalize() + ' timer' if label else 'Timer'} set for {duration_words(seconds)}."
 
     def _finish(self, timer):
         with self.lock:
             found = self.timers.pop(timer, None)
         if found:
-            self.announce(f"Your {found[0] + ' ' if found[0] else ''}timer is done.")
+            self.announce(found[2])
 
     def cancel_timers(self):
         with self.lock:
-            count = len(self.timers)
+            reminders = sum(what.startswith("reminder, ") for what, _, _ in self.timers.values())
+            counts = {"timer": len(self.timers) - reminders, "reminder": reminders}
             for timer in self.timers:
                 timer.cancel()
             self.timers.clear()
-        return f"Cancelled {count} timer{'' if count == 1 else 's'}." if count else "No timers are running."
+        said = [f"{count} {name}{'' if count == 1 else 's'}" for name, count in counts.items() if count]
+        return f"Cancelled {' and '.join(said)}." if said else "No timers are running."
 
     def list_timers(self):
         with self.lock:
-            left = [(label, max(0, round(end - time.monotonic()))) for label, end in self.timers.values()]
-        return " ".join(f"Your {label + ' ' if label else ''}timer has {duration_words(seconds)} left."
-                        for label, seconds in left) or "No timers are running."
+            left = [(what, max(0, round(end - time.monotonic()))) for what, end, _ in self.timers.values()]
+        return " ".join(f"Your {what} has {duration_words(seconds)} left." for what, seconds in left) or "No timers are running."
 
     def get_device_status(self, about="all"):
         memory = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())

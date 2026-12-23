@@ -8,16 +8,21 @@ many ways as you like, in lower case and without punctuation:
     turn the light on       these words exactly
     (turn|switch)           any one of these
     [please]                may be left out
-    {percent}               a value, which becomes an argument; see SLOTS
+    {percent}               a value, which becomes an argument; see SLOTS in local.py
+    {text}                  any words, kept as they were said
+    {task}                  the same, but not if they hold a time
 
 You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals with
 those. The whole request has to match. Anything else goes to Gemini.
 """
 
+GOES_TO_GOOGLE = "Everything else you ask goes to Google, as text."
+STAYS_HERE = "Nothing goes to Google, so I can't do anything else."  # with no Gemini key
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
-           "Everything else you ask goes to Google, as text.")
+           "Notes and to-dos go to Discord, if you have set that up. "
+           + GOES_TO_GOOGLE)
 
 # Shorthand for wording that is used more than once.
 WORDS = {
@@ -27,6 +32,10 @@ WORDS = {
     "using": "(are you|is sparky) (using|running)",
     "where": "(outside|here|at home|at my (home|house)|in {place})",
     "day": "[for] {when}",
+    "remind": "(remind me|(set|create|make|add) [a] reminder)",
+    # What Whisper made of "to-dos", or could.
+    "todos": "(todo|todos|todo's|todas|(to|two|2) (do|dos|do's|doss|dose|does|doors))",
+    "list": "((my|the|our) [to do|todo|shopping|grocery] (list|lists)|[my|the|our] {todos})",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -169,6 +178,33 @@ COMMANDS = [
         "(do|will) i need an umbrella [{day}] [{where}] [{day}]",
     ]),
     ("set_home", {}, ["(set|change) [my] home [town|city] to {place}"]),
+
+    # Reminders. The first that fits is used, so a time is looked for before a plain task.
+    ("set_reminder", {}, [
+        "{remind} in {after} (to|that|about) {task}",
+        "{remind} (to|that|about) {task} in {after} [from now]",
+        "in {after} {remind} (to|that|about) {task}",
+        "{remind} {date} (to|that|about) {task}",
+        "{remind} (to|that|about) {task} {date}",
+        "{date} {remind} (to|that|about) {task}",
+        "{remind} (to|that|about) {task}",
+    ]),
+
+    # Discord
+    ("post_item", {"kind": "todo"}, [
+        "(add|and|put) {text} (to|on|in) {list}",  # Whisper can mistake "add" for "and"
+        "(add|create|make) [a|another] [new] (to do|todo) [item] [to|for|called|saying] {text}",
+    ]),
+    ("post_item", {"kind": "note"}, [
+        "(take|make|add|save|write|post) (a|another) [new] note [that|to|saying|of] {text}",
+        "take note [that|to|of] {text}",
+        "note (that|to self) [that|to] {text}",
+    ]),
+    ("post_item", {"kind": "message"}, [
+        "(post|send) [the message] {text} (to|on|in) discord",
+        "(post|send) [a message] (to|on|in) discord [that|saying] {text}",
+        "tell discord [that] {text}",
+    ]),
 
     # The last request and answer. "recall" is not a tool: local.py remembers them.
     ("recall", {"what": "request"}, [

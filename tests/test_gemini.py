@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import gemini  # noqa: E402
 import net  # noqa: E402
+import outbox  # noqa: E402
 import tools  # noqa: E402
 import volume  # noqa: E402
 
@@ -55,7 +56,8 @@ class GeminiTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.volume_file = Path(folder.name) / "voice" / "volume"
         self.loudness = volume.Volume(self.volume_file)
-        self.tools = tools.Tools(self.light, self.said.append, self.loudness)
+        self.tools = tools.Tools(self.light, self.said.append, self.loudness,
+                                 poster=outbox.Outbox(mock.Mock(), Path(folder.name) / "waiting"))
         self.sent = []
         patcher = mock.patch("tools.time.sleep")
         patcher.start()
@@ -209,6 +211,22 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual(self.tools.list_timers(), "Your timer has 1 minute and 30 seconds left.")
         self.assertEqual(self.tools.cancel_timers(), "Cancelled 1 timer.")
         self.assertEqual(self.tools.list_timers(), "No timers are running.")
+
+    def test_reminders(self):
+        self.tools.poster.post = lambda kind, words: f"{kind}: {words}"
+        self.assertEqual(self.tools.set_reminder("file my taxes"), "todo: file my taxes")
+        for late in ({"when": "on April 10"}, {"seconds": 90000}, {"when": "tomorrow", "seconds": 60}):
+            self.assertIn("nothing is set", self.tools.set_reminder("file my taxes", **late))
+        self.assertEqual(self.tools.timers, {})
+        self.assertEqual(self.tools.set_reminder("check the oven", 1200), "I'll remind you in 20 minutes: check the oven.")
+        self.assertEqual(self.tools.list_timers(), "Your reminder, check the oven, has 20 minutes left.")
+        self.tools._finish(next(iter(self.tools.timers)))
+        self.assertEqual(self.said, ["Reminder: check the oven."])
+        self.tools.set_reminder("check the oven", 1200)
+        self.tools.set_timer(60)
+        self.assertEqual(self.tools.cancel_timers(), "Cancelled 1 timer and 1 reminder.")
+        for bad in ({"text": " "}, {"text": "x", "seconds": 0}, {"text": "x", "seconds": "soon"}):
+            self.assertRaises(ValueError, self.tools.set_reminder, **bad)
 
     def test_light_shows_when_google_is_asked(self):
         seen = []

@@ -207,15 +207,21 @@ def post(key: str, body: dict) -> dict:
     raise SpokenError("Google couldn't answer that.")
 
 
+def read_key() -> str:
+    """Raises OSError if there is no key."""
+    key = KEY_FILE.read_text().strip()
+    if not key:
+        raise OSError(f"{KEY_FILE} is empty")
+    return key
+
+
 class Gemini:
     def __init__(self, tools, key: str | None = None, send=post):
         if key is None:
             try:
-                key = KEY_FILE.read_text().strip()
+                key = read_key()
             except OSError as error:
                 raise SystemExit(f"Can't read the Gemini key: {error}") from error
-        if not key:
-            raise SystemExit(f"{KEY_FILE} is empty")
         self.key = key
         self.tools = tools
         self.send = send

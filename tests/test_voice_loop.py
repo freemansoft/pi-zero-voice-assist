@@ -66,6 +66,26 @@ class VoiceLoopTest(unittest.TestCase):
         self.assertIn("couldn't get a reply", voice_loop.answer(FakeWhisper("Hi."), b"", broken))
 
 
+class DestinationTest(unittest.TestCase):
+    def test_missing_key_means_local_only(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("gemini.KEY_FILE", Path(folder) / "key"), \
+                mock.patch("destinations.setup") as setup, mock.patch("destinations.print", create=True):
+            for content in (None, " \n"):
+                if content:
+                    (Path(folder) / "key").write_text(content)
+                setup.uses_google = True
+                ask = voice_loop.DESTINATIONS["gemini"](mock.Mock())
+                self.assertIn("without a Gemini key", ask("Why is the sky blue?"))
+                self.assertFalse(setup.uses_google)
+                with self.assertRaises(SystemExit):
+                    voice_loop.DESTINATIONS["gemini-only"](mock.Mock())
+            (Path(folder) / "key").write_text("k")
+            setup.uses_google = True
+            self.assertIsNotNone(voice_loop.DESTINATIONS["gemini"](mock.Mock()).other)
+            self.assertTrue(setup.uses_google)
+            self.assertIn("turned off", voice_loop.DESTINATIONS["local"](mock.Mock())("Why is the sky blue?"))
+
+
 class FailureTest(unittest.TestCase):
     def test_one_failure_is_spoken_unless_whisper_stopped(self):
         whisper = mock.Mock()

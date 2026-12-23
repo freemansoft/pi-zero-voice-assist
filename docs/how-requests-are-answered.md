@@ -53,7 +53,7 @@ sequenceDiagram
     Whisper-->>Voice: "Give me three flashes."
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
-    Gem->>API: POST generateContent: text, history,<br/>instructions, 13 tool descriptions
+    Gem->>API: POST generateContent: text, history,<br/>instructions, 15 tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)

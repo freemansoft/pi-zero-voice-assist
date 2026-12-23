@@ -4,7 +4,7 @@
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
 # Options, which replace the ones from last time:
 #   --piper, --rhvoice or --flite   use this voice, whatever the memory size
-#   --destination NAME              use something other than Gemini, such as echo
+#   --destination NAME              use something other than Gemini, such as local (nothing goes to Google)
 #   --whisper base or tiny          turn speech into text accurately, or quickly
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
@@ -39,7 +39,7 @@ unit() {
 [Unit]
 Description=Voice assistant
 After=sound.target
-# Give up after 5 failed starts in 5 minutes, for example if the key is missing.
+# Give up after 5 failed starts in 5 minutes, for example if whisper-server cannot start.
 StartLimitIntervalSec=300
 StartLimitBurst=5
 

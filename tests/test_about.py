@@ -49,6 +49,12 @@ class AboutTest(unittest.TestCase):
                          "Your last request took 5.3 seconds. The recording was 2.0 seconds long, in a window of 6.4. "
                          "Turning it into text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
 
+    def test_without_google(self):
+        self.assertIn("Google's", self.setup.describe("ai_model"))
+        self.setup.uses_google = False
+        self.assertIn("don't ask Google", self.setup.describe("ai_model"))
+        self.assertIn("work without Google", self.setup.describe("all"))
+
     def test_every_topic_can_be_spoken(self):
         for topic in about.TOPICS:
             text = self.setup.describe(topic)

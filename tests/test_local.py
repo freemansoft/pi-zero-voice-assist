@@ -6,6 +6,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import commands  # noqa: E402
@@ -21,6 +22,14 @@ def SETUP(about):
 
 HEARD, ANSWER = ("recall", {"what": "request"}), ("recall", {"what": "answer"})
 SAY = "say", {"text": commands.SUMMARY}
+
+
+def post(kind, text):
+    return "post_item", {"kind": kind, "text": text}
+
+
+def remind(text, **when):
+    return "set_reminder", {"text": text, **when}
 
 
 def timer(seconds, label=None):
@@ -88,6 +97,30 @@ LOCAL = {
     "What's the weather for tomorrow?": forecast("tomorrow"), "How's the weather for Saturday?": forecast("saturday"),
     "What's the weather in Paris for tomorrow?": forecast("tomorrow", "paris"), "What's the weather for Boston?": forecast("now", "boston"),
     "Turn up the volume to 20": ("set_volume", {"percent": 20}),
+    "Add milk to my list.": post("todo", "milk"), "Add milk and eggs to my shopping list, please.": post("todo", "milk and eggs"),
+    "Can you put 2 AA batteries on the to-do list?": post("todo", "2 AA batteries"), "Add a to-do: call Dr. O'Neil.": post("todo", "call Dr. O'Neil"),
+    "Add milk to my todos.": post("todo", "milk"), "Add milk to my to-do's.": post("todo", "milk"), "Add milk to my to-do": post("todo", "milk"),
+    "Add milk to my todas.": post("todo", "milk"), "add milk to my to-doss": post("todo", "milk"), "Add milk to my to-dose": post("todo", "milk"),
+    "and call the plumber to my to-dos.": post("todo", "call the plumber"), "Add call the plumber to my two-doors.": post("todo", "call the plumber"),
+    "Add milk to my two dos.": post("todo", "milk"), "Add milk to todos": post("todo", "milk"),
+    "Add what I have to do to my to-dos.": post("todo", "what I have to do"),
+    "Remind me to file my taxes.": remind("file my taxes"), "Can you remind me to buy milk and eggs, please?": remind("buy milk and eggs"),
+    "Set a reminder to call Dr. O'Neil.": remind("call Dr. O'Neil"), "Remind me about the car.": remind("the car"),
+    "Remind me in 20 minutes to check the oven.": remind("check the oven", seconds=1200),
+    "Remind me to check the oven in twenty-five minutes.": remind("check the oven", seconds=1500),
+    "In an hour and a half, remind me to call Mom.": remind("call Mom", seconds=5400),
+    "Remind me in half an hour to stretch": remind("stretch", seconds=1800),
+    "Remind me on April 10th to file my taxes.": remind("file my taxes", when="on April 10th"),
+    "Remind me to file my taxes by April 10.": remind("file my taxes", when="by April 10"),
+    "Remind me tomorrow to call Sam.": remind("call Sam", when="tomorrow"), "Remind me to call Sam on Friday": remind("call Sam", when="on Friday"),
+    "Remind me to call Sam next week.": remind("call Sam", when="next week"), "Remind me in 3 days to call Sam.": remind("call Sam", when="in 3 days"),
+    "Remind me to put the bins out every Monday night.": remind("put the bins out", when="every Monday night"),
+    "Take a note, the plumber comes Tuesday.": post("note", "the plumber comes Tuesday"), "Take note, call Sam.": post("note", "call Sam"),
+    "Take a note. The plumber comes at 3:30 on Tuesday.": post("note", "The plumber comes at 3:30 on Tuesday"),
+    "Hey Jarvis, make a note to call Mom.": post("note", "call Mom"), "Note to self, buy stamps.": post("note", "buy stamps"),
+    "Note that the light is on and it's late.": post("note", "the light is on and it's late"),
+    "Post dinner is ready to Discord.": post("message", "dinner is ready"), "Tell Discord that I'm home.": post("message", "I'm home"),
+    "Send a message to Discord saying hello.": post("message", "hello"),
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
 }
 GEMINI = [
@@ -105,6 +138,10 @@ GEMINI = [
     "How hot is it in here?", "What's the temperature in Celsius?", "How hot is it in July?", "How cold is it in space?",
     "What is the temperature for baking bread?", "What's the weather for Christmas?",
     "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did I last say about Google Docs?", "What was the last thing Einstein said?", "Did you hear the news?", "What did he say?",
+    "Take a note.", "Take note.", "Add milk to list", "Add it to my todos.", "Add a to-do.", "Add a to-do item.", "Make a note of that.", "Add it to my list.", "What's on my list?", "Note taking is hard.",
+    "Add 5 and 6.", "How do I post to Discord?", "Send an email to Sam.", "Remind me to call Mom at 5.", "Remind me to call Sam on Friday at noon.", "Remind me at 5 PM to call Mom.",
+    "Remind me.", "Remind me to do that.", "Remind me what you said about Paris.", "Remind me to feed the cat before work.",
+    "Remind me to stand up every 20 minutes.", "Remind me to call Sam later.",
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 
@@ -143,6 +180,7 @@ class LocalTest(unittest.TestCase):
         self.assertEqual(local.understand("Turn the light on and set the volume to 50."), [ON, ("set_volume", {"percent": 50})])
         self.assertEqual(self.ask("Turn the light on. What time is it?"), "Did set led. Did get date time.")
         self.assertEqual(self.passed_on, [])
+        self.assertEqual(local.understand("Turn the light on and add tea to my list."), [ON, post("todo", "tea")])
 
     def test_private_commands_are_explained_here(self):
         self.assertIn("goes to Google", self.ask("What commands stay private?"))
@@ -166,6 +204,15 @@ class LocalTest(unittest.TestCase):
             self.ask("What's the weather in Paris?")
             self.ask(text)
         self.assertEqual(self.passed_on, ["For real?", "In English?", "For how long?", "In total?"])
+
+    def test_dated_reminder_can_go_on_the_list(self):
+        self.ask("Remind me on April 10 to file my taxes.")
+        self.ask("Yes, please.")
+        self.assertEqual(self.tools.calls[1:], [post("todo", "file my taxes (on April 10)")])
+        self.ask("Yes.")  # only once
+        self.ask("Remind me to file my taxes.")
+        self.ask("Yes.")
+        self.assertEqual(self.passed_on, ["Yes.", "Yes."])
 
     def test_what_was_heard(self):
         self.assertIn("haven't heard", self.ask("What did you hear?"))
@@ -195,6 +242,17 @@ class LocalTest(unittest.TestCase):
             self.ask("Tell me a joke.")
         self.assertEqual(self.ask("What did you say?"), "Google is busy.")
         self.assertIn("I sent it to Google.", self.ask("What did you hear?"))
+
+    def test_without_another_to_ask(self):
+        ask = local.LocalFirst(self.tools, None, "No key.")
+        self.assertEqual(ask("Turn the light on."), "Did set led.")
+        self.assertEqual(ask("Why is the sky blue?"), "No key.")
+        self.assertEqual(ask("What did you hear?"), "I heard: Why is the sky blue? I couldn't handle it myself.")
+        self.assertEqual(ask("What's the weather in Nowhere?"), "There is no place called nowhere.")
+        with mock.patch.object(self.tools, "call", side_effect=OSError("disk")):
+            self.assertEqual(ask("Turn the light on."), "Sorry, that didn't work.")
+        self.assertIn("Nothing goes to Google", ask("What can you do locally?"))
+        self.assertNotIn("as text", ask("What can you do locally?"))
 
     def test_again(self):
         self.ask("Flash the light twice.")

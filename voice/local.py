@@ -10,7 +10,7 @@ import json
 import re
 import sys
 
-from commands import COMMANDS, WORDS
+from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
 from gemini import SpokenError, speakable
 from weather import WEEKDAYS
 
@@ -37,6 +37,20 @@ NOT_A_PLACE = re.compile(r"\b(" + "|".join([
     "english|spanish|french|german|italian"]) + r")\b")
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
+
+
+# For {text} and {task}, where numbers can still be words.
+NUMBER = r"(?:\d+|" + "|".join(sorted((n.replace(" ", "[ -]") for n in NUMBERS), key=len, reverse=True)) + ")"
+SPOKEN_AMOUNT = AMOUNT.replace(r"\d+", NUMBER).replace(") (?:second", ")[ -](?:second")
+MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+DAY_PART = "morning|afternoon|evening|night"
+DATE = (rf"(?:(?:on|by|this|next|every) )*(?:(?:today|tomorrow|{'|'.join(WEEKDAYS)})(?: (?:{DAY_PART}))?|tonight"
+        rf"|(?:in )?(?:{MONTHS})(?: \d+(?:st|nd|rd|th)?)?(?:,? \d{{4}})?|the \d+(?:st|nd|rd|th)(?: of (?:{MONTHS}))?)"
+        rf"|(?:this|next|every) (?:{DAY_PART}|day|week|weekend|month|year)"
+        rf"|in (?:an?|{NUMBER}) (?:day|week|month|year)s?")
+# Any other sign of a time, which Gemini can make sense of.
+HAS_TIME = re.compile(rf"\b(?:{DATE}|at (?:{NUMBER}|noon|midnight)|noon|midnight|o'clock|{NUMBER} ?[ap]\.?m|later|soon"
+                      rf"|daily|weekly|monthly|yearly|when|before|after|until|(?:in|for|every) {SPOKEN_AMOUNT})\b", re.IGNORECASE)
 
 
 def seconds(words: str) -> int:
@@ -74,6 +88,22 @@ def label(words: str) -> str:
     return words
 
 
+def item(words: str) -> str:
+    if re.fullmatch(r"(?:of |do |about )?(?:an? )?(?:it|this|that|item|items|something|note|message|list|to|down)", words, re.IGNORECASE):
+        raise ValueError(f"{words} does not say what")
+    return words.strip(" ,;:")
+
+
+def task(words: str) -> str:
+    if HAS_TIME.search(words):
+        raise ValueError(f"{words} holds a time")
+    return item(words)
+
+
+def after(words: str) -> int:
+    return seconds(NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), words.lower().replace("-", " ")))
+
+
 # What a {slot} in commands.py matches, the argument it becomes, and how it is read.
 SLOTS = {
     "percent": (r"\d+(?: percent)?", "percent", lambda words: int(words.split()[0])),
@@ -82,18 +112,30 @@ SLOTS = {
     "label": (r"[a-z]+", "label", label),
     "when": (WHEN, "when", day),
     "place": (PLACE, "place", place),
+    "text": (r"\S.*?", "text", item),
+    "task": (r"\S.*?", "text", task),
+    "after": (rf"{SPOKEN_AMOUNT}(?:(?: and)? {SPOKEN_AMOUNT})*", "seconds", after),
+    "date": (DATE, "when", str),
 }
 
 
 def tidy(text: str) -> str:
     """Lower case, without the politeness, and with common short forms written out."""
     text = text.lower().replace("’", "'").replace("%", " percent").replace("-", " ")
-    text = re.sub(r"\b(what|how|it|that)'s\b", r"\1 is", text)
-    text = re.sub(r"^\W*(?:(?:hey |hi )?(?:jarvis|sparky)\b\W*)?", "", text)
-    text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text)
-    text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text)
-    text = re.sub(r"^tell me (?=what|how)", "", text)
-    text = re.sub(r"\W*\b(?:please|for me|thanks|thank you)\W*$", "", text)
+    return without_politeness(re.sub(r"\b(what|how|it|that)'s\b", r"\1 is", text))
+
+
+def tidy_words(text: str) -> str:
+    """Like tidy(), but for {text}, which keeps the words as they were said."""
+    return without_politeness(re.sub(r"\b(to|two)-(?=do)", r"\1 ", text.replace("’", "'"), flags=re.IGNORECASE))
+
+
+def without_politeness(text: str) -> str:
+    text = re.sub(r"^\W*(?:(?:hey |hi )?(?:jarvis|sparky)\b\W*)?", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^tell me (?=what|how)", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\W*\b(?:please|for me|thanks|thank you)\W*$", "", text, flags=re.IGNORECASE)
     return " ".join(text.strip(" .,!?").split())
 
 
@@ -101,38 +143,45 @@ def compile_phrase(phrase: str) -> re.Pattern:
     """Turn a phrase from commands.py into a pattern for words that each end in a space."""
     while (expanded := re.sub(r"\{(\w+)\}", lambda m: WORDS.get(m[1], m[0]), phrase)) != phrase:
         phrase = expanded
+    # The words before {text} can have a comma or full stop after them: "Take a note. ..."
+    free = "{text}" in phrase or "{task}" in phrase
+    space = "[,.:;]* " if free else " "
     count = 0
     result = ""
     for token in re.findall(r"\{\w+\}|[\[\]()|]|[^\s\[\]()|{}]+", phrase):
         if token[0] == "{":
             count += 1  # a slot can be used twice, but a group name cannot
-            result += f"(?P<{token[1:-1]}_{count}>{SLOTS[token[1:-1]][0]}) "
+            result += f"(?P<{token[1:-1]}_{count}>{SLOTS[token[1:-1]][0]}){space}"
         else:
-            result += {"[": "(?:", "]": ")?", "(": "(?:", ")": ")", "|": "|"}.get(token) or re.escape(token) + " "
-    return re.compile(result)
+            result += {"[": "(?:", "]": ")?", "(": "(?:", ")": ")", "|": "|"}.get(token) or re.escape(token) + space
+    return re.compile(result, re.IGNORECASE if free else 0)
 
 
 PATTERNS = [(tool, args, compile_phrase(phrase)) for tool, args, phrases in COMMANDS for phrase in phrases]
 
 
-def command(text: str) -> tuple[str, dict] | None:
-    """The tool and arguments for one tidied request."""
+def command(request: str) -> tuple[str, dict] | None:
+    """The tool and arguments for one request."""
+    text, words = tidy(request), tidy_words(request)
     # Places keep their commas and full stops: "portland, maine". So do numbers: "1.5"
     # is not 15, and matches nothing here.
     plain = NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), re.sub(r"(?<!\d)[.,]|[.,](?!\d)|[!?]", "", text))
     for tool, args, pattern in PATTERNS:
-        found = pattern.fullmatch(plain + " ") or "place" in pattern.pattern and pattern.fullmatch(text + " ")
+        if pattern.flags & re.IGNORECASE:  # it has {text} or {task}
+            found = pattern.fullmatch(words + " ")
+        else:
+            found = pattern.fullmatch(plain + " ") or "place" in pattern.pattern and pattern.fullmatch(text + " ")
         if not found:
             continue
         values = {}
         try:
-            for group, words in found.groupdict().items():
-                if words is None:
+            for group, value in found.groupdict().items():
+                if value is None:
                     continue
                 _, name, read = SLOTS[group.rsplit("_", 1)[0]]
                 if name in values:
                     raise ValueError(f"{name} was given twice")
-                values[name] = read(words)
+                values[name] = read(value)
         except ValueError:
             continue  # perhaps another phrase fits better
         if "place" in values and (exact := pattern.fullmatch(text + " ")):
@@ -143,21 +192,24 @@ def command(text: str) -> tuple[str, dict] | None:
 
 def understand(text: str) -> list[tuple[str, dict]] | None:
     """The tools to run, or None if any part is not a simple request."""
-    whole = tidy(text)
-    if found := command(whole):
+    if found := command(text):
         return [found]
-    parts = [tidy(p) for p in re.split(r"(?<=[.!?])\s+|,?\s+and(?: then)?\s+|,?\s+then\s+", text.strip())]
-    parts = list(dict.fromkeys(p for p in parts if p))  # Whisper sometimes repeats itself
+    parts = [p for p in re.split(r"(?<=[.!?])\s+|,?\s+and(?: then)?\s+|,?\s+then\s+", text.strip())]
+    parts = list({tidy(p): p for p in parts if tidy(p)}.values())  # Whisper sometimes repeats itself
     calls = [command(p) for p in parts]
     return calls if calls and None not in calls else None
 
 
 class LocalFirst:
-    """Handles simple requests itself, and passes the others on."""
+    """Handles simple requests itself, and passes the others on.
 
-    def __init__(self, tools, other):
+    If other is None, nothing is passed on, and cannot is the answer instead.
+    """
+
+    def __init__(self, tools, other, cannot: str = ""):
         self.tools = tools
         self.other = other
+        self.cannot = cannot
         self.last = None  # the last request, if it was handled here
         # For "what did you hear?" and "say that again". Only kept in memory.
         self.heard = self.handled_by = self.answer = ""
@@ -190,20 +242,27 @@ class LocalFirst:
         said = []
         for name, args in calls or []:
             try:
-                said.append(args["text"] if name == "say" else self.recall(**args) if name == "recall"
+                said.append(self.summary(args["text"]) if name == "say" else self.recall(**args) if name == "recall"
                             else self.tools.call(name, args))
             except Exception as error:
                 print(f"Local: {name}({json.dumps(args)}) failed: {error}", file=sys.stderr, flush=True)
-                if not said:
+                if not said and self.other:
                     break  # nothing was done yet, so let the other try
-                said.append(f"{error}.")
+                # Only a ValueError has words for the user.
+                said.append(f"{error}." if isinstance(error, ValueError) else "Sorry, that didn't work.")
             print(f"Local: {name}({json.dumps(args)}) -> {json.dumps(said[-1])}", flush=True)
         if said:
             self.last = calls
             return speakable(" ".join(said))
         self.last = None
+        if not self.other:
+            self.handled_by = "I couldn't handle it myself."
+            return self.cannot
         self.handled_by = "I sent it to Google."
         return self.other(text)
+
+    def summary(self, text: str) -> str:
+        return text if self.other else text.replace(GOES_TO_GOOGLE, STAYS_HERE)
 
     def follow_up(self, text: str) -> list | None:
         """Such as "and tomorrow?", which the other could not know the start of."""
@@ -213,6 +272,8 @@ class LocalFirst:
         if re.fullmatch(r"(?:do (?:it|that) )?(?:again|once more)", text):
             return self.last
         name, args = self.last[-1]
+        if name == "set_reminder" and args.get("when") and re.fullmatch(r"(?:yes|yeah|yep|sure|do it|add it)(?:\W+(?:do it|add it))?", text):
+            return [("post_item", {"kind": "todo", "text": f"{args['text']} ({args['when']})"})]
         m = re.fullmatch(rf"(?:and |what about |how about )*(?:(?P<when>{WHEN})|in (?P<place>{PLACE}))", text)
         if name != "get_weather" or not m:
             return None

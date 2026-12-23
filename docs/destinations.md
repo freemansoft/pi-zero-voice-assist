@@ -7,8 +7,9 @@ reply to speak. The rest stays the same.
 
 | Destination | Does |
 |---|---|
-| `gemini` (normal) | Handles [simple requests](../README.md#what-stays-on-the-pi) on the Pi, and sends the rest to Gemini, which can use the [tools](../README.md#tools) |
+| `gemini` (normal) | Handles [simple requests](../README.md#what-stays-on-the-pi) on the Pi, and sends the rest to Gemini, which can use the [tools](../README.md#tools). Without a key, it works like `local` |
 | `gemini-only` | Sends everything to Gemini, which can use the tools |
+| `local` | Handles simple requests on the Pi, and [nothing else](../README.md#local-only-mode) |
 | `echo` | Says "You said: ..." back to you, for testing without a network or a key |
 
 You could add another AI service, a model on your Mac or a home automation system. A
@@ -33,7 +34,7 @@ down what you say:
 2. **Give it a name.** Add it to `DESTINATIONS`:
 
    ```python
-   DESTINATIONS = {"gemini": make_gemini, "gemini-only": Gemini, "echo": make_echo, "notes": make_notes}
+   DESTINATIONS = {"gemini": make_gemini, "gemini-only": Gemini, "local": make_local, "echo": make_echo, "notes": make_notes}
    ```
 
 3. **Try it with typed text.** Copy it to the Pi and stop the service first. To talk to it

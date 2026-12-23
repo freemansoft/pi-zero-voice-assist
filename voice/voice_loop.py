@@ -323,7 +323,8 @@ def main() -> int:
 
     from gpiozero import PWMLED, Button
     light = Light(PWMLED(LED_PIN))
-    destination = DESTINATIONS[args.destination](Tools(light, announce, speech.volume))
+    tools = Tools(light, announce, speech.volume)
+    destination = DESTINATIONS[args.destination](tools)
     if args.text:
         for text in args.text:
             print(f"\nAsked: {text}", flush=True)
@@ -352,6 +353,7 @@ def main() -> int:
                 print(f"\n{name}: boosted {gain:.0f}x in {time.monotonic() - start:.2f} s", flush=True)
                 answer(whisper, to_wav(pcm), destination)
         else:
+            tools.poster.resume()  # what could not be posted before
             run_loop(whisper, destination,
                      Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light,
                      None if args.no_wake_word else PHRASES[args.wake_phrase])
