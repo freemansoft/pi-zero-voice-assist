@@ -96,6 +96,9 @@ A second request follows straight away in three cases:
 - The tool failed.
 - You asked for more than one thing.
 
+Reading your Discord posts never causes a second request. The Pi speaks them, and
+[Gemini is not told what they say](setup-discord.md#reading).
+
 ## A question that needs working out: "What time is it in Tokyo?"
 
 This takes two round trips. The tool gives the Pi's own time, and Gemini converts it.

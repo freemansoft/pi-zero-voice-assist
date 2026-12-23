@@ -153,6 +153,70 @@ If you write a bot to read them:
 Items wait on the Pi, in `~/.config/voice/waiting-discord`. Sparky tries again within 15
 minutes, in the same order. A restart doesn't lose them.
 
+## How it works
+
+### Posting
+
+Each item is saved on the Pi before it is sent. The oldest goes first, so the order is kept.
+
+```mermaid
+flowchart TB
+    ask(["post_item, or set_reminder<br/>with no time"])
+    check{"Webhook URL saved?<br/>discord_webhook.py"}
+    none(["Nothing is saved"])
+    save["Save the item<br/>waiting-discord"]
+    send["Send the oldest item<br/>outbox.py"]
+    discord["Discord webhook"]
+    posted(["Posted: removed<br/>from the file"])
+    dropped(["Dropped: removed<br/>from the file"])
+    wait["Keep it, and wait"]
+    ask --> check
+    check -->|"no"| none
+    check -->|"yes"| save
+    save --> send
+    send -->|"POST"| discord
+    discord -->|"accepted"| posted
+    discord -->|"HTTP 400:<br/>refused"| dropped
+    discord -->|"no answer, or<br/>another error"| wait
+    wait -->|"1 s, then 60 s,<br/>doubling up to 15 min"| send
+    classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
+    class discord cloud
+```
+
+- **The shaded box** is the only part outside the Pi.
+- **After a post,** the next item goes 1 second later.
+- **Only HTTP 400 drops an item.** Any other failure keeps it, such as a deleted webhook.
+- **At most 200 items wait.** After that, new ones are not saved.
+- **At start,** the service sends what is still waiting.
+
+### Reading
+
+The webhook URL tells the reader which channel to read. The bot's token is not sent for that.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Tools as tools.py
+    participant Reader as discord_reader.py
+    participant Discord
+    You->>Tools: "What are my last three to-dos?"
+    Tools->>Reader: latest(3, "todo")
+    Reader->>Discord: GET the webhook URL, with no bot token
+    Discord-->>Reader: the webhook's channel
+    loop Up to 5 pages, until it has 3
+        Reader->>Discord: GET 100 messages, with the bot token
+        Discord-->>Reader: messages, newest first
+        Note over Reader: Keep the todo posts.<br/>Skip the ones marked done
+    end
+    Reader-->>Tools: 3 posts
+    Note over Tools: Nothing is saved
+    Tools->>You: The Pi speaks them
+```
+
+- **`local.py` or Gemini** chooses the tool, as for any request.
+- **If Gemini chose it,** Gemini is only told "Read aloud to the user."
+- **Gemini is not asked again,** so it can't add to the answer.
+
 ## Where the code is
 
 | File | Does |

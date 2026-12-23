@@ -152,7 +152,7 @@ Use `--destination gemini-only` to send everything to Gemini instead.
 
 ### Answering a request
 
-Everything is on the Pi except the shaded box. The Mac is not needed.
+Everything is on the Pi except the two shaded boxes. The Mac is not needed.
 
 ```mermaid
 flowchart TB
@@ -163,6 +163,7 @@ flowchart TB
     gem["Ask Google<br/>gemini.py"]
     api["Gemini API"]
     tools["Do it<br/>tools.py, weather.py"]
+    discord["Discord"]
     speech["Text to speech<br/>speech.py"]
     out(["Speaker"])
     you -->|"a press or the wake phrase, then your voice"| ears
@@ -174,10 +175,11 @@ flowchart TB
     local -->|"yes: tool to use"| tools
     gem -->|"tool to use"| tools
     gem -->|"answer"| speech
+    tools <-->|"items to post,<br/>posts to read"| discord
     tools -->|"result in words"| speech
     speech -->|"sparky's voice"| out
     classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
-    class api cloud
+    class api,discord cloud
 ```
 
 The diagram leaves out a few things:
@@ -185,6 +187,8 @@ The diagram leaves out a few things:
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
 - **Some results** go back to Gemini to be put into words.
 - **The weather tool** sends the place to Open-Meteo.
+- **Discord** is only used if you [set it up](docs/setup-discord.md). It has
+  [its own diagrams](docs/setup-discord.md#how-it-works).
 
 [How requests are answered](docs/how-requests-are-answered.md) follows four requests step
 by step.
