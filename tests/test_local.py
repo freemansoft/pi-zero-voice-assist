@@ -78,6 +78,11 @@ LOCAL = {
     "What commands stay local?": SAY, "What commands stay private?": SAY, "Which commands stay private": SAY,
     "What did you hear?": HEARD, "What did you just hear?": HEARD, "What was my last request?": HEARD,
     "Repeat the previous request.": HEARD, "What did I say?": HEARD, "Hey Jarvis, can you repeat my last request, please?": HEARD,
+    "What did I last say?": HEARD, "What did I just ask you?": HEARD, "What was the last thing I said?": HEARD,
+    "What was the last thing you heard?": HEARD, "What do you think I said?": HEARD, "Repeat what I just said.": HEARD,
+    "Can you play back my previous question?": HEARD, "Tell me my last request.": HEARD, "Did you hear me correctly?": HEARD,
+    "What was the last thing you said?": ANSWER, "What did you last say?": ANSWER, "Repeat what you just said.": ANSWER,
+    "What was your answer?": ANSWER,
     "Say that again.": ANSWER, "Repeat that.": ANSWER, "What did you say?": ANSWER, "Could you say that again, please?": ANSWER,
     "What can you do locally?": SAY, "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
     "What's the weather for tomorrow?": forecast("tomorrow"), "How's the weather for Saturday?": forecast("saturday"),
@@ -99,7 +104,7 @@ GEMINI = [
     "Cancel timer for 5 minutes", "Reset timer for 5 minutes", "Set a timer for 5 minutes and 10 minutes.",
     "How hot is it in here?", "What's the temperature in Celsius?", "How hot is it in July?", "How cold is it in space?",
     "What is the temperature for baking bread?", "What's the weather for Christmas?",
-    "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did he say?",
+    "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did I last say about Google Docs?", "What was the last thing Einstein said?", "Did you hear the news?", "What did he say?",
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 

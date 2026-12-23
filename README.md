@@ -89,7 +89,7 @@ Use this to tell a mishearing from a poor answer:
 
 | Ask | What happens |
 |---|---|
-| "What did you hear?" or "What was my last request?" | It says your last request back, and whether the Pi or Google handled it |
+| "What did you hear?" or "What did I last say?" | It says your last request back, and whether the Pi or Google handled it |
 | "Say that again" or "What did you say?" | It repeats its last answer. Nothing is done again |
 | "Do it again" | It repeats the last action, such as flashing the light |
 

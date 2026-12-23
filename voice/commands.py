@@ -27,6 +27,9 @@ WORDS = {
     "using": "(are you|is sparky) (using|running)",
     "where": "(outside|here|at home|at my (home|house)|in {place})",
     "day": "[for] {when}",
+    "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
+    "request": "(request|requests|question|questions|command|thing i said)",
+    "repeat": "(repeat|read back|play back|playback|say|tell me)",
 }
 
 COMMANDS = [
@@ -169,18 +172,25 @@ COMMANDS = [
 
     # The last request and answer. "recall" is not a tool: local.py remembers them.
     ("recall", {"what": "request"}, [
-        "what did you [just] (hear|think i said|think i asked|hear me say)",
-        "what did i [just] (say|ask|ask you|say to you)",
-        "what (is|was) (my|the) (last|previous) (request|question|command)",
-        "(repeat|read back|say) (my|the) (last|previous) (request|question|command)",
-        "(repeat|read back) (what i said|what you heard|what i asked)",
+        "what did you [just|last] (hear|hear me say|hear me ask)",
+        "what (did|do) you think i [just|last] (said|asked)",
+        "what did i [just|last] {asked}",
+        "what have i just (said|asked)",
+        "what (is|was) the last thing (i (said|asked)|you heard|you heard me say)",
+        "what (is|was) (my|the) (last|previous) {request}",
+        "{repeat} (my|the) (last|previous) {request}",
+        "{repeat} (what|the last thing) (i|you) [just|last] (asked|heard)",
+        "{repeat} (what|the last thing) i [just|last] said",
+        "did you hear (me|that) [right|correctly|properly]",
     ]),
     ("recall", {"what": "answer"}, [
-        "(say|repeat) (that|it) [again]",
-        "repeat (yourself|what you said)",
-        "what did you [just] say",
-        "what (is|was) your (last|previous) (answer|reply)",
-        "(repeat|say) (your|the) (last|previous) (answer|reply) [again]",
+        "(say|repeat) (that|it) [again|one more time]",
+        "repeat yourself",
+        "{repeat} (what|the last thing) you [just|last] said",
+        "what did you [just|last] say",
+        "what (is|was) the last thing you said",
+        "what (is|was) your [last|previous] (answer|reply|response)",
+        "{repeat} (your|the) (last|previous) (answer|reply|response) [again]",
     ]),
 
     # What is handled here. "say" is not a tool: the text is spoken as it is.
