@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 import io
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -66,6 +67,18 @@ class SpeechTest(unittest.TestCase):
 
     def test_later_failure_does_not_repeat_what_was_said(self):
         self.assertEqual(self.speak(FakePiper(SENTENCE, RuntimeError("broken"))), (1, 1, 0))
+
+    def test_piper_is_chosen_only_with_enough_memory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            memory, model = Path(folder) / "meminfo", Path(folder) / "voice.onnx"
+            with mock.patch.object(speech, "MEMORY_FILE", memory):
+                self.assertFalse(speech.should_use_piper(model))  # unknown memory
+                memory.write_text("MemTotal:  948304 kB\nMemFree:  1 kB\n")
+                self.assertFalse(speech.should_use_piper(model))  # not installed
+                model.touch()
+                self.assertTrue(speech.should_use_piper(model))
+                memory.write_text("MemTotal:  425400 kB\nMemFree:  1 kB\n")
+                self.assertFalse(speech.should_use_piper(model))
 
     def test_missing_voice_is_not_fatal(self):
         with redirect_stdout(io.StringIO()) as out:

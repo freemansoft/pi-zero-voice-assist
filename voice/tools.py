@@ -33,15 +33,41 @@ class Light:
         """led is a gpiozero PWMLED, which can fade as well as switch."""
         self.led = led
         self.user_state = "off"  # or "on" or "pulse"
+        self.asking = None  # the thread for asking_google(), and what stops it
 
     def listening(self):
+        self.stop_asking()
         self.led.on()
 
     def working(self):
         """A quicker breath than the one the user can ask for."""
+        self.stop_asking()
         self.led.pulse(fade_in_time=0.4, fade_out_time=0.4)
 
+    def asking_google(self):
+        """A quick double blink, for as long as a request is out."""
+        self.stop_asking()
+        stop = threading.Event()
+
+        def run():
+            while True:
+                for value, wait in ((1, 0.08), (0, 0.12), (1, 0.08), (0, 0.5)):
+                    self.led.value = value
+                    if stop.wait(wait):
+                        return
+        thread = threading.Thread(target=run, daemon=True)
+        self.asking = thread, stop
+        thread.start()
+
+    def stop_asking(self):
+        if self.asking:
+            thread, stop = self.asking
+            self.asking = None
+            stop.set()
+            thread.join()
+
     def idle(self):
+        self.stop_asking()
         if self.user_state == "on":
             self.led.on()
         elif self.user_state == "pulse":
@@ -51,11 +77,13 @@ class Light:
 
     def flash(self, times: int):
         """Sharp on and off, with a pause first, to look different from working()."""
+        self.stop_asking()
         self.led.off()
         time.sleep(0.5)
         self.led.blink(on_time=0.35, off_time=0.35, n=times, background=False)
 
     def pulse(self, times: int):
+        self.stop_asking()
         self.led.off()
         time.sleep(0.3)
         self.led.pulse(fade_in_time=PULSE_FADE_S, fade_out_time=PULSE_FADE_S, n=times, background=False)

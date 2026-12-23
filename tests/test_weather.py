@@ -66,6 +66,13 @@ class WeatherTest(unittest.TestCase):
         self.weather.report("paris", "now")
         self.assertEqual(sum("name" in query for query in self.asked), 1)  # looked up once
 
+    def test_dc_is_spelled_out(self):
+        for name in ("Washington DC", "washington, d.c.", "Washington, D.C"):
+            self.weather.find(name)
+        self.assertEqual({q["name"][-4:] for q in self.asked}, {"D.C."})
+        self.weather.find("Madcap")
+        self.assertEqual(self.asked[-1]["name"], "Madcap")
+
     def test_weekday(self):
         self.assertTrue(self.weather.report("Portland", "sunday").startswith("On Sunday in Portland, Maine, expect rain,"))
         self.assertTrue(self.weather.report("Portland", "wednesday").startswith("On Wednesday in Portland, Maine, expect cloudy"))

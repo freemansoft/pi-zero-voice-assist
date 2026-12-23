@@ -22,6 +22,7 @@ REAL_SLEEP = time.sleep
 class FakeLed:
     def __init__(self):
         self.log = []
+        self.value = 0
 
     def on(self):
         self.log.append("on")
@@ -152,7 +153,8 @@ class GeminiTest(unittest.TestCase):
             self.ask("x", bad, text("I can't."))
             response = self.sent[-1]["contents"][-1]["parts"][0]["functionResponse"]["response"]
             self.assertIn("error", response)
-        self.assertEqual((self.led.log, self.said, self.light.user_state), ([], [], "off"))
+        # "pulse None" is only the working light, between requests to Google.
+        self.assertEqual((set(self.led.log), self.said, self.light.user_state), ({"pulse None"}, [], "off"))
 
     def test_endless_tool_calls_stop(self):
         with self.assertRaises(gemini.SpokenError):
@@ -183,6 +185,24 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual(self.tools.list_timers(), "Your timer has 1 minute and 30 seconds left.")
         self.assertEqual(self.tools.cancel_timers(), "Cancelled 1 timer.")
         self.assertEqual(self.tools.list_timers(), "No timers are running.")
+
+    def test_light_shows_when_google_is_asked(self):
+        seen = []
+
+        def send(_key, _body):
+            for _ in range(50):
+                seen.append(self.led.value)
+                REAL_SLEEP(0.01)
+            return {"candidates": [{"content": text("ok")}]}
+        gemini.Gemini(self.tools, key="k", send=send)("hello")
+        self.assertEqual(sum(b > a for a, b in zip(seen, seen[1:])) + (seen[0] == 1), 2)  # a double blink
+        self.assertIsNone(self.light.asking)
+        self.assertEqual(self.led.log[-1], "pulse None")
+
+    def test_light_stops_asking_when_google_fails(self):
+        with self.assertRaises(gemini.SpokenError):
+            self.ask("a", gemini.SpokenError("down"))
+        self.assertIsNone(self.light.asking)
 
     def test_every_declared_tool_exists(self):
         for declared in tools.DECLARATIONS:

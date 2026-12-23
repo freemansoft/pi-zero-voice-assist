@@ -1,0 +1,154 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Which requests are handled on the Pi, and which go to Gemini."""
+import io
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import commands  # noqa: E402
+import local  # noqa: E402
+import tools  # noqa: E402
+
+ON, OFF = ("set_led", {"on": True}), ("set_led", {"on": False})
+
+
+SAY = "say", {"text": commands.SUMMARY}
+
+
+def timer(seconds, label=None):
+    return "set_timer", {"seconds": seconds, **({"label": label} if label else {})}
+
+
+def forecast(when, place=None):
+    return "get_weather", {"when": when, **({"place": place} if place else {})}
+
+
+LOCAL = {
+    "Turn the light on.": ON, "Turn on the light": ON, "Can you turn the lights off, please?": OFF, "Lights off.": OFF,
+    "Hey Jarvis, switch the light on.": ON, "Could you please turn off the LED?": OFF, "Stop pulsing.": OFF,
+    "Flash the light three times.": ("flash_led", {"times": 3}), "Blink the light twice": ("flash_led", {"times": 2}),
+    "Pulse the light.": ("pulse_led", {}), "Pulse the light 2 times.": ("pulse_led", {"times": 2}),
+    "Turn the volume up.": ("set_volume", {"change": "up"}), "Turn down the volume": ("set_volume", {"change": "down"}),
+    "Louder.": ("set_volume", {"change": "up"}), "Set the volume to 70%.": ("set_volume", {"percent": 70}),
+    "Turn the volume up to twenty-five percent": ("set_volume", {"percent": 25}),
+    "Volume 50": ("set_volume", {"percent": 50}), "What's the volume?": ("get_volume", {}),
+    "Set a timer for ten minutes.": timer(600), "Set a 10-minute timer.": timer(600), "Ten minute timer": timer(600),
+    "Set a pasta timer for 10 minutes.": timer(600, "pasta"), "Set a 10 minute pasta timer": timer(600, "pasta"),
+    "Set a timer for 5 minutes for the eggs.": timer(300, "eggs"),
+    "Start a timer for 1 hour and 30 minutes": timer(5400), "Set a timer for an hour and a half": timer(5400),
+    "Set a timer for half an hour.": timer(1800), "Set a timer for 2 and a half minutes": timer(150),
+    "Set a timer for one minute and thirty seconds.": timer(90), "Set a timer for a minute": timer(60),
+    "Cancel my timers.": ("cancel_timers", {}), "Stop the timer": ("cancel_timers", {}),
+    "How long is left on the timer?": ("list_timers", {}), "How much time is left?": ("list_timers", {}),
+    "What timers are running?": ("list_timers", {}),
+    "What time is it?": ("get_date_time", {"wanted": "time"}),
+    "What's the time right now?": ("get_date_time", {"wanted": "time"}),
+    "What day is today?": ("get_date_time", {"wanted": "date"}),
+    "What day is today? What day is today?": ("get_date_time", {"wanted": "date"}),
+    "What's today's date?": ("get_date_time", {"wanted": "date"}),
+    "What is the date and time?": ("get_date_time", {"wanted": "both"}),
+    "How hot are you?": ("get_device_status", {"about": "temperature"}),
+    "How much disk space is on this device?": ("get_device_status", {"about": "storage"}),
+    "How much memory is free?": ("get_device_status", {"about": "memory"}),
+    "How long have you been running?": ("get_device_status", {"about": "uptime"}),
+    "What is the status of this device?": ("get_device_status", {"about": "all"}),
+    "What's the weather?": forecast("now"), "How's the weather today?": forecast("today"),
+    "what's the weather today going to be at home?": forecast("today"),
+    "What will the weather be like tomorrow?": forecast("tomorrow"),
+    "What's the weather in Paris?": forecast("now", "paris"),
+    "What's the weather tomorrow in Portland, Maine?": forecast("tomorrow", "portland, maine"),
+    "What is the weather in Washington, D.C. on Friday?": forecast("friday", "washington, d.c."),
+    "Will it rain on Saturday?": forecast("saturday"), "Is it going to snow in Boston tomorrow?": forecast("tomorrow", "boston"),
+    "How cold is it outside?": forecast("now"), "How warm is it in Paris right now?": forecast("now", "paris"),
+    "What's the forecast for tomorrow?": forecast("tomorrow"), "Do I need an umbrella today?": forecast("today"),
+    "What commands stay local?": SAY, "What commands stay private?": SAY, "Which commands stay private": SAY,
+    "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
+    "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
+}
+GEMINI = [
+    "Can you tell me what time it is?", "What time is it in Tokyo?", "What day is it in Sydney?", "What day is Christmas?", "Why is the sky blue?",
+    "Turn the light on and tell me a joke.", "Turn the light on and off.", "Don't turn the light on.", "Is the light on?",
+    "Turn the light off in ten minutes.", "Turn the light off, and tell me the capital of France.", "Flash the light.",
+    "What is the weather this week?", "What's the nicest day this week?", "What's the weather in Paris and London?",
+    "What's the weather tonight?", "Will it rain next Saturday?", "What's the weather for the weekend?",
+    "What's the weather in the morning?", "Turn the volume up by 5.", "Cancel the pasta timer.",
+    "How much time is left in the game?", "How long is the Nile?", "How long?", "What is the temperature?",
+    "How hot is the sun?", "How much storage does a phone need?", "What is the status of my order?", "Set a timer.",
+    "How long is a football game?", "What is the time difference with Paris?", "What about tomorrow?", "Again.", "", "...",
+]
+
+
+class FakeTools:
+    def __init__(self):
+        self.calls = []
+
+    def call(self, name, args):
+        self.calls.append((name, args))
+        if args.get("place") == "nowhere":
+            raise ValueError("There is no place called nowhere")
+        return f"Did {name.replace('_', ' ')}."
+
+
+class LocalTest(unittest.TestCase):
+    def setUp(self):
+        self.tools = FakeTools()
+        self.passed_on = []
+        self.ask = local.LocalFirst(self.tools, lambda text: self.passed_on.append(text) or "From Gemini.")
+        for quiet in (redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            quiet.__enter__()
+            self.addCleanup(quiet.__exit__, None, None, None)
+
+    def test_simple_requests_stay_here(self):
+        for text, expected in LOCAL.items():
+            with self.subTest(text):
+                self.assertEqual(local.understand(text), [expected])
+
+    def test_everything_else_goes_to_gemini(self):
+        for text in GEMINI:
+            with self.subTest(text):
+                self.assertIsNone(local.understand(text))
+
+    def test_several_simple_requests(self):
+        self.assertEqual(local.understand("Turn the light on and set the volume to 50."), [ON, ("set_volume", {"percent": 50})])
+        self.assertEqual(self.ask("Turn the light on. What time is it?"), "Did set led. Did get date time.")
+        self.assertEqual(self.passed_on, [])
+
+    def test_private_commands_are_explained_here(self):
+        self.assertIn("goes to Google", self.ask("What commands stay private?"))
+        self.assertEqual((self.tools.calls, self.passed_on), ([], []))
+
+    def test_commands_only_use_real_tools(self):
+        declared = {d["name"]: d.get("parameters", {}).get("properties", {}) for d in tools.DECLARATIONS}
+        for name, args, pattern in local.PATTERNS:
+            if name != "say":
+                used = {local.SLOTS[group.rsplit("_", 1)[0]][1] for group in pattern.groupindex}
+                self.assertLessEqual(used | set(args), set(declared[name]), pattern.pattern)
+
+    def test_weather_follow_ups(self):
+        self.ask("What's the weather in Paris?")
+        self.ask("And tomorrow?")
+        self.ask("What about in Rome?")
+        self.assertEqual(self.tools.calls[1:], [forecast("tomorrow", "paris"), forecast("tomorrow", "rome")])
+
+    def test_again(self):
+        self.ask("Flash the light twice.")
+        self.ask("Do it again.")
+        self.assertEqual(self.tools.calls, [("flash_led", {"times": 2})] * 2)
+        self.ask("Tell me a joke.")
+        self.ask("Again.")  # the joke, so not for here
+        self.assertEqual((len(self.tools.calls), self.passed_on), (2, ["Tell me a joke.", "Again."]))
+
+    def test_gemini_gets_what_a_tool_refuses(self):
+        self.assertEqual(self.ask("What's the weather in Nowhere?"), "From Gemini.")
+
+    def test_a_later_failure_is_explained(self):
+        self.assertEqual(self.ask("Turn the light on. What's the weather in Nowhere?"),
+                         "Did set led. There is no place called nowhere.")
+        self.assertEqual(self.passed_on, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""Live wake word trial for the Voice HAT: how well is "Hey Jarvis" heard?
+"""Live wake word trial for the Voice HAT: how well is a wake phrase heard?
 
 Run on the Pi while the voice service is stopped:
 
-    voice/venv/bin/python voice/wake_trial.py [--save FILE.wav]
+    voice/venv/bin/python voice/wake_trial.py [--wake-phrase NAME] [--save FILE.wav]
 
 It asks you to stand at three distances. Press the button at each one, then say
-"Hey Jarvis" each time the button lights up. There is no beep, because a loud
+the phrase each time the button lights up. There is no beep, because a loud
 sound just before the phrase makes the detector miss it. At the end, talk
 normally to look for false alarms.
 
@@ -25,6 +25,7 @@ import wave
 import numpy as np
 from pymicro_wakeword import MicroWakeWord, MicroWakeWordFeatures, Model
 
+from phrases import DEFAULT, PHRASES
 from speech import speak_with_flite
 
 DEVICE = "plughw:CARD=sndrpigooglevoi,DEV=0"
@@ -40,9 +41,9 @@ DISTANCES = ["at arm's length", "two metres away", "across the room"]
 class Listener(threading.Thread):
     """Notes the time, loudness and wake word score of every block of audio."""
 
-    def __init__(self, save):
+    def __init__(self, phrase, save):
         super().__init__(daemon=True)
-        self.word = MicroWakeWord.from_builtin(Model.HEY_JARVIS)
+        self.word = MicroWakeWord.from_builtin(Model(phrase.model))
         self.features = MicroWakeWordFeatures()
         self.blocks = queue.Queue()
         self.notes = []  # (time, loudness, score)
@@ -91,19 +92,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--save", metavar="FILE", help="keep the audio, to find out why a phrase was missed")
     parser.add_argument("--selftest", metavar="WAV", help="play this phrase instead of waiting for you")
+    parser.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT)
     args = parser.parse_args()
+    phrase = PHRASES[args.wake_phrase]
 
     from gpiozero import LED, Button
     led, button = LED(25), Button(23, pull_up=True, bounce_time=0.02)
     if args.selftest:  # the speaker is far louder at the microphone than a person
         subprocess.run(["sox", args.selftest, "/tmp/wake_phrase.wav", "vol", "0.04"], check=True)
-    listener = Listener(args.save)
+    listener = Listener(phrase, args.save)
     listener.start()
     results, talk = [], None
     try:
         for place in ["self test"] if args.selftest else DISTANCES:
             if not args.selftest:
-                say(f"Press the button, then stand {place}. Say Hey Jarvis each time the button lights up.")
+                say(f"Press the button, then stand {place}. Say {phrase.words} each time the button lights up.")
                 button.wait_for_press()
             time.sleep(1 if args.selftest else 5)
             for _ in range(TRIES):

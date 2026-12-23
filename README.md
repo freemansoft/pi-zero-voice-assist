@@ -2,19 +2,27 @@
 
 Voice assistant for a Raspberry Pi Zero 2 W with a Google AIY Voice HAT v1.
 
-Say **"Hey Jarvis"**, wait for the button to light up, and ask. It notices when
-you stop. Or hold the button while you speak. The Pi transcribes your speech with
-Whisper, sends the text to Google's Gemini, and speaks the reply with RHVoice. Gemini
-can also use the [tools](#tools) in `voice/tools.py`: the button LED, volume, timers,
-weather, device status and the clock.
+Say **"Hey Jarvis"** (or [another phrase](#wake-phrase)) or **tap the button**, wait for the light, and ask. It notices when
+you stop. Or **hold the button** for as long as you speak, which suits a noisy room; a
+press of less than a second counts as a tap. The Pi transcribes your speech with
+Whisper, answers [simple requests](#what-stays-on-the-pi) itself, sends the text of
+anything else to Google's Gemini, and speaks the reply. Both can use the
+[tools](#tools) in `voice/tools.py`: the button LED, volume, timers, weather, device
+status and the clock.
 
-The LED is on while listening and breathes while working. Otherwise it is as you
-last asked (on, off or slowly pulsing).
+The light shows what it is doing:
+
+| Light | Means |
+|---|---|
+| On | Listening to your request |
+| Breathing | Working, on the Pi |
+| Quick double blinks | **Waiting for Google**, so the text of your request has been sent |
+| On, off or slowly pulsing | Idle, as you last asked |
 
 ## Tools
 
-Everything Gemini can do on the Pi. You don't need exact words; it picks the tool
-from what you ask, and can use several for one request.
+What it can do on the Pi. You don't need exact words: if the Pi doesn't recognize a
+request itself, Gemini picks the tool from what you ask, and can use several at once.
 
 | Tool | Does | Arguments | Say, for example |
 |---|---|---|---|
@@ -38,72 +46,136 @@ for non-commercial use and needs no key or account. The Pi sends it the place, b
 what you said. Your home is kept in `~/.config/voice/home` on the Pi. Temperatures are
 in Fahrenheit; set `FAHRENHEIT` to `False` in `voice/weather.py` for Celsius.
 
+## What stays on the Pi
+
+Simple requests are handled on the Pi, so your words are not sent to Google. They are
+also quicker, and work when Google is busy. To hear a summary, ask "What commands stay
+private?"
+
+| Request | For example | What is sent |
+|---|---|---|
+| Light | "Turn the light on", "Flash the light twice" | Nothing |
+| Volume | "Louder", "Set the volume to 50" | Nothing |
+| Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
+| Time and date | "What time is it?", "What day is today?" | Nothing |
+| Device status | "How hot are you?", "What is your status?" | Nothing |
+| Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
+| **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
+
+- **Two at once** work if both are simple: "Turn the light on and set the volume to 50".
+- **Follow-ups** such as "And tomorrow?" after the weather, or "Do it again", work too.
+- **Gemini doesn't know about them.** If you ask it about something the Pi handled, it
+  has not heard of it.
+- **If the Pi fails at one**, such as a place it can't find, it asks Gemini after all.
+- **The light** blinks twice, quickly and repeatedly, whenever Google is being asked.
+- **Your voice** is never sent, only text.
+
+### Add a way of asking
+
+The wording is in `voice/commands.py`, with as many ways as you like for each request:
+
+```python
+("set_led", {"on": True}, [
+    "(turn|switch|put) {light} on",
+    "(turn|switch|put) on {light}",
+    "{light} on",
+]),
+```
+
+1. Find the request, and add a line in lower case, such as `"light it up",`. The top of
+   the file explains the brackets.
+2. Add an example to `LOCAL` in `tests/test_local.py`, and run
+   `python3 -m unittest discover tests`.
+3. Run `scripts/deploy.sh` and restart the service.
+
+To send everything to Gemini instead, use `--destination gemini-only`.
+
 ## How it fits together
 
-Everything runs on the Pi except Gemini and the weather forecasts. The Mac is only needed to edit, build
-and deploy.
+### Answering a request
+
+Everything is on the Pi except the shaded box. The Mac is not needed.
 
 ```mermaid
 flowchart TB
-    subgraph mac["Mac: edit, build, deploy"]
+    you(["You: button and microphones"])
+    ears["Listen<br/>listening.py, wake.py"]
+    whisper["Speech to text<br/>whisper-server"]
+    local{"Simple request?<br/>local.py, commands.py"}
+    gem["Ask Google<br/>gemini.py"]
+    api["Gemini API"]
+    tools["Do it<br/>tools.py, weather.py"]
+    speech["Text to speech<br/>speech.py"]
+    out(["Speaker"])
+
+    you -->|"a press or the wake phrase, then your voice"| ears
+    ears -->|"recording"| whisper
+    whisper -->|"text"| local
+    local -->|"no: text"| gem
+    gem -->|"text, never audio"| api
+    api -->|"answer or tool to use"| gem
+    local -->|"yes: tool to use"| tools
+    gem -->|"tool to use"| tools
+    gem -->|"answer"| speech
+    tools -->|"result in words"| speech
+    speech -->|"sparky's voice"| out
+
+    classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
+    class api cloud
+```
+
+Left out to keep it readable:
+
+- **`voice_loop.py`** runs all of these steps except Whisper, which is a separate program.
+  `systemd` starts it at boot.
+- **The light** is on while listening, breathes while working, and double-blinks while
+  Google is asked. Tools can change it too.
+- **Some results go back to Gemini** to be put into words, such as the time in Tokyo.
+- **The weather tool** sends the place to Open-Meteo, and gets the forecast back.
+
+### Building and deploying
+
+The Mac is only needed to edit, build and deploy. The [set-up steps](#set-up) run these
+scripts.
+
+```mermaid
+flowchart TB
+    subgraph web["Downloads"]
+        github["GitHub<br/>whisper.cpp source"]
+        files["PyPI and Hugging Face<br/>Python packages, Whisper models,<br/>Piper voice"]
+    end
+
+    subgraph mac["Mac"]
         repo["This repository"]
-        deploy["scripts/deploy.sh"]
         subgraph colima["Colima: arm64 Linux VM with Docker"]
-            container["debian:trixie container<br/>git, cmake, g++<br/>builds whisper.cpp"]
+            container["debian:trixie container<br/>git, cmake, g++"]
         end
-        repo -->|"scripts/build-whisper.sh:<br/>build steps and patch"| container
-        container -->|"whisper-server, whisper-cli,<br/>whisper-bench in build/pi"| deploy
-        repo -->|"voice/*.py and scripts"| deploy
+        build["build/pi<br/>whisper-server, whisper-cli,<br/>whisper-bench"]
+        deploy["scripts/deploy.sh"]
+        packages["scripts/install-packages.sh"]
     end
 
     subgraph pi["sparky: Raspberry Pi Zero 2 W"]
+        folder["~/voice<br/>programs, binaries, models<br/>and Python environment"]
         systemd["systemd<br/>voice.service"]
-        subgraph python["voice_loop.py (one Python process)"]
-            ears["listening.py, wake.py<br/>microphone, Hey Jarvis,<br/>end of speech"]
-            loop["voice_loop.py<br/>boost, transcribe"]
-            gem["gemini.py<br/>requests and history"]
-            tools["tools.py, weather.py<br/>LED, volume, timers,<br/>status, weather"]
-            speech["speech.py, volume.py<br/>RHVoice, Piper or Flite"]
-        end
-        whisper["whisper-server<br/>tiny.en-q5_1 model<br/>127.0.0.1:8178"]
-        alsa["arecord / aplay"]
-        subgraph hat["Google AIY Voice HAT v1"]
-            button["Button<br/>GPIO 23"]
-            led["LED<br/>GPIO 25"]
-            audio["Microphones and speaker<br/>I2S"]
-        end
+        running["voice_loop.py"]
     end
 
-    subgraph google["Google"]
-        api["Gemini API<br/>several models, in turn"]
-    end
-    meteo["Open-Meteo<br/>weather forecasts"]
-
-    deploy -->|"rsync over SSH: programs and binaries"| python
-    systemd -->|"starts at boot"| loop
-
-    button -->|"pressed, released"| ears
-    audio -->|"your voice, quiet (I2S)"| alsa
-    alsa -->|"arecord: 16 kHz audio"| ears
-    ears -->|"recording of your request"| loop
-    loop -->|"boosted WAV"| whisper
-    whisper -->|"text of your request"| loop
-    loop -->|"text of your request"| gem
-    gem -->|"HTTPS: text, history,<br/>tool descriptions and results,<br/>never audio"| api
-    api -->|"HTTPS: answers<br/>and tool calls"| gem
-    gem -->|"tool name and arguments"| tools
-    tools -->|"sentence or data"| gem
-    tools -->|"HTTPS: place"| meteo
-    meteo -->|"HTTPS: forecast"| tools
-    tools -->|"on, off, flash, pulse"| led
-    loop -->|"listening, working"| led
-    gem -->|"reply to speak"| loop
-    loop -->|"reply to speak"| speech
-    speech -->|"aplay: speech"| alsa
-    alsa -->|"sparky's voice (I2S)"| audio
+    repo -->|"scripts/build-whisper.sh:<br/>build steps and patch"| container
+    github -->|"source code"| container
+    container -->|"programs for the Pi"| build
+    build -->|"binaries"| deploy
+    repo -->|"voice/*.py and scripts"| deploy
+    deploy -->|"rsync over SSH, after each change"| folder
+    files -->|"downloads"| packages
+    packages -->|"rsync over SSH, once"| folder
+    folder -->|"code to run"| systemd
+    systemd -->|"starts at boot, and after a crash"| running
 ```
 
-### What happens when you say "Flash the light three times"
+### When Gemini is needed: "Give me three flashes"
+
+The Pi would handle "Flash the light three times" itself, but doesn't know this wording.
 
 ```mermaid
 sequenceDiagram
@@ -115,13 +187,14 @@ sequenceDiagram
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
 
-    You->>Voice: "Hey Jarvis", or hold the button
+    You->>Voice: "Hey Jarvis", or press the button
     Voice->>LED: on (listening)
     You->>Voice: Speak, then stop or release
     Voice->>LED: quick breathing (working)
     Voice->>Voice: boost() the quiet recording
     Voice->>Whisper: POST /inference (WAV)
-    Whisper-->>Voice: "Flash the light three times."
+    Whisper-->>Voice: "Give me three flashes."
+    Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
     Gem->>API: POST generateContent: text, history,<br/>instructions, 12 tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
@@ -140,7 +213,7 @@ Sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
 ```json
 {
   "systemInstruction": {"parts": [{"text": "You are Sparky, a voice assistant..."}]},
-  "contents": [{"role": "user", "parts": [{"text": "Flash the light three times."}]}],
+  "contents": [{"role": "user", "parts": [{"text": "Give me three flashes."}]}],
   "tools": [{"functionDeclarations": [
     {"name": "flash_led",
      "description": "Flash the light on this device a number of times.",
@@ -179,6 +252,12 @@ France?").
 Measured on the Pi on 23 December 2026, from the end of the recording to the first
 sound of the reply. Noticing that you have stopped talking adds about 1 second.
 
+**Whisper now uses a bigger model,** which adds about 1 second to the Whisper column for
+most requests; see [Speech to text](#speech-to-text). These times are from before that,
+with Gemini answering everything. The light, time, date, volume, storage and
+status questions are now [handled on the Pi](#what-stays-on-the-pi), which saves the time
+in the Gemini column.
+
 The voice columns are the time until speech starts. RHVoice is the voice in use.
 
 | Question | Whisper | Gemini | RHVoice | Total | Piper instead | Total with Piper | Round trips to Gemini | Tool calls | Backups |
@@ -200,37 +279,35 @@ Backups are not extra round trips; see [below](#when-google-is-slow-or-busy).
 
 What keeps it down:
 
-- **One round trip where possible.** `tools.py` words the time, date, device status,
+- **No round trip for simple requests.**
+- **One round trip otherwise, where possible.** `tools.py` words the time, date, device status,
   volume and timers itself. These took two trips before.
 - **Asking another model** when Google is slow or busy.
 - **Speaking early.** The first sentence is split at a comma if it is long. Piper, if
   used, is warmed up while waiting for Gemini, because Whisper pushes it out of memory.
 
-### A lookup: "What day is today?"
+### A simple request: "What day is today?"
 
-One round trip. Gemini only picks the tool; the Pi words the answer.
+No round trips. The Pi recognizes it and words the answer.
 
 ```mermaid
 sequenceDiagram
     actor You
     participant Voice as voice_loop.py
     participant Whisper as whisper-server
-    participant Gem as gemini.py
-    participant API as Gemini API
+    participant Local as local.py
     participant Tools as tools.py
     participant Speech as speech.py
 
     You->>Voice: "What day is today?"
     Note over Voice: 1 s of quiet: you have finished
     Voice->>Whisper: WAV
-    Whisper-->>Voice: text (2.6 to 4 s)
-    Voice->>Gem: text
-    Gem->>API: 1st trip: text, history, tool descriptions
-    API-->>Gem: functionCall get_date_time, wanted = date (about 1 s)
-    Gem->>Tools: call("get_date_time", {"wanted": "date"})
-    Tools-->>Gem: "Today is Wednesday, December 23."
-    Note over Gem: A sentence, and nothing else was asked:<br/>no second trip
-    Gem-->>Voice: the sentence
+    Whisper-->>Voice: text (about 3.7 s)
+    Voice->>Local: text
+    Note over Local: Matches a phrase in commands.py:<br/>Gemini is not asked
+    Local->>Tools: call("get_date_time", {"wanted": "date"})
+    Tools-->>Local: "Today is Wednesday, December 23."
+    Local-->>Voice: the sentence
     Voice->>Speech: speak()
     Speech->>You: "Today is Wednesday," (after 1.0 s)
     Speech->>You: "December 23."
@@ -347,8 +424,8 @@ this folder, and assume the Pi is `zap@sparky`.
    scripts/deploy.sh
    ```
 
-4. Install the Whisper model and the wake word detector on the Pi. This downloads
-   them to the Mac first, and only needs doing once:
+4. Install the Whisper models, the wake word detector and the Piper voice on the Pi. This
+   downloads them to the Mac first, and only needs doing once:
 
    ```bash
    scripts/install-packages.sh
@@ -362,8 +439,8 @@ this folder, and assume the Pi is `zap@sparky`.
    ```
 
 On the free tier, Google may use what you say to improve its products, and people
-may review it. Audio never leaves the Pi; only the transcribed text is sent, and the
-place for a weather forecast.
+may review it. Audio never leaves the Pi, and nor does the text of
+[simple requests](#what-stays-on-the-pi).
 
 ## Run
 
@@ -371,18 +448,41 @@ place for a weather forecast.
 ssh -t zap@sparky "voice/venv/bin/python voice/voice_loop.py"
 ```
 
-Add `--no-wake-word` to listen only while the button is held, or `--piper` or `--flite` for
-another [voice](#voices).
+Add `--wake-phrase NAME` to use another [wake phrase](#wake-phrase), `--no-wake-word` to
+listen only when you press the button, or `--piper`, `--rhvoice` or
+`--flite` to choose the [voice](#voices).
 
 Requests are limited to 10 seconds. The microphone is on all the time for the wake
 phrase, but that audio is only checked in memory on the Pi and is never saved.
 
-## Tune the wake word
+## Wake phrase
+
+| Name | Say | Heard, of 56 quiet clips |
+|---|---|---|
+| `jarvis` (normal) | "Hey Jarvis" | 51 |
+| `nabu` | "Okay Nabu" | 54 |
+| `mycroft` | "Hey Mycroft" | 56 |
+| `alexa` | "Alexa" | 42; Amazon devices nearby will answer too |
+
+The clips are computer voices, made as quiet as the HAT's microphones hear people. Only
+"Hey Jarvis" has been tried by a person: 14 of 15 tries, up to across the room.
+
+To change it, set up the service again with the name:
+
+```bash
+ssh -t zap@sparky "sudo bash voice/install-service.sh --wake-phrase nabu"
+```
+
+Add any other [options](#start-at-boot) you use, because they are not kept. Leave this
+one out to go back to "Hey Jarvis". Any other phrase needs a new microWakeWord model,
+trained on a computer.
+
+### Tune it
 
 | Problem | Change |
 |---|---|
-| Wakes up by mistake | Raise `CUTOFF` in `voice/wake.py`, for example to 0.8 |
-| Doesn't hear you | Lower `CUTOFF`; test distances with `voice/venv/bin/python voice/wake_trial.py` (on the Pi) |
+| Wakes up by mistake | Raise `cutoff` in `voice/phrases.py`, for example to 0.8 |
+| Doesn't hear you | Lower `cutoff`; test distances with `voice/venv/bin/python voice/wake_trial.py --wake-phrase NAME` (on the Pi, with the service stopped) |
 | Cuts you off when you pause | Raise `END_SILENCE` in `voice/listening.py` |
 
 It ignores the wake phrase while it is thinking or speaking.
@@ -401,11 +501,14 @@ To change how the service runs, install it again with the options you want:
 
 | Option | Does |
 |---|---|
-| None | Speaks with RHVoice and uses Gemini |
-| `--piper` or `--flite` | Uses another [voice](#voices) |
+| None | Chooses the [voice](#voices) by memory, and uses Gemini |
+| `--piper`, `--rhvoice` or `--flite` | Uses that voice |
+| `--whisper base` or `tiny` | Turns [speech into text](#speech-to-text) accurately (normal), or quickly |
+| `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
+| `--no-wake-word` | Listens only when you press the button |
 | `--destination NAME` | Uses [something other than Gemini](#use-something-other-than-gemini), such as `echo` |
 
-You can combine a voice and a destination. Options from last time are not kept, so
+You can combine these. Options from last time are not kept, so
 give all the ones you want.
 
 ### Now that it is a service
@@ -450,11 +553,51 @@ others, separated by commas. Use
 `--destination echo` to run without a network, or
 [add your own](#use-something-other-than-gemini).
 
+## Speech to text
+
+Whisper runs on the Pi. Two of its models are installed, and `--whisper NAME` chooses:
+
+| Name | Whisper model | Fully right, near | Fully right, far | Time for 2 to 4 s of speech |
+|---|---|---|---|---|
+| `base` (normal) | `ggml-base.en-q5_1` | 79% | 70% | 3.7 s |
+| `tiny` | `ggml-tiny.en-q5_1` | 62% | 58% | 2.5 s |
+
+This was measured on 23 December 2026 with 25 requests in 8 computer voices, made as quiet
+as the HAT's microphones hear people. One wrong word counts as a miss, so many of the
+rest are still understood. `base` needs about 40 MB more memory. `tiny` sometimes gets
+stuck and repeats itself.
+
+**The window.** Whisper takes as long over silence as over speech, so the program chooses
+how much sound it looks at from the length of the recording. `WINDOWS` in
+`voice/voice_loop.py` has the sizes:
+
+| Recording | Window | Time with `base` |
+|---|---|---|
+| Up to 4 s | 6.4 s | 3.7 to 4.0 s |
+| 4 to 6 s | 7.7 s | 4.4 to 4.9 s |
+| 6 to 10 s | 10.2 s | 5.9 s |
+
+It needs room to spare. With recordings of 5 to 6 s in the 6.4 s window, 42% of the words
+were wrong, against 1% in the next size up. `tiny` always uses the largest, because it
+repeats itself more in a smaller one.
+
+A hint, which lists words to expect, made `tiny` worse and `base` only slightly better,
+so none is used.
+
 ## Voices
 
-The program speaks with RHVoice's `slt`, one phrase at a time, and falls back to
-Flite if that fails. See [below](#change-the-voice) to change it. These voices were tried on the Pi Zero 2 W, on
-23 December 2026. All of them run on the Pi, without the cloud.
+RHVoice, Flite and Piper are all installed. Which one speaks depends on the Pi's
+memory, unless you [choose one](#change-the-voice):
+
+| Memory | Voice | Why |
+|---|---|---|
+| 512 MB or less, like the Pi Zero 2 W | RHVoice `slt` | Needs only about 20 MB |
+| More than 512 MB | Piper `en_US-lessac-low` | Sounds more natural, but needs about 200 MB |
+
+It speaks one phrase at a time, and falls back to Flite if the voice fails.
+
+These voices were tried on the Pi Zero 2 W, on 23 December 2026. All of them run on
+the Pi, without the cloud.
 
 | Voice | Sounds like | File | Peak memory | Load | Short reply | Long reply |
 |---|---|---|---|---|---|---|
@@ -498,23 +641,19 @@ For another RHVoice voice, set `RHVOICE_VOICE` in `voice/speech.py` to `clb`, `b
 `alan`, run `scripts/deploy.sh` and restart the service. `RHVOICE_LOUDNESS` evens out
 how loud they are.
 
-Piper sounds more natural, but needs about 170 MB more memory. To use it, install it,
-then set up the service again with that option:
-
-```bash
-PIPER=1 scripts/install-packages.sh
-```
+To choose between Piper, RHVoice and Flite yourself, set up the service again with
+`--piper`, `--rhvoice` or `--flite`:
 
 ```bash
 ssh -t zap@sparky "sudo bash voice/install-service.sh --piper"
 ```
 
-Leave out `--piper` to go back to RHVoice. Add any other
+Leave the option out to go back to choosing by memory. Add any other
 [options](#start-at-boot) you use, because they are not kept.
 
 ### Fitting Piper into memory
 
-This only matters with `--piper`.
+This only matters if Piper is the voice. It was worked out on a Pi Zero 2 W, with 512 MB.
 
 About 195 MB is free before a voice is loaded, and a Piper voice needs nearly all of
 it at its peak. `voice/speech.py` does two things about that.
@@ -608,6 +747,9 @@ The two must have the same name. For example, to add a tool that rolls dice:
    ```
 
 6. **Try it.** Say "Hey Jarvis", then "Roll two dice".
+
+Gemini will use it straight away. To have the Pi recognize it without Gemini,
+[add ways of asking](#add-a-way-of-asking) too.
 
 Two things to know when you write the method:
 
@@ -844,7 +986,8 @@ one you use:
 
 | Destination | Does |
 |---|---|
-| `gemini` (normal) | Sends the text to Gemini, which answers and can use the [tools](#tools) |
+| `gemini` (normal) | Handles [simple requests](#what-stays-on-the-pi) on the Pi, and sends the rest to Gemini, which can use the [tools](#tools) |
+| `gemini-only` | Sends everything to Gemini |
 | `echo` | Says "You said: ..." back to you, for testing without a network |
 
 You could add one for another AI service, a model on your Mac or a home automation
@@ -873,7 +1016,7 @@ speak. For example, to add one that writes down what you say:
 3. **Give it a name.** Add it to `DESTINATIONS`:
 
    ```python
-   DESTINATIONS = {"gemini": Gemini, "echo": make_echo, "notes": make_notes}
+   DESTINATIONS = {"gemini": make_gemini, "gemini-only": Gemini, "echo": make_echo, "notes": make_notes}
    ```
 
 4. **Copy it to the Pi, and stop the service** so that you can try it by hand:
@@ -914,7 +1057,7 @@ needs its own code to choose and run them, as `voice/gemini.py` does.
 | Command | Checks |
 |---|---|
 | `python3 -m unittest discover tests` | Program logic, on the Mac |
-| `voice/venv/bin/python voice/voice_loop.py --text "Flash the light twice"` (on the Pi) | Gemini and tools, without audio |
+| `voice/venv/bin/python voice/voice_loop.py --text "Flash the light twice"` (on the Pi) | Requests and tools, without audio |
 | `python3 voice/check_button.py` (on the Pi) | Button and LED |
 | `voice/venv/bin/python voice/voice_loop.py --wav FILE` (on the Pi) | Transcribing a file, without the button |
 | `python3 voice/bench_whisper.py FILE` (on the Pi) | Speed of three Whisper setups; also needs `ggml-tiny.en.bin` |
@@ -923,7 +1066,8 @@ needs its own code to choose and run them, as `voice/gemini.py` does.
 
 - The microphones are very quiet (speech averages about -51 dB), so recordings
   are boosted in software. Do not compare them with a fixed volume: the end of a
-  request is judged between the room's level and that of your "Hey Jarvis".
+  request is judged between the room's level and that of your "Hey Jarvis" or, after a
+  tap, of your request itself.
 - The HAT has no hardware volume control and only runs at 48 kHz, 32-bit stereo.
   The `plughw` device converts for us.
 - Button: GPIO 23. LED: GPIO 25.

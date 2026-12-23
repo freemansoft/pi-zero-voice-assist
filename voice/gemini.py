@@ -243,12 +243,16 @@ class Gemini:
         return results, None if None in sentences else " ".join(sentences)
 
     def _request(self, turn: list) -> dict:
-        data = self.send(self.key, {
-            "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
-            "contents": [m for old in self.turns for m in old] + turn,
-            "tools": [{"functionDeclarations": DECLARATIONS}],
-            "generationConfig": {"maxOutputTokens": 1024},
-        })
+        self.tools.light.asking_google()
+        try:
+            data = self.send(self.key, {
+                "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+                "contents": [m for old in self.turns for m in old] + turn,
+                "tools": [{"functionDeclarations": DECLARATIONS}],
+                "generationConfig": {"maxOutputTokens": 1024},
+            })
+        finally:
+            self.tools.light.working()
         message = (data.get("candidates") or [{}])[0].get("content") or {}
         if not message.get("parts"):
             print(f"Gemini sent no content: {json.dumps(data)[:400]}", file=sys.stderr, flush=True)

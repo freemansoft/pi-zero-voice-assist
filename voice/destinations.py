@@ -9,6 +9,12 @@ Choose one with voice_loop.py --destination NAME.
 A destination can raise SpokenError to have a message read out to the user.
 """
 from gemini import Gemini
+from local import LocalFirst
+
+
+def make_gemini(tools):
+    """Simple requests are handled on the Pi, and the rest go to Gemini."""
+    return LocalFirst(tools, Gemini(tools))
 
 
 def make_echo(_tools):
@@ -16,4 +22,4 @@ def make_echo(_tools):
     return lambda text: f"You said: {text}"
 
 
-DESTINATIONS = {"gemini": Gemini, "echo": make_echo}
+DESTINATIONS = {"gemini": make_gemini, "gemini-only": Gemini, "echo": make_echo}

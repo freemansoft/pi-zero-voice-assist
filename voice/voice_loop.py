@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Voice loop for a Pi Zero 2 W with a Google AIY Voice HAT v1.
 
-Say "Hey Jarvis" and then your request, or hold the button while you speak. The
-speech is transcribed on the Pi, sent to a destination, and the reply is spoken.
+Say the wake phrase ("Hey Jarvis" unless you choose another) or tap the button, and
+then your request. Or hold the button while you speak. The speech is transcribed on
+the Pi, sent to a destination, and the reply is spoken.
 
 LED: on = listening, breathing = working. Otherwise it is as the user asked, or off.
 """
@@ -28,16 +29,19 @@ from pathlib import Path
 import speech
 from destinations import DESTINATIONS
 from gemini import SpokenError
-from listening import RATE, Microphone, record_until_quiet, record_while_held, wait_for_start
+from listening import RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
+from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
 from tools import Light, Tools
 
 BUTTON_PIN = 23
 LED_PIN = 25
 
-# Whisper's audio window is cut to 512 steps (10.24 s) for speed, so longer
-# recordings would lose their end. listening.MAX_RECORD keeps within it.
-AUDIO_CTX = 512
+# Whisper was made for 30 seconds of audio, and takes as long over silence as over
+# speech. So its window is cut down, in steps of 0.02 s. One that only just fits the
+# recording makes it repeat itself or lose words, so these leave room to spare.
+FULL_WINDOW = 512  # 10.24 s; listening.MAX_RECORD keeps within it
+WINDOWS = ((4.0, 320), (6.0, 384))  # for recordings up to this many seconds
 
 # Sent with every clip. whisper-server ignores its own --no-fallback option, and
 # an unclear clip could take over 20 s: up to five retries, each of which can
@@ -45,7 +49,6 @@ AUDIO_CTX = 512
 # length. Ten seconds of fast speech is about 50 tokens. max_tokens needs the
 # server built by scripts/build-whisper.sh; others ignore it.
 WHISPER_FIELDS = {"response_format": "json", "temperature_inc": "0.6", "max_tokens": "80"}
-MIN_RECORD_S = 0.4
 
 # The Voice HAT's microphones are very quiet: normal speech averages about
 # -51 dB. Recordings are boosted before Whisper sees them. The gain is capped so
@@ -55,7 +58,9 @@ MAX_BOOST = 40.0
 
 BASE = Path.home() / "voice"
 SERVER_BIN = BASE / "bin" / "whisper-server"
-MODEL = BASE / "models" / "ggml-tiny.en-q5_1.bin"
+# The first is more accurate. The second is quicker and needs about 40 MB less memory,
+# but repeats itself with a window shorter than the full one.
+WHISPER_MODELS = {"base": "ggml-base.en-q5_1.bin", "tiny": "ggml-tiny.en-q5_1.bin"}
 SERVER_PORT = 8178
 
 # Held from the start of a request to the spoken reply, so that a timer never talks over the
@@ -63,15 +68,31 @@ SERVER_PORT = 8178
 conversation = threading.Lock()
 
 
+def window(seconds: float, model: str) -> int:
+    """The size of Whisper's window for a recording."""
+    if model == "tiny":
+        return FULL_WINDOW
+    return next((steps for longest, steps in WINDOWS if seconds <= longest), FULL_WINDOW)
+
+
+def choose_model(name: str | None) -> str:
+    """The model to use: the one asked for, or else the first that is installed."""
+    installed = [n for n, file in WHISPER_MODELS.items() if (BASE / "models" / file).exists()]
+    if name in installed or not name and installed:
+        return name or installed[0]
+    raise RuntimeError(f"The Whisper model {name or ''} is not installed. Run scripts/install-packages.sh on the Mac.")
+
+
 class Whisper:
     """A whisper-server process that keeps the model loaded."""
 
-    def __init__(self):
+    def __init__(self, model: str):
+        self.model = model
         self.url = f"http://127.0.0.1:{SERVER_PORT}"
         self.log = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [str(SERVER_BIN), "-m", str(MODEL), "--host", "127.0.0.1",
-             "--port", str(SERVER_PORT), "-t", "4", "-ac", str(AUDIO_CTX),
+            [str(SERVER_BIN), "-m", str(BASE / "models" / WHISPER_MODELS[model]), "--host", "127.0.0.1",
+             "--port", str(SERVER_PORT), "-t", "4", "-ac", str(FULL_WINDOW),
              "-nt", "-sns", "-bs", "1", "-bo", "1"],
             stdout=self.log, stderr=subprocess.STDOUT)
 
@@ -95,9 +116,11 @@ class Whisper:
     def transcribe(self, wav: bytes) -> str:
         self.check_running()
         boundary = uuid.uuid4().hex
+        seconds = (len(wav) - 44) / 2 / RATE  # 44 bytes of header
+        settings = {**WHISPER_FIELDS, "audio_ctx": window(seconds, self.model)}
         fields = "".join(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
-            for name, value in WHISPER_FIELDS.items())
+            for name, value in settings.items())
         body = (
             f'{fields}--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
             f"Content-Type: audio/wav\r\n\r\n").encode() + wav + f"\r\n--{boundary}--\r\n".encode()
@@ -190,33 +213,35 @@ def ask(destination, text: str) -> str:
     return reply
 
 
-def load_wake_word():
-    """The wake module and a detector, or (None, None) if it is not installed."""
+def load_wake_word(phrase: Phrase):
+    """The detector, or None if it is not installed."""
     try:
-        import wake
+        from wake import WakeWord
     except ImportError as error:
         print(f"No wake word, button only: {error}", flush=True)
-        return None, None
-    return wake, wake.WakeWord()
+        return None
+    return WakeWord(phrase)
 
 
-def run_loop(whisper: Whisper, destination, button, light: Light, use_wake_word: bool) -> None:
-    wake, detector = load_wake_word() if use_wake_word else (None, None)
-    level = wake.level if wake else None
+def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase | None) -> None:
+    """Answer requests for ever. phrase is None to use only the button."""
+    detector = load_wake_word(phrase) if phrase else None
+    pressed = threading.Event()
+    button.when_pressed = pressed.set
     speak("Ready.")
-    how = f'Say "{wake.PHRASE}", or hold the button and speak.' if wake else "Hold the button and speak."
-    print(f"{how} Press Ctrl+C to stop.", flush=True)
+    how = "tap the button and speak, or hold it while you speak."
+    print(f'Say "{phrase.words}", {how}' if detector else how.capitalize(), "Press Ctrl+C to stop.", flush=True)
     while True:
         with Microphone() as mic:
-            recent = wait_for_start(mic, button, detector, level, conversation.locked)
+            by_button, recent = wait_for_start(mic, pressed, detector, level, conversation.locked)
             with conversation:
                 light.listening()
                 try:
-                    if recent is None:
-                        pcm, tidy = record_while_held(mic, button), None
+                    if by_button:
+                        pcm, tidy = record_after_press(mic, button, level, recent), None
                     else:
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
-                        pcm, tidy = record_until_quiet(mic, level, recent), wake.without_phrase
+                        pcm, tidy = record_until_quiet(mic, level, recent), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
                     reply = respond(whisper, destination, light, pcm, tidy)
                 finally:
@@ -229,9 +254,6 @@ def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy
     """Turn a recording into the words to speak, or "" for none."""
     if pcm is None:
         print("Nobody spoke.", flush=True)
-        return ""
-    if len(pcm) < MIN_RECORD_S * RATE * 2:
-        print("Too short. Hold the button while you speak.", flush=True)
         return ""
     light.working()
     pcm, gain = boost(pcm)
@@ -247,9 +269,16 @@ def main() -> int:
     parser.add_argument("--text", nargs="+", metavar="WORDS",
                         help="send these questions in order, printing the replies, without audio")
     voices = parser.add_mutually_exclusive_group()
-    voices.add_argument("--piper", action="store_true", help="use the more natural voice, which needs far more memory")
+    voices.add_argument("--piper", action="store_true",
+                        help="use the most natural voice; normal with more than 512 MB of memory, if it is installed")
+    voices.add_argument("--rhvoice", action="store_true", help="use a voice that needs little memory; normal otherwise")
     voices.add_argument("--flite", action="store_true", help="use the simplest voice")
-    parser.add_argument("--no-wake-word", action="store_true", help="only listen while the button is held")
+    parser.add_argument("--whisper", choices=list(WHISPER_MODELS),
+                        help="base makes fewer mistakes, and is normal if it is installed; tiny is quicker")
+    waking = parser.add_mutually_exclusive_group()
+    waking.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT,
+                        help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
+    waking.add_argument("--no-wake-word", action="store_true", help="only listen after a tap, or while the button is held")
     args = parser.parse_args()
 
     # Turn a service stop or a dropped SSH session into a normal exit, so that
@@ -267,11 +296,13 @@ def main() -> int:
             light.idle()
         return 0
 
-    print("Loading Whisper...", flush=True)
-    whisper = Whisper()
+    model = choose_model(args.whisper)
+    print(f"Loading Whisper ({model})...", flush=True)
+    whisper = Whisper(model)
     try:
         speech.rhvoice = not args.flite
-        if args.piper and not args.wav:
+        use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()
+        if use_piper and not args.wav:
             load_piper()
         whisper.wait_ready()
         if args.wav:
@@ -286,7 +317,8 @@ def main() -> int:
                 answer(whisper, to_wav(pcm), destination)
         else:
             run_loop(whisper, destination,
-                     Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light, not args.no_wake_word)
+                     Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light,
+                     None if args.no_wake_word else PHRASES[args.wake_phrase])
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:

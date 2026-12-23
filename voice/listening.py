@@ -4,6 +4,8 @@
 
 Audio is only held in memory. Nothing is written to disk.
 """
+import array
+import math
 import subprocess
 import tempfile
 from collections import deque
@@ -18,10 +20,13 @@ def blocks(seconds: float) -> int:
     return round(seconds / BLOCK_S)
 
 
-MAX_RECORD = blocks(10)  # what Whisper is set up to take, see AUDIO_CTX
+MAX_RECORD = blocks(10)  # what Whisper is set up to take, see FULL_WINDOW in voice_loop.py
 RELEASE_TAIL = blocks(0.16)  # people let go of the button on their last syllable
+TAP = blocks(1.0)  # a shorter press is a tap: keep listening after it
+TAP_MARGIN = 9.0  # how many decibels above the background is speech, after a tap
+CLICK = 2  # blocks at each end of a press that can hold the button's own noise
 
-# After the wake phrase:
+# After the wake phrase or a tap:
 HISTORY = blocks(5)  # how far back to look for the room's background level
 PHRASE = blocks(1.2)  # the wake phrase itself, kept in case the request follows at once
 PHRASE_TAIL = blocks(0.4)  # the detector can react before the phrase has quite ended
@@ -61,19 +66,26 @@ class Microphone:
         self.errors.close()
 
 
-def wait_for_start(mic, button, wake, level, busy):
+def level(block: bytes) -> float:
+    """Loudness in decibels below full scale, ignoring any constant offset."""
+    samples = array.array("h", block)[::4]  # enough to judge by, and quick
+    mean = sum(samples) / len(samples)
+    variance = sum(s * s for s in samples) / len(samples) - mean * mean
+    return 10 * math.log10(max(1.0, variance)) - 20 * math.log10(32768)
+
+
+def wait_for_start(mic, pressed, wake, level, busy):
     """Wait for the button or the wake phrase.
 
-    Returns None for the button, or the recent (block, level) pairs for the wake
-    phrase. Neither counts while busy(), when the assistant itself is speaking.
+    pressed is an event that is set at each press, so that even a very quick tap
+    counts. Returns whether it was the button, and the recent (block, level)
+    pairs. Neither counts while busy(), when the assistant itself is speaking.
     wake is None if there is no detector.
     """
     recent = deque(maxlen=HISTORY)
     if wake:
         wake.reset()
-    # A press must start now, not be left over from a recording that reached
-    # the time limit while the button was still held.
-    released = False
+    pressed.clear()
     was_busy = False
     while True:
         block = mic.read()
@@ -83,32 +95,44 @@ def wait_for_start(mic, button, wake, level, busy):
         if was_busy:
             was_busy = False
             recent.clear()
+            pressed.clear()
             if wake:
                 wake.reset()
-        if not button.is_pressed:
-            released = True
-        elif released:
-            return None
-        if wake:
-            recent.append((block, level(block)))
-            if wake.heard(block):
-                return list(recent)
+        recent.append((block, level(block)))
+        if pressed.is_set():
+            return True, list(recent)
+        if wake and wake.heard(block):
+            return False, list(recent)
 
 
-def record_while_held(mic, button) -> bytes:
+def record_after_press(mic, button, level, recent) -> bytes | None:
+    """Record while the button is held or, after a tap, until the speaker stops.
+
+    Returns None if nobody speaks after a tap.
+    """
     recording = []
     while button.is_pressed and len(recording) < MAX_RECORD:
         recording.append(mic.read())
-    for _ in range(min(RELEASE_TAIL, MAX_RECORD - len(recording))):
-        recording.append(mic.read())
-    return b"".join(recording)
+    if len(recording) >= TAP:
+        for _ in range(min(RELEASE_TAIL, MAX_RECORD - len(recording))):
+            recording.append(mic.read())
+        return b"".join(recording)
+    quiet = background([l for _, l in recent])
+    threshold = quiet + TAP_MARGIN
+    # Something said during the press counts, but not the clicks of the button.
+    spoken = [i for i, block in enumerate(recording[:-CLICK]) if i >= CLICK and level(block) > threshold]
+    return until_quiet(mic, level, recording, threshold, spoken, quiet)
+
+
+def background(levels: list[float]) -> float:
+    """The level of the room when nobody is speaking."""
+    return sorted(levels)[len(levels) // 5]
 
 
 def speech_threshold(levels: list[float]) -> float:
     """A level between the background and the voice that just said the phrase."""
-    background = sorted(levels)[len(levels) // 5]
-    voice = max(levels[-PHRASE:])
-    return background + max(6.0, 0.4 * (voice - background))
+    quiet = background(levels)
+    return quiet + max(6.0, 0.4 * (max(levels[-PHRASE:]) - quiet))
 
 
 def record_until_quiet(mic, level, recent) -> bytes | None:
@@ -118,17 +142,29 @@ def record_until_quiet(mic, level, recent) -> bytes | None:
     request followed it without a pause, so that no word of it is lost.
     """
     threshold = speech_threshold([l for _, l in recent])
-    recording = [b for b, _ in recent][-PHRASE:]
-    after = len(recording)  # where the detector reacted
-    first = last = None  # positions of the first and last loud blocks
-    loud = 0
+    return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold)
+
+
+def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> bytes | None:
+    """Add to the recording until the speaker stops. None if nobody speaks.
+
+    spoken has the positions of any speech so far. If the background level is given
+    as quiet, the threshold rises to suit how loud the speaker turns out to be.
+    """
+    after = len(recording)  # where the detector reacted, or the button was released
+    # Positions of the first and last loud blocks.
+    first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
+    loud = len(spoken)
     while True:
         block = mic.read()
         position = len(recording)
         recording.append(block)
-        if level(block) > threshold:
+        loudness = level(block)
+        if loudness > threshold:
             last = position
             if position >= after + PHRASE_TAIL:
+                if quiet is not None:
+                    threshold = max(threshold, quiet + 0.4 * (loudness - quiet))
                 loud += 1
                 first = position if first is None else first
         speaking = loud >= 2  # one loud block alone could be a knock

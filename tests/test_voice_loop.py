@@ -4,9 +4,11 @@
 import array
 import io
 import sys
+import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import voice_loop  # noqa: E402
@@ -62,6 +64,26 @@ class VoiceLoopTest(unittest.TestCase):
         def broken(_):
             raise OSError("no network")
         self.assertIn("couldn't get a reply", voice_loop.answer(FakeWhisper("Hi."), b"", broken))
+
+
+class WhisperTest(unittest.TestCase):
+    def test_window_has_room_to_spare(self):
+        for seconds, steps in ((0.5, 320), (4.0, 320), (4.1, 384), (6.0, 384), (6.1, 512), (10.0, 512)):
+            self.assertEqual(voice_loop.window(seconds, "base"), steps)
+            self.assertGreaterEqual(voice_loop.window(seconds, "base") * 0.02, seconds)
+            self.assertEqual(voice_loop.window(seconds, "tiny"), 512)
+
+    def test_model(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(voice_loop, "BASE", Path(folder)):
+            self.assertRaises(RuntimeError, voice_loop.choose_model, None)
+            models = Path(folder) / "models"
+            models.mkdir()
+            (models / voice_loop.WHISPER_MODELS["tiny"]).touch()
+            self.assertEqual(voice_loop.choose_model(None), "tiny")
+            self.assertRaises(RuntimeError, voice_loop.choose_model, "base")
+            (models / voice_loop.WHISPER_MODELS["base"]).touch()
+            self.assertEqual(voice_loop.choose_model(None), "base")
+            self.assertEqual(voice_loop.choose_model("tiny"), "tiny")
 
 
 if __name__ == "__main__":

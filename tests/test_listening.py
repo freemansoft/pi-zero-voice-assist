@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
 """When a request starts and ends. A block here is its level in decibels."""
+import array
+import math
 import sys
+import threading
 import unittest
 from pathlib import Path
 
@@ -91,33 +94,90 @@ class RecordUntilQuietTest(unittest.TestCase):
 
 
 class WaitForStartTest(unittest.TestCase):
-    def wait(self, states, wake=None, busy=lambda: False):
-        self.mic = FakeMic([])
-        return listening.wait_for_start(self.mic, FakeButton(states), wake, level, busy)
+    def wait(self, press_at=(), wake=None, busy=lambda: False, before=False):
+        """press_at has the reads during which the button is pressed."""
+        pressed = threading.Event()
+        if before:
+            pressed.set()
+        mic = self.mic = FakeMic([])
+        read = mic.read
+
+        def read_and_press():
+            block = read()
+            if mic.reads in press_at:
+                pressed.set()
+            return block
+        mic.read = read_and_press
+        return listening.wait_for_start(mic, pressed, wake, level, busy)
 
     def test_button(self):
-        self.assertIsNone(self.wait([False, False, True]))
-        self.assertEqual(self.mic.reads, 3)
+        by_button, recent = self.wait([3])
+        self.assertEqual((by_button, len(recent), self.mic.reads), (True, 3, 3))
 
-    def test_button_still_held_from_last_time_does_not_count(self):
-        self.wait([True, True, False, True])
+    def test_press_from_before_does_not_count(self):
+        self.wait([4], before=True)
         self.assertEqual(self.mic.reads, 4)
 
     def test_wake_phrase(self):
-        self.assertEqual(len(self.wait([False], FakeWake(at=7))), 7)
+        by_button, recent = self.wait(wake=FakeWake(at=7))
+        self.assertEqual((by_button, len(recent)), (False, 7))
 
     def test_own_voice_is_ignored(self):
         busy = iter([True] * 5 + [False] * 99)
         wake = FakeWake(at=3)
-        self.assertEqual(len(self.wait([False], wake, lambda: next(busy))), 3)
+        by_button, recent = self.wait([2], wake, lambda: next(busy))
+        self.assertEqual((by_button, len(recent)), (False, 3))
         self.assertEqual((self.mic.reads, wake.resets), (8, 2))
 
 
-class RecordWhileHeldTest(unittest.TestCase):
-    def test_stops_after_release_and_at_the_limit(self):
-        tail = listening.RELEASE_TAIL
-        self.assertEqual(len(recorded(listening.record_while_held(FakeMic([]), FakeButton([True] * 10 + [False])))), 10 + tail)
-        self.assertEqual(len(recorded(listening.record_while_held(FakeMic([]), FakeButton([True])))), MAX_RECORD)
+class RecordAfterPressTest(unittest.TestCase):
+    CLICK = -30
+
+    def record(self, held, levels, room=QUIET):
+        self.mic = FakeMic(levels)
+        recent = [(b"", room)] * 40
+        pcm = listening.record_after_press(self.mic, FakeButton([True] * held + [False]), level, recent)
+        return None if pcm is None else recorded(pcm)
+
+    def test_hold_stops_after_release_and_at_the_limit(self):
+        self.assertEqual(len(self.record(30, [])), 30 + listening.RELEASE_TAIL)
+        self.assertEqual(len(self.record(500, [])), MAX_RECORD)
+
+    def test_tap_then_speak(self):
+        tap = [self.CLICK, QUIET, self.CLICK]
+        self.assertEqual(self.record(3, tap + [QUIET] * 15 + [VOICE] * 12),
+                         [QUIET] * MARGIN + [VOICE] * 12 + [QUIET] * MARGIN)
+        self.assertEqual(self.mic.reads, 3 + 15 + 12 + END_SILENCE)
+
+    def test_very_quick_tap(self):
+        self.assertEqual(self.record(0, [self.CLICK] + [QUIET] * 10 + [VOICE] * 12).count(VOICE), 12)
+
+    def test_tap_and_silence(self):
+        self.assertIsNone(self.record(3, [self.CLICK, QUIET, self.CLICK, self.CLICK]))
+        self.assertEqual(self.mic.reads, 3 + WAIT_FOR_SPEECH + 1)
+
+    def test_speaking_straight_after_a_tap(self):
+        self.assertEqual(self.record(2, [self.CLICK] * 2 + [VOICE] * 14).count(VOICE), 14)
+
+    def test_short_word_during_a_short_hold(self):
+        held = listening.TAP - 1
+        words = [self.CLICK] + [QUIET] * 2 + [VOICE] * (held - 5) + [QUIET, self.CLICK]
+        self.assertEqual(self.record(held, words).count(VOICE), held - 5)
+        self.assertLess(self.mic.reads, held + END_SILENCE + 1)
+
+    def test_speaking_on_past_a_short_hold(self):
+        self.assertEqual(self.record(8, [self.CLICK, QUIET] + [VOICE] * 25).count(VOICE), 25)
+
+    def test_noisy_room(self):
+        noise = [-57, -52] * 60
+        self.assertIsNone(self.record(3, noise, room=-57))
+        self.assertIsNotNone(self.record(3, noise[:20] + [VOICE] * 12 + noise, room=-57))
+        self.assertLess(self.mic.reads, 3 + 20 + 12 + END_SILENCE + 1)
+
+    def test_level(self):
+        block = array.array("h", [1000, 1000, 1000, 1000, -800, -800, -800, -800] * 160).tobytes()
+        self.assertAlmostEqual(listening.level(block), 20 * math.log10(900 / 32768), places=3)
+        self.assertLess(listening.level(bytes(2560)), -90)
 
     def test_limit_is_ten_seconds(self):
         self.assertEqual(blocks(10) * listening.BLOCK_BYTES, 10 * 32000)

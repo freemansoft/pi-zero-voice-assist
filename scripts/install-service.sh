@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: MIT
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
 # Options, which replace the ones from last time:
-#   --piper or --flite    use another voice
-#   --destination NAME    use something other than Gemini, such as echo
+#   --piper, --rhvoice or --flite   use this voice, whatever the memory size
+#   --destination NAME              use something other than Gemini, such as echo
+#   --whisper base or tiny          turn speech into text accurately, or quickly
+#   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
+#   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.
 set -euo pipefail
 
@@ -20,9 +23,9 @@ find_program() {
 check_options() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --piper|--flite) shift ;;
-            --destination)
-                [[ "${2:-}" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Give a name after --destination" >&2; exit 1; }
+            --piper|--rhvoice|--flite|--no-wake-word) shift ;;
+            --destination|--wake-phrase|--whisper)
+                [[ "${2:-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { echo "Give a name after $1" >&2; exit 1; }
                 shift 2 ;;
             *) echo "Unknown option: $1" >&2; exit 1 ;;
         esac

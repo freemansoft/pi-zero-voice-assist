@@ -6,6 +6,7 @@ Only the place is sent to it. Data: https://open-meteo.com, licensed CC BY 4.0.
 """
 import http.client
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -59,6 +60,7 @@ class Weather:
     def find(self, name: str) -> dict:
         """Look up a place. Raises ValueError if there is none."""
         name = " ".join(str(name).split())[:80]
+        name = re.sub(r"\bd\.? ?c\.?$", "D.C.", name, flags=re.IGNORECASE)  # the only spelling it knows
         if name.lower() not in self.found:
             results = fetch("geocoding-api.open-meteo.com", "/v1/search", name=name, count=1, language="en").get("results")
             if not results:
