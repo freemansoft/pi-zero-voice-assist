@@ -13,6 +13,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import about as setup_facts
 import volume
 import weather
 
@@ -125,6 +126,11 @@ DECLARATIONS = [
     {"name": "get_device_status", "description": "Get facts about this device.",
      "parameters": {"type": "object", "required": ["about"],
                     "properties": {"about": {"type": "string", "enum": STATUS}}}},
+    {"name": "get_setup",
+     "description": "Get facts about how this assistant is set up: its speech to text model and window sizes, "
+                    "voice, AI model, wake phrase, or how long the last request took.",
+     "parameters": {"type": "object", "required": ["about"],
+                    "properties": {"about": {"type": "string", "enum": setup_facts.TOPICS}}}},
     {"name": "get_date_time", "description": "Get the current local date and time.",
      "parameters": {"type": "object", "required": ["wanted"],
                     "properties": {"wanted": {"type": "string", "enum": MOMENTS,
@@ -268,6 +274,9 @@ class Tools:
         if about not in facts:
             raise ValueError(f"about must be one of {', '.join(STATUS)}")
         return facts[about]
+
+    def get_setup(self, about="all"):
+        return setup_facts.setup.describe(about)
 
     def get_date_time(self, wanted="other"):
         now = datetime.now().astimezone()

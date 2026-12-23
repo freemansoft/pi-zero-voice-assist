@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""What the assistant says about its own setup."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import about  # noqa: E402
+import speech  # noqa: E402
+import voice_loop  # noqa: E402
+from gemini import speakable  # noqa: E402
+
+
+class AboutTest(unittest.TestCase):
+    def setUp(self):
+        self.setup = about.Setup()
+
+    def test_whisper(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(voice_loop, "BASE", Path(folder)), \
+                mock.patch.object(voice_loop, "setup", self.setup):
+            (Path(folder) / "models").mkdir()
+            for file in voice_loop.WHISPER_MODELS.values():
+                (Path(folder) / "models" / file).write_bytes(bytes(3 * 10**6))
+            voice_loop.describe_whisper("base")
+            self.assertEqual(self.setup.describe("speech_to_text"),
+                             "I turn speech into text with Whisper's base English model, which is 3 megabytes. "
+                             "Its window is 6.4 seconds for recordings up to 4, 7.7 seconds for recordings up to 6, "
+                             "and 10.2 seconds for longer ones. A request can last 10 seconds.")
+            voice_loop.describe_whisper("tiny")
+            self.assertIn("Its window is 10.2 seconds. A request", self.setup.describe("speech_to_text"))
+
+    def test_voice(self):
+        with mock.patch.multiple(speech, piper=None, rhvoice=True):
+            self.assertEqual(self.setup.describe("voice"), "I am speaking with R H Voice, using the voice S L T.")
+        with mock.patch.multiple(speech, piper=None, rhvoice=False):
+            self.assertIn("Flite", self.setup.describe("voice"))
+        with mock.patch.multiple(speech, piper=object()):
+            self.assertEqual(self.setup.describe("voice"), "I am speaking with Piper, using the voice Lessac.")
+
+    def test_timing_is_of_the_request_before(self):
+        self.assertIn("no timings yet", self.setup.describe("timing"))
+        self.setup.current = about.Request(recorded=2.04, window=6.4, whisper=3.7, reply=0.5)
+        self.setup.finished(1.1)
+        self.setup.current = about.Request(recorded=9, whisper=9)
+        self.assertEqual(self.setup.describe("timing"),
+                         "Your last request took 5.3 seconds. The recording was 2.0 seconds long, in a window of 6.4. "
+                         "Turning it into text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
+
+    def test_every_topic_can_be_spoken(self):
+        for topic in about.TOPICS:
+            text = self.setup.describe(topic)
+            self.assertEqual(speakable(text), text)
+        self.assertRaises(ValueError, self.setup.describe, "password")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,9 +27,10 @@ import wave
 from pathlib import Path
 
 import speech
+from about import Request, setup
 from destinations import DESTINATIONS
 from gemini import SpokenError
-from listening import RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
+from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
 from tools import Light, Tools
@@ -41,6 +42,7 @@ LED_PIN = 25
 # speech. So its window is cut down, in steps of 0.02 s. One that only just fits the
 # recording makes it repeat itself or lose words, so these leave room to spare.
 FULL_WINDOW = 512  # 10.24 s; listening.MAX_RECORD keeps within it
+STEP_S = 0.02
 WINDOWS = ((4.0, 320), (6.0, 384))  # for recordings up to this many seconds
 
 # Sent with every clip. whisper-server ignores its own --no-fallback option, and
@@ -81,6 +83,15 @@ def choose_model(name: str | None) -> str:
     if name in installed or not name and installed:
         return name or installed[0]
     raise RuntimeError(f"The Whisper model {name or ''} is not installed. Run scripts/install-packages.sh on the Mac.")
+
+
+def describe_whisper(model: str) -> None:
+    """Note the settings, so that the assistant can be asked about them."""
+    longest = MAX_RECORD * BLOCK_S
+    limits = [] if model == "tiny" else [(seconds, steps * STEP_S) for seconds, steps in WINDOWS]
+    setup.whisper = model
+    setup.whisper_mb = round((BASE / "models" / WHISPER_MODELS[model]).stat().st_size / 10**6)
+    setup.windows = [*limits, (longest, FULL_WINDOW * STEP_S)]
 
 
 class Whisper:
@@ -193,7 +204,8 @@ def answer(whisper: Whisper, wav: bytes, destination, tidy=None) -> str:
     text = whisper.transcribe(wav)
     if tidy:
         text = tidy(text)
-    print(f"Heard ({time.monotonic() - start:.1f} s): {text or '(no speech)'}", flush=True)
+    setup.current.whisper = time.monotonic() - start
+    print(f"Heard ({setup.current.whisper:.1f} s): {text or '(no speech)'}", flush=True)
     if not text:
         return "" if tidy else "Sorry, I didn't catch that."
     speech.warm_up()
@@ -209,7 +221,8 @@ def ask(destination, text: str) -> str:
     except Exception as error:  # a failing service must not end the loop
         print(f"Destination failed: {error}", file=sys.stderr, flush=True)
         return "Sorry, I couldn't get a reply."
-    print(f"Reply ({time.monotonic() - start:.1f} s): {reply}", flush=True)
+    setup.current.reply = time.monotonic() - start
+    print(f"Reply ({setup.current.reply:.1f} s): {reply}", flush=True)
     return reply
 
 
@@ -226,6 +239,7 @@ def load_wake_word(phrase: Phrase):
 def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase | None) -> None:
     """Answer requests for ever. phrase is None to use only the button."""
     detector = load_wake_word(phrase) if phrase else None
+    setup.wake_phrase = phrase.words if detector else ""
     pressed = threading.Event()
     button.when_pressed = pressed.set
     speak("Ready.")
@@ -248,6 +262,7 @@ def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase
                     light.idle()
                 if reply:
                     speak(reply)
+                    setup.finished(speech.started_after)
 
 
 def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
@@ -257,7 +272,9 @@ def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy
         return ""
     light.working()
     pcm, gain = boost(pcm)
-    print(f"Recorded {len(pcm) / RATE / 2:.1f} s, boosted {gain:.0f}x", flush=True)
+    seconds = len(pcm) / RATE / 2
+    setup.current = Request(recorded=seconds, window=window(seconds, setup.whisper) * STEP_S)
+    print(f"Recorded {seconds:.1f} s, boosted {gain:.0f}x", flush=True)
     return answer(whisper, to_wav(pcm), destination, tidy)
 
 
@@ -299,6 +316,7 @@ def main() -> int:
     model = choose_model(args.whisper)
     print(f"Loading Whisper ({model})...", flush=True)
     whisper = Whisper(model)
+    describe_whisper(model)
     try:
         speech.rhvoice = not args.flite
         use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()

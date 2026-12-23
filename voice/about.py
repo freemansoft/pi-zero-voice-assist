@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""What the assistant can say about its own setup and speed.
+
+voice_loop.py fills in the values as it starts and as it answers.
+"""
+from dataclasses import dataclass, field
+
+import speech
+
+TOPICS = ["speech_to_text", "voice", "ai_model", "wake_phrase", "timing", "all"]
+VOICE_NAMES = {"slt": "S L T", "clb": "C L B", "bdl": "B D L"}  # so that they are spelled out
+
+
+@dataclass
+class Request:
+    """How long each part of a request took, in seconds."""
+    recorded: float = 0
+    window: float = 0
+    whisper: float = 0
+    reply: float = 0
+    speech: float = 0
+
+
+@dataclass
+class Setup:
+    whisper: str = ""  # the model's name, such as base
+    whisper_mb: int = 0
+    windows: list = field(default_factory=list)  # (longest recording, window) in seconds
+    wake_phrase: str = ""  # empty if only the button is used
+    current: Request = field(default_factory=Request)
+    last: Request | None = None  # the last one that was answered aloud
+
+    def finished(self, speech_after: float) -> None:
+        self.current.speech = speech_after
+        self.last, self.current = self.current, Request()
+
+    def describe(self, about: str) -> str:
+        topics = {"speech_to_text": self.speech_to_text, "voice": self.voice, "ai_model": self.ai_model,
+                  "wake_phrase": self.waking, "timing": self.timing, "all": self.everything}
+        if about not in topics:
+            raise ValueError(f"about must be one of {', '.join(TOPICS)}")
+        return topics[about]()
+
+    def speech_to_text(self) -> str:
+        if not self.whisper:
+            return "Whisper is not running, because this request was typed."
+        *shorter, (longest, full) = self.windows
+        sizes = "".join(f"{window:.1f} seconds for recordings up to {limit:.0f}, " for limit, window in shorter)
+        return (f"I turn speech into text with Whisper's {self.whisper} English model, which is {self.whisper_mb} "
+                f"megabytes. Its window is {sizes}{'and ' if sizes else ''}{full:.1f} seconds"
+                f"{' for longer ones' if sizes else ''}. A request can last {longest:.0f} seconds.")
+
+    def voice(self) -> str:
+        if speech.piper:
+            return f"I am speaking with Piper, using the voice {speech.PIPER_VOICE.stem.split('-')[1].title()}."
+        name = speech.RHVOICE_VOICE if speech.rhvoice else "slt"
+        return f"I am speaking with {'R H Voice' if speech.rhvoice else 'Flite'}, using the voice {VOICE_NAMES.get(name, name)}."
+
+    def ai_model(self) -> str:
+        from gemini import MODELS  # here, because gemini.py needs tools.py, which needs this file
+        names = [m.replace("-", " ").title() for m in dict.fromkeys(MODELS)]
+        others = f", and then {' or '.join(names[1:])} if it is slow or busy" if names[1:] else ""
+        return f"I answer simple requests myself. For the rest I ask Google's {names[0]}{others}."
+
+    def waking(self) -> str:
+        if not self.wake_phrase:
+            return "I only listen when you press the button."
+        return f"Say {self.wake_phrase}, or press the button."
+
+    def timing(self) -> str:
+        r = self.last
+        if not r:
+            return "I have no timings yet. Ask me again after another request."
+        total = r.whisper + r.reply + r.speech
+        return (f"Your last request took {total:.1f} seconds. The recording was {r.recorded:.1f} seconds long, "
+                f"in a window of {r.window:.1f}. Turning it into text took {r.whisper:.1f}, "
+                f"finding the answer {r.reply:.1f}, and starting to speak {r.speech:.1f}.")
+
+    def everything(self) -> str:
+        """A summary, because all the details would take half a minute to say."""
+        engine = "Piper" if speech.piper else "R H Voice" if speech.rhvoice else "Flite"
+        hearing = f"hear you with Whisper's {self.whisper} model, " if self.whisper else ""
+        return (f"I {hearing}speak with {engine}, and ask Google's Gemini when I need help. "
+                "For more, ask about my Whisper model, voice, Gemini model, wake word or timing.")
+
+
+setup = Setup()

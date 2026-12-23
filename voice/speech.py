@@ -40,6 +40,7 @@ volume = Volume()
 in_use = threading.Lock()  # Piper can only make one thing at a time
 piper = None  # the loaded voice, or None to use RHVoice
 rhvoice = True  # False to use only Flite
+started_after = 0.0  # seconds that the last speech took to start
 
 
 def should_use_piper(model: Path = PIPER_VOICE) -> bool:
@@ -160,12 +161,14 @@ def make_with_rhvoice(text: str) -> tuple[int, bytes]:
 
 def play(sounds) -> bool:
     """Play each sound as soon as it is made. False if nothing was played."""
+    global started_after
     start = time.monotonic()
     player = None
     try:
         for rate, pcm in sounds:
             if player is None:
-                print(f"Speaking after {time.monotonic() - start:.1f} s", flush=True)
+                started_after = time.monotonic() - start
+                print(f"Speaking after {started_after:.1f} s", flush=True)
                 player = subprocess.Popen(
                     ["aplay", "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE",
                      "-r", str(rate), "-c", "1"], stdin=subprocess.PIPE)

@@ -14,7 +14,7 @@ You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals
 those. The whole request has to match. Anything else goes to Gemini.
 """
 
-SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and the weather by myself. "
+SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
            "Everything else you ask goes to Google, as text.")
 
@@ -23,6 +23,7 @@ WORDS = {
     "light": "[the|your|my] [button] (light|lights|led)",
     "volume": "[the|your] volume",
     "timer": "[all] [of] [the|my] (timer|timers)",
+    "using": "(are you|is sparky) (using|running)",
     "where": "(outside|here|at home|at my (home|house)|(in|for) {place})",
 }
 
@@ -113,6 +114,41 @@ COMMANDS = [
     ]),
     ("get_device_status", {"about": "uptime"}, ["how long have you been (running|on|up)", "what is your uptime"]),
     ("get_device_status", {"about": "all"}, ["[what is] [the|your] [device] status [of (this|the|your) device]"]),
+
+    # How it is set up
+    ("get_setup", {"about": "speech_to_text"}, [
+        "(what|which) [size] (whisper|speech|speech to text|speech recognition|listening) model ({using}|do you use)",
+        "what is your (whisper|speech|speech to text|speech recognition) (model|setup|window|window size)",
+        "how (big|large|long) is (your|the) [whisper|speech|listening|recording] (model|window)",
+        "what size is (your|the) [whisper|speech|listening|recording] (model|window)",
+        "(what|which) (window|window size|window sizes) ({using}|do you use)",
+        "how long can (i talk|i speak|a request be|my request be|my requests be|a recording be)",
+        "how do you (hear|understand) (me|speech)",
+    ]),
+    ("get_setup", {"about": "voice"}, [
+        "(what|which) voice ({using}|is this|is that|do you use|do you have)",
+        "what is your voice [called]",
+        "(what|which) (voice|speaking|text to speech) (model|engine|software) ({using}|do you use)",
+    ]),
+    ("get_setup", {"about": "ai_model"}, [
+        "(what|which) (gemini|google|ai|language|cloud) (model|models) ({using}|do you use)",
+    ]),
+    ("get_setup", {"about": "wake_phrase"}, [
+        "what is (your|the) wake (word|phrase)",
+        "(what|which) wake (word|phrase) ({using}|do you use)",
+        "what do i say to wake you [up]",
+    ]),
+    ("get_setup", {"about": "timing"}, [
+        "how (long|much time) did (that|it|that request|my last request|the last request|the last answer) take",
+        "how (fast|quick|slow) (was that|are you|was the last request)",
+        "what (is|was|are|were) (your|the) [last] (timing|timings|latency|response time|response times)",
+        "how long do you take to (answer|respond|reply)",
+    ]),
+    ("get_setup", {"about": "all"}, [
+        "[what is|describe|tell me about] your (setup|set up|configuration|settings)",
+        "how are you (set up|setup|configured)",
+        "(what|which) (models|model|software|setup|settings) ({using}|do you use)",
+    ]),
 
     # The weather
     ("get_weather", {"when": "now"}, [

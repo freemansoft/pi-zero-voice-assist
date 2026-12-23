@@ -35,6 +35,7 @@ request itself, Gemini picks the tool from what you ask, and can use several at 
 | `cancel_timers` | Cancels every running timer | None | "Cancel my timers" |
 | `list_timers` | Says which timers are running and the time left | None | "How long is left on the timer?" |
 | `get_device_status` | Gets the processor temperature, free memory, free storage and uptime | `about`: temperature, memory, storage, uptime or all | "How hot are you?" |
+| `get_setup` | Says which Whisper model, window sizes, voice, Gemini models and wake phrase it uses, or how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week; `place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
@@ -59,6 +60,7 @@ private?"
 | Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
 | Time and date | "What time is it?", "What day is today?" | Nothing |
 | Device status | "How hot are you?", "What is your status?" | Nothing |
+| Its own setup | "What Whisper model are you using?", "How long did that take?" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
 
@@ -69,6 +71,19 @@ private?"
 - **If the Pi fails at one**, such as a place it can't find, it asks Gemini after all.
 - **The light** blinks twice, quickly and repeatedly, whenever Google is being asked.
 - **Your voice** is never sent, only text.
+
+### Ask about its setup
+
+| Ask | It says |
+|---|---|
+| "How are you set up?" | A summary, and what else you can ask |
+| "What Whisper model are you using?" or "How big is your window?" | The speech to text model, its size, the [window](#from-recording-to-window) for each length of recording, and the longest request |
+| "What voice are you using?" | The speaking program and voice |
+| "What Gemini model are you using?" | The models it asks, in order |
+| "What is your wake word?" | The phrase to say |
+| "How long did that take?" | For the request before: its length and window, and the time to transcribe it, find the answer and start speaking |
+
+The answers come from the running program, so they follow the options you chose.
 
 ### Add a way of asking
 
@@ -196,7 +211,7 @@ sequenceDiagram
     Whisper-->>Voice: "Give me three flashes."
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
-    Gem->>API: POST generateContent: text, history,<br/>instructions, 12 tool descriptions
+    Gem->>API: POST generateContent: text, history,<br/>instructions, 13 tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)
@@ -566,6 +581,47 @@ This was measured on 23 December 2026 with 25 requests in 8 computer voices, mad
 as the HAT's microphones hear people. One wrong word counts as a miss, so many of the
 rest are still understood. `base` needs about 40 MB more memory. `tiny` sometimes gets
 stuck and repeats itself.
+
+### From recording to window
+
+```mermaid
+flowchart TB
+    start{"How did you start?"}
+    quiet["Record until<br/>1 s of quiet"]
+    held["Record until<br/>you let go"]
+    none(["Stop: nothing<br/>to transcribe"])
+    trim["Trim the quiet,<br/>leaving about 0.3 s"]
+    length{"How long is<br/>the recording?"}
+    small["6.4 s window"]
+    middle["7.7 s window"]
+    full["10.2 s window"]
+    whisper(["Whisper"])
+
+    start -->|"wake phrase, or a tap under 1 s"| quiet
+    start -->|"button held for 1 s or more"| held
+    quiet -->|"nobody spoke for 4 s"| none
+    quiet -->|"speech"| trim
+    trim --> length
+    held --> length
+    length -->|"up to 4 s"| small
+    length -->|"4 to 6 s"| middle
+    length -->|"6 to 10 s"| full
+    small --> whisper
+    middle --> whisper
+    full --> whisper
+```
+
+**The recording.** `voice/listening.py` decides when it starts and ends:
+
+| You | Starts | Ends |
+|---|---|---|
+| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 1 s of quiet |
+| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 1 s of quiet |
+| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet |
+| Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
+| Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
+
+Every recording stops at 10 seconds, even if you are still talking or holding the button.
 
 **The window.** Whisper takes as long over silence as over speech, so the program chooses
 how much sound it looks at from the length of the recording. `WINDOWS` in

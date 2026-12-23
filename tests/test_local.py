@@ -15,6 +15,10 @@ import tools  # noqa: E402
 ON, OFF = ("set_led", {"on": True}), ("set_led", {"on": False})
 
 
+def SETUP(about):
+    return "get_setup", {"about": about}
+
+
 SAY = "say", {"text": commands.SUMMARY}
 
 
@@ -64,6 +68,12 @@ LOCAL = {
     "Will it rain on Saturday?": forecast("saturday"), "Is it going to snow in Boston tomorrow?": forecast("tomorrow", "boston"),
     "How cold is it outside?": forecast("now"), "How warm is it in Paris right now?": forecast("now", "paris"),
     "What's the forecast for tomorrow?": forecast("tomorrow"), "Do I need an umbrella today?": forecast("today"),
+    "What Whisper model are you using?": SETUP("speech_to_text"), "Which speech-to-text model do you use?": SETUP("speech_to_text"),
+    "How big is your window?": SETUP("speech_to_text"), "How long can I talk?": SETUP("speech_to_text"),
+    "What voice are you using?": SETUP("voice"), "What's your voice?": SETUP("voice"),
+    "Which Gemini model are you using?": SETUP("ai_model"), "What's your wake word?": SETUP("wake_phrase"),
+    "How long did that take?": SETUP("timing"), "What was the response time?": SETUP("timing"),
+    "How are you set up?": SETUP("all"), "Tell me about your setup.": SETUP("all"), "What models are you running?": SETUP("all"),
     "What commands stay local?": SAY, "What commands stay private?": SAY, "Which commands stay private": SAY,
     "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
@@ -77,7 +87,8 @@ GEMINI = [
     "What's the weather in the morning?", "Turn the volume up by 5.", "Cancel the pasta timer.",
     "How much time is left in the game?", "How long is the Nile?", "How long?", "What is the temperature?",
     "How hot is the sun?", "How much storage does a phone need?", "What is the status of my order?", "Set a timer.",
-    "How long is a football game?", "What is the time difference with Paris?", "What about tomorrow?", "Again.", "", "...",
+    "How long is a football game?", "What is the time difference with Paris?", "What about tomorrow?", "What is a language model?", "How long did the war take?", "How big is the window in my car?",
+    "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 
 
