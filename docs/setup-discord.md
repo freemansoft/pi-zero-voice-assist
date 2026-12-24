@@ -113,7 +113,7 @@ unless you copied new code.
 - **What you or a bot write** in the channel counts too. Without a tag, it is a message.
 - **It looks back** through the latest 500 posts.
 - **Nothing is saved.** Sparky asks Discord each time, so this needs the network.
-- **Google never gets the posts.** Gemini may have to work out your wording. Then it only
+- **No AI service gets the posts.** One may have to work out your wording. Then it only
   learns that you want to hear them.
 - **The log on the Pi** includes what was read out, until the Pi reboots.
 
@@ -160,7 +160,7 @@ Each post is one line: a tag, a colon, a space, and the item. There are only thr
 | `note:` | Something to remember | "Take a note, the plumber comes Tuesday", "Note to self, buy stamps" | `note: The plumber comes Tuesday` |
 | `message:` | Anything else to post | "Tell Discord I'm home", "Post dinner is ready to Discord" | `message: Dinner is ready` |
 
-These wordings skip Gemini, with your own words in place of the dots:
+These wordings skip the AI service, with your own words in place of the dots:
 
 | Tag | Wordings |
 |---|---|
@@ -168,7 +168,7 @@ These wordings skip Gemini, with your own words in place of the dots:
 | `note:` | "Take a note, …" or "Take note, …". "Make a note to …" or "Add a note that …". "Note that …" or "Note to self, …" |
 | `message:` | "Tell Discord …", "Post … to Discord" or "Send … to Discord". "Send a message to Discord saying …" |
 
-Common mishearings of "to-dos" work too, such as "todas". With any other wording, Gemini
+Common mishearings of "to-dos" work too, such as "todas". With any other wording, the AI service
 chooses the tag and may tidy the text.
 
 If you write a bot to read them:
@@ -250,9 +250,9 @@ sequenceDiagram
     Tools->>You: The Pi speaks them
 ```
 
-- **`local.py` or Gemini** chooses the tool, as for any request.
-- **If Gemini chose it,** Gemini is only told "Read aloud to the user."
-- **Gemini is not asked again,** so it can't add to the answer.
+- **`local.py` or the AI model** chooses the tool, as for any request.
+- **If the model chose it,** it is only told "Read aloud to the user."
+- **The model is not asked again,** so it can't add to the answer.
 
 ## Where the code is
 

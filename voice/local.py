@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""Simple requests, handled on the Pi without asking Gemini.
+"""Simple requests, handled on the Pi without asking an AI service.
 
 The requests are listed in commands.py, which is the place to add more. A request has
 to match one completely, or be made of several that do. Anything else, such as "turn
-the light on and tell me a joke", goes to Gemini.
+the light on and tell me a joke", goes to the AI service.
 """
 import json
 import re
@@ -59,7 +59,7 @@ DATE = (rf"(?:(?:on|by|this|next|every) )*(?:(?:today|tomorrow|{'|'.join(WEEKDAY
         rf"|(?:in )?(?:{MONTHS})(?: \d+(?:st|nd|rd|th)?)?(?:,? \d{{4}})?|the \d+(?:st|nd|rd|th)(?: of (?:{MONTHS}))?)"
         rf"|(?:this|next|every) (?:{DAY_PART}|day|week|weekend|month|year)"
         rf"|in (?:an?|{NUMBER}) (?:day|week|month|year)s?")
-# Any other sign of a time, which Gemini can make sense of.
+# Any other sign of a time, which a model can make sense of.
 HAS_TIME = re.compile(rf"\b(?:{DATE}|at (?:{NUMBER}|noon|midnight)|noon|midnight|o'clock|{NUMBER} ?[ap]\.?m|later|soon"
                       rf"|daily|weekly|monthly|yearly|when|before|after|until|(?:in|for|every) {SPOKEN_AMOUNT})\b", re.IGNORECASE)
 
@@ -119,7 +119,7 @@ def task(words: str) -> str:
 
 
 def topic(words: str) -> str:
-    """The name of something, to look up. Questions and live facts are for Gemini."""
+    """The name of something, to look up. Questions and live facts are for the AI service."""
     if NOT_A_TOPIC.search(words) or ANOTHER_REQUEST.search(words):
         raise ValueError(f"{words} is not a topic")
     return item(words)
@@ -218,7 +218,7 @@ def command(request: str) -> tuple[str, dict] | None:
     return None
 
 
-# Nothing but ways to stop, perhaps repeated: "Stop. Stop." Gemini would take that to mean the timers.
+# Nothing but ways to stop, perhaps repeated: "Stop. Stop." A model would take that to mean the timers.
 ONLY_DISMISSED = re.compile("(?:(?:and |then )*(?:" + "|".join(
     pattern.pattern for tool, _, pattern in PATTERNS if tool == "dismiss") + "))+")
 DISMISSED = re.compile(r"[,.;!?…—-]\s*" + compile_phrase("[oh|no|wait] [actually] {dismiss}").pattern + "$")

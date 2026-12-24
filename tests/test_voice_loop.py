@@ -14,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import moonshine  # noqa: E402
 import voice_loop  # noqa: E402
+from assistant import SpokenError  # noqa: E402
 
 
 class FakeWhisper:
@@ -67,8 +68,21 @@ class VoiceLoopTest(unittest.TestCase):
             raise OSError("no network")
         self.assertIn("couldn't get a reply", voice_loop.answer(FakeWhisper("Hi."), b"", broken))
 
+    def test_explained_failure_is_spoken(self):
+        def refuse(_):
+            raise SpokenError("Google didn't accept my key.")
+        self.assertEqual(voice_loop.answer(FakeWhisper("Hi."), b"", refuse), "Google didn't accept my key.")
+
 
 class DestinationTest(unittest.TestCase):
+    def test_gemini_is_the_default(self):
+        made = mock.Mock(side_effect=SystemExit)
+        with mock.patch.dict(voice_loop.DESTINATIONS, gemini=made), mock.patch("sys.argv", ["voice_loop.py", "--text", "Hi."]), \
+                mock.patch.dict(sys.modules, gpiozero=mock.Mock()), \
+                self.assertRaises(SystemExit):
+            voice_loop.main()
+        made.assert_called_once()
+
     def test_missing_key_means_local_only(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch("gemini.KEY_FILE", Path(folder) / "key"), \
                 mock.patch("destinations.setup") as setup, mock.patch("destinations.print", create=True):
@@ -85,7 +99,7 @@ class DestinationTest(unittest.TestCase):
             setup.service = "Google"
             self.assertIsNotNone(voice_loop.DESTINATIONS["gemini"](mock.Mock()).other)
             self.assertEqual(setup.service, "Google")
-            self.assertIn("turned off", voice_loop.DESTINATIONS["local"](mock.Mock())("Why is the sky blue?"))
+            self.assertIn("no A I service", voice_loop.DESTINATIONS["local"](mock.Mock())("Why is the sky blue?"))
 
 
 class FailureTest(unittest.TestCase):

@@ -332,7 +332,8 @@ def respond(transcriber: Whisper | Moonshine, destination, light: Light, pcm: by
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--destination", choices=sorted(DESTINATIONS), default="gemini")
+    parser.add_argument("--destination", choices=sorted(DESTINATIONS), default="gemini",
+                        help="where to send what the Pi can't answer; local is nowhere")
     parser.add_argument("--wav", nargs="+", metavar="FILE",
                         help="answer these 16 kHz mono files instead of using the button")
     parser.add_argument("--text", nargs="+", metavar="WORDS",

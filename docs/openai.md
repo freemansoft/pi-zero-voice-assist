@@ -35,13 +35,14 @@ Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and
    scripts/setup-openai.sh
    ```
 
-3. Use it from now on. **Add any other options you use,** because old ones are not kept:
+3. Use it from now on. **Add any other options you use,** because they are not kept:
 
    ```bash
    ssh -t zap@sparky "sudo bash voice/install-service.sh --destination openai"
    ```
 
-To go back to Gemini, run step 3 without `--destination openai`.
+To go back to Gemini, run step 3 with `--destination gemini`. Without `--destination`, it asks you
+which to use.
 
 ### Use more than one model
 

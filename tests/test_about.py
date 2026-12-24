@@ -66,8 +66,8 @@ class AboutTest(unittest.TestCase):
         self.setup.models = gemini.Gemini.describe()
         self.assertIn("I ask Google's Gemini 3 Flash Preview, and then", self.setup.describe("ai_model"))
         self.setup.service = ""
-        self.assertIn("don't ask Google", self.setup.describe("ai_model"))
-        self.assertIn("work without Google", self.setup.describe("all"))
+        self.assertIn("don't ask an A I service", self.setup.describe("ai_model"))
+        self.assertIn("work without an A I service", self.setup.describe("all"))
 
     def test_another_service(self):
         service = openai_style.OpenAIStyle("https://api.openai.com/v1", "openai/gpt-9:mini")

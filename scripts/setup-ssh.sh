@@ -14,7 +14,8 @@ scp scripts/setup-pi.sh "$PI:"
 ssh -t "$PI" "sudo bash setup-pi.sh"
 
 # Optional: create a key at https://aistudio.google.com/apikey first. Without one, only
-# simple requests work, and nothing goes to Google.
+# simple requests work, and nothing goes to Google. scripts/setup-openai.sh sets up
+# another AI service instead.
 if ssh "$PI" 'test -s ~/.config/voice/gemini.key'; then
     echo "The Gemini key is already saved."
 else

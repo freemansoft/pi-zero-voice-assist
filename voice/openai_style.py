@@ -6,6 +6,7 @@ All that is particular to that style is here.
 
     python3 voice/openai_style.py --setup    asks for the address, models and key
     python3 voice/openai_style.py --check    tries them
+    python3 voice/openai_style.py --show     says which are saved, without the key
 """
 import getpass
 import http.client
@@ -193,6 +194,8 @@ class OpenAIStyle:
                 args = json.loads(args) if isinstance(args, str) else args
             except ValueError:
                 args = None
+            if not isinstance(call["function"].get("arguments"), str):
+                call["function"]["arguments"] = json.dumps(args)  # which is how others want it back
             if not isinstance(args, dict):
                 args = {"unreadable": True}  # so that the tool refuses, and the model hears why
             args = {name: value for name, value in args.items() if name and value is not None}  # leave out blanks
@@ -231,6 +234,12 @@ def set_up() -> None:
     print("Saved.")
 
 
+def show() -> None:
+    settings = read_settings()
+    count = len(split_models(settings["model"]))
+    print(f"{urlsplit(settings['address']).hostname}, {count} model{'s' if count > 1 else ''}")
+
+
 def check() -> bool:
     """Ask each model to use a tool, without running it."""
     settings = read_settings()
@@ -254,6 +263,9 @@ def check_model(service: OpenAIStyle) -> bool:
 
 if __name__ == "__main__":
     try:
+        if "--show" in sys.argv:
+            show()
+            sys.exit()
         if "--setup" in sys.argv:
             set_up()
         sys.exit(0 if check() else 1)

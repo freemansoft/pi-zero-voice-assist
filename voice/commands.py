@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""The requests that are handled on the Pi, without asking Google.
+"""The requests that are handled on the Pi, without asking an AI service.
 
 Each entry is a tool from tools.py, its arguments, and the ways to ask for it. Add as
 many ways as you like, in lower case and without punctuation:
@@ -14,11 +14,11 @@ many ways as you like, in lower case and without punctuation:
     {topic}                 the same, but only the name of something, not a question
 
 You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals with
-those. The whole request has to match. Anything else goes to Gemini.
+those. The whole request has to match. Anything else goes to the AI service.
 """
 
 GOES_TO_GOOGLE = "Everything else you ask goes to Google, as text."  # or another service; see local.py
-STAYS_HERE = "Nothing goes to Google, so I can't do anything else."  # with no Gemini key
+STAYS_HERE = "Nothing goes to an A I service, so I can't do anything else."  # if there is none
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "

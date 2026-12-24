@@ -85,6 +85,9 @@ class OpenAIStyleTest(unittest.TestCase):
         self.tools.call.return_value = "Done."
         self.assertEqual(self.ask("Flash twice.", uses("flash_led", {"times": 2})), "Done.")  # not text, and no id
         self.tools.call.assert_called_with("flash_led", {"times": 2})
+        self.ask("Thanks.", says("Fine."))
+        self.assertEqual([m["role"] for m in self.server.seen[1][2]["messages"][-2:]], ["assistant", "user"])  # the Pi's own reply
+        self.server.seen.clear()
         self.ask("Rain?", uses("get_weather", '{"when": "today", "place": null}'))
         self.tools.call.assert_called_with("get_weather", {"when": "today"})
         weather = next(t["function"] for t in self.server.seen[0][2]["tools"] if t["function"]["name"] == "get_weather")
@@ -93,6 +96,9 @@ class OpenAIStyleTest(unittest.TestCase):
         self.tools.call.assert_called_with("list_timers", {})
         self.tools.call.side_effect = ValueError("Wrong arguments")
         self.assertEqual(self.ask("Flash.", uses("flash_led", "{oops"), says("Sorry.")), "Sorry.")
+        self.tools.call.assert_called_with("flash_led", {"unreadable": True})  # and not with nothing
+        sent_back = [c["function"]["arguments"] for m in self.server.seen[-1][2]["messages"] for c in m.get("tool_calls", [])]
+        self.assertTrue(all(isinstance(a, str) for a in sent_back), sent_back)
         ids = [m["tool_call_id"] for m in self.server.seen[-1][2]["messages"] if m["role"] == "tool"]
         self.assertEqual(len(set(ids)), 4)
 
@@ -186,6 +192,12 @@ class OpenAIStyleTest(unittest.TestCase):
                     connection.connect()
                 self.assertEqual(made.called, not refused, ip)
 
+    def test_https_is_encrypted(self):
+        with mock.patch.object(openai_style, "Connection") as safe, mock.patch.object(openai_style, "NearbyConnection") as plain:
+            safe.return_value.getresponse.return_value = mock.Mock(status=200, read=lambda: b"{}", getheader=lambda _: None)
+            openai_style.OpenAIStyle("https://api.example.com/v1", "m").post({})
+        self.assertEqual((safe.called, plain.called), (True, False))
+
     def test_addresses(self):
         for given, tidy in {"192.168.1.5:11434": "http://192.168.1.5:11434/v1", "http://mac.local:1234/": "http://mac.local:1234/v1",
                             "https://api.groq.com/openai/v1/chat/completions": "https://api.groq.com/openai/v1",
@@ -221,6 +233,8 @@ class OpenAIStyleTest(unittest.TestCase):
                 self.assertEqual((setup.service, setup.models), ("OpenAI", "OpenAI, with the model m"))
             openai_style.FILE.write_text("[]")
             self.assertRaises(ValueError, openai_style.read_settings)
+            with mock.patch("destinations.setup"):  # and the service still starts
+                self.assertIn("until you set up", voice_loop.DESTINATIONS["openai"](self.tools)("Why?"))
 
 
 if __name__ == "__main__":

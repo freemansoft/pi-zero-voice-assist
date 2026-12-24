@@ -3,11 +3,12 @@
 [Back to the README](../README.md)
 
 These four requests show what costs time. The [timings](../README.md#how-long-answers-take)
-come from the same tests.
+come from the same tests. The examples use Gemini. An [OpenAI-style service](openai.md) takes
+the same steps, in its own format.
 
 ## A simple request: "What day is today?"
 
-There are no round trips to Google. The Pi recognizes it and words the answer.
+There are no round trips to an AI service. The Pi recognizes it and words the answer.
 
 ```mermaid
 sequenceDiagram
@@ -88,7 +89,7 @@ Gemini returns this, shortened:
 ```
 
 Gemini only asks. `tools.py` checks the name and arguments, then does the work. The result
-stays in the history as a `functionResponse`, so that "do it again" works.
+stays in the history, so that "do it again" works.
 
 A second request follows straight away in three cases:
 

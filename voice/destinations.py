@@ -40,8 +40,8 @@ def make_openai(tools):
     return LocalFirst(tools, ask(tools, service))
 
 
-def make_local(tools, cannot="I can't do that by myself, and asking Google is turned off."):
-    """Simple requests only. Nothing goes to Google. cannot is the answer to the others."""
+def make_local(tools, cannot="I can't do that by myself, and no A I service is in use."):
+    """Simple requests only. Nothing goes to an AI service. cannot is the answer to the others."""
     setup.service = ""
     return LocalFirst(tools, None, cannot)
 

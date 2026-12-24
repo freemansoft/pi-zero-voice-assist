@@ -17,7 +17,8 @@ To save the key by itself, or replace it, run this on the Mac:
 ssh -t zap@sparky 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
 ```
 
-Then restart the service:
+If you use another AI service or none, [install the service again](../README.md#start-at-boot).
+Choose Gemini. Otherwise, just restart it:
 
 ```bash
 ssh -t zap@sparky "sudo systemctl restart voice"
@@ -83,6 +84,7 @@ also shows [how Gemini chooses a tool](how-requests-are-answered.md#how-gemini-c
 | `voice/fallback.py` | Asks the next model, for any service |
 | `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
 | `voice/tools.py` | Describes the tools to Gemini, in `DECLARATIONS` |
+| `voice/destinations.py` | Chooses it, for `--destination gemini` |
 | `~/.config/voice/gemini.key` on the Pi | Holds the key |
 
 To replace Gemini, see [OpenAI-style services](openai.md) or [other destinations](destinations.md).

@@ -293,7 +293,7 @@ class LocalTest(unittest.TestCase):
             self.assertEqual(self.ask("What did you hear?"), "I heard: Turn the light on. I handled it myself.")
         self.ask("Why is this guy blue")
         self.assertEqual(self.ask("What was my last request?"), "I heard: Why is this guy blue. I sent it to Google.")
-        self.ask("What's the weather in Nowhere?")  # which fails here first
+        self.assertEqual(self.ask("What's the weather in Nowhere?"), "From Gemini.")  # which fails here first
         self.assertIn("I sent it to Google.", self.ask("What did you hear?"))
         self.assertEqual(len(self.passed_on), 2)
 
@@ -329,7 +329,7 @@ class LocalTest(unittest.TestCase):
         self.assertEqual(ask("What's the weather in Nowhere?"), "There is no place called nowhere.")
         with mock.patch.object(self.tools, "call", side_effect=OSError("disk")):
             self.assertEqual(ask("Turn the light on."), "Sorry, that didn't work.")
-        self.assertIn("Nothing goes to Google", ask("What can you do locally?"))
+        self.assertIn("Nothing goes to an A I service", ask("What can you do locally?"))
         self.assertNotIn("as text", ask("What can you do locally?"))
 
     def test_again(self):
@@ -339,9 +339,6 @@ class LocalTest(unittest.TestCase):
         self.ask("Tell me a joke.")
         self.ask("Again.")  # the joke, so not for here
         self.assertEqual((len(self.tools.calls), self.passed_on), (2, ["Tell me a joke.", "Again."]))
-
-    def test_gemini_gets_what_a_tool_refuses(self):
-        self.assertEqual(self.ask("What's the weather in Nowhere?"), "From Gemini.")
 
     def test_a_later_failure_is_explained(self):
         self.assertEqual(self.ask("Turn the light on. What's the weather in Nowhere?"),

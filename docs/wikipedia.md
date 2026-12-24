@@ -15,17 +15,17 @@ key and no set-up.
 | "Look up Mercury" | It has several meanings, so sparky names up to three |
 | "Look up Mercury planet" | It reads about the planet |
 | "How do I look something up on Wikipedia?" | It explains how |
-| "Look up how tall the Eiffel Tower is" | Gemini reads the article's introduction and answers |
+| "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
 
-**A name is quickest,** because the Pi handles it alone. Questions go to Gemini.
+**A name is quickest,** because the Pi handles it alone. Questions go to the AI service.
 [This page has every wording](local-requests.md#wikipedia).
 
 ## What is sent
 
 - **To Wikipedia:** the topic, and the public address of this project. Wikipedia asks
   programs to say what they are.
-- **To Google:** nothing, if the Pi finds the article. Otherwise, your words
-  go to Gemini, and perhaps the introduction of the article.
+- **To the AI service:** nothing, if the Pi finds the article. Otherwise, your words go, and
+  perhaps the introduction of the article.
 
 ## How it works
 
@@ -35,7 +35,7 @@ sequenceDiagram
     participant Local as local.py
     participant Wiki as wikipedia.py
     participant Web as Wikipedia
-    participant Gem as Gemini
+    participant Gem as AI service
     You->>Local: "Look up Ada Lovelace"
     Local->>Wiki: look_up("Ada Lovelace")
     Wiki->>Web: search for the topic
@@ -55,7 +55,7 @@ sequenceDiagram
 
 - **The name has to be close.** A misheard name shouldn't get you a different article.
 - **Parts in brackets** are left out, such as dates and how to say a name.
-- **Without Gemini,** sparky says that it couldn't find the topic.
+- **Without an AI service,** sparky says that it couldn't find the topic.
 
 ## Where the code is
 

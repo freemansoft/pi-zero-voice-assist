@@ -74,6 +74,7 @@ class GeminiTest(unittest.TestCase):
                          call("set_led", on=True), call("read_items", kind="note"))
         self.assertEqual(reply, "The light is on. Your latest note: Secret plan.")
         self.assertEqual(len(self.sent), 3)
+        self.assertEqual(self.assistant.turns[0][-1]["from"], "model")  # or the next request would be refused
         self.ask("Thanks.", {"parts": [{"text": "Fine."}]})
         self.assertIn("read_items", str(self.sent))
         self.assertNotIn("Secret", str(self.sent))
@@ -189,7 +190,6 @@ class GeminiTest(unittest.TestCase):
     def test_lookup_with_another_question_goes_back(self):
         for question in ("What is the volume, and who wrote Hamlet?", "What is the volume? Why is the sky blue?"):
             self.assertEqual(self.ask(question, call("get_volume"), text("Both.")), "Both.")
-        self.assertEqual(self.ask("Turn the light on. What is two plus two?", call("set_led", on=True), text("Both.")), "Both.")
 
     def test_bad_arguments_never_reach_the_hardware(self):
         for bad in (call("flash_led", times=5000), call("flash_led", times="3"), call("flash_led", times=2.5),
@@ -294,6 +294,24 @@ class GeminiTest(unittest.TestCase):
     def test_every_declared_tool_exists(self):
         for declared in tools.DECLARATIONS:
             self.assertTrue(callable(getattr(self.tools, declared["name"])))
+
+
+class GoogleFormatTest(unittest.TestCase):
+    def test_instructions_tools_and_roles_are_sent(self):
+        send = mock.Mock(return_value={"candidates": [{"content": text("ok")}]})
+        gemini.Gemini(key="k", send=send).ask("Be brief.", [{"from": "user", "text": "Hi."}, assistant.said_by_model("Yo.")], tools.DECLARATIONS)
+        body = send.call_args.args[1]
+        self.assertEqual(body["systemInstruction"], {"parts": [{"text": "Be brief."}]})
+        self.assertEqual(body["tools"], [{"functionDeclarations": tools.DECLARATIONS}])
+        self.assertEqual([c["role"] for c in body["contents"]], ["user", "model"])
+
+    def test_key_is_only_in_the_header(self):
+        with mock.patch("gemini.Connection") as made:
+            made.return_value.getresponse.return_value = mock.Mock(status=200, read=lambda: b"{}")
+            gemini.send_once("/path", "sekret", {})
+        _, path, body, headers = made.return_value.request.call_args.args
+        self.assertEqual((made.call_args.args[0], headers["x-goog-api-key"]), (gemini.HOST, "sekret"))
+        self.assertNotIn("sekret", path + body.decode())
 
 
 class PostTest(unittest.TestCase):

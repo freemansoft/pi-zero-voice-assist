@@ -1,9 +1,9 @@
-# What you can say without Google
+# What you can say without an AI service
 
 [Back to the README](../README.md#what-stays-on-the-pi)
 
-The Pi handles these requests itself. **Anything else goes to Gemini,** which often understands
-other wordings. This page is made from `voice/commands.py`, so change that instead, then run
+The Pi handles these requests itself. **Anything else goes to the AI service,** which often
+understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
 
 ## How to read it

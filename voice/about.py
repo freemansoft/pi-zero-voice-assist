@@ -63,7 +63,7 @@ class Setup:
 
     def ai_model(self) -> str:
         if not self.service:
-            return "I answer simple requests myself, and don't ask Google for the rest."
+            return "I answer simple requests myself, and don't ask an A I service for the rest."
         return f"I answer simple requests myself. For the rest I ask {self.models}."
 
     def waking(self) -> str:
@@ -85,7 +85,7 @@ class Setup:
         """A summary, because all the details would take half a minute to say."""
         engine = "Piper" if speech.piper else "R H Voice" if speech.rhvoice else "Flite"
         hearing = f"hear you with {self.engine}'s {self.whisper} model, " if self.whisper else ""
-        helper = f"ask {self.service} when I need help" if self.service else "work without Google"
+        helper = f"ask {self.service} when I need help" if self.service else "work without an A I service"
         return (f"I {hearing}speak with {engine}, and {helper}. "
                 f"For more, ask about my {self.engine} model, voice, AI model, wake word or timing.")
 

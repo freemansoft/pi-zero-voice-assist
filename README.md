@@ -12,14 +12,14 @@ A press of under a second counts as a tap.
 something else.
 
 The Pi turns your speech into text with Whisper. It answers
-[simple requests](#what-stays-on-the-pi) itself. Google's [Gemini](docs/gemini.md) answers the rest,
-from the text only.
+[simple requests](#what-stays-on-the-pi) itself. An AI service answers the rest, from the text
+only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs/openai.md).
 
 | Light | Means |
 |---|---|
 | On | Listening to your request |
 | Breathing | Working, on the Pi |
-| Quick double blinks | **Waiting for Google**, so the text of your request has been sent |
+| Quick double blinks | **Waiting for the AI service**, so the text of your request has been sent |
 | On, off or slowly pulsing | Idle, as you last asked |
 
 **Contents:** [Tools](#tools) · [What stays on the Pi](#what-stays-on-the-pi) ·
@@ -35,11 +35,11 @@ from the text only.
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
 [Other destinations](docs/destinations.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Set up Discord](docs/setup-discord.md) ·
-[What you can say without Google](docs/local-requests.md)
+[What you can say without an AI service](docs/local-requests.md)
 
 ## Tools
 
-You don't need exact words. Gemini works out what you mean if the Pi can't.
+You don't need exact words. The AI service works out what you mean if the Pi can't.
 
 | Tool | Does | Arguments | Say, for example |
 |---|---|---|---|
@@ -53,7 +53,7 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 | `cancel_timers` | Cancels every running timer and timed reminder | None | "Cancel my timers" |
 | `list_timers` | Says which timers and timed reminders are running, and the time left | None | "How long is left on the timer?" |
 | `get_device_status` | Gets the processor temperature, free memory, free storage and uptime | `about`: temperature, memory, storage, uptime or all | "How hot are you?" |
-| `get_setup` | Says which speech model, voice, Gemini models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
+| `get_setup` | Says which speech model, voice, AI models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Look up Ada Lovelace" |
@@ -68,8 +68,8 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 
 ## What stays on the Pi
 
-The Pi handles simple requests without Google. That is quicker, and works when Google is
-busy. Ask "What can you do locally?" for a summary. These are examples, and
+The Pi handles simple requests without an AI service. That is quicker, and works when the
+service is busy. Ask "What can you do locally?" for a summary. These are examples, and
 [this page has every wording](docs/local-requests.md).
 
 | Request | For example | What is sent |
@@ -87,7 +87,7 @@ busy. Ask "What can you do locally?" for a summary. These are examples, and
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
 | Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
-| **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
+| **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to the AI service** |
 
 - **Your voice** is never sent, only text.
 - **With an [OpenAI-style service](docs/openai.md),** the text goes there, and not to Google.
@@ -96,19 +96,19 @@ busy. Ask "What can you do locally?" for a summary. These are examples, and
 - **Google** may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
 - **Follow-ups** work too, such as "And tomorrow?" after the weather.
-- **Gemini doesn't know** about requests that the Pi handled.
-- **If the Pi can't do one,** such as an unknown place, it asks Gemini.
+- **The AI service doesn't know** about requests that the Pi handled.
+- **If the Pi can't do one,** such as an unknown place, it asks the service.
 
 ### Local-only mode
 
-Sparky works without Gemini. It handles simple requests, and says that it can't do the rest.
-Nothing goes to Google. There are two ways to use it:
+Sparky works without an AI service. It handles simple requests, and says that it can't do the
+rest. Nothing goes to Google, or to any other AI service. There are two ways to use it:
 
 - **Without a key.** Press Return when the set-up asks for one. To switch to Gemini later,
-  [save a key](docs/gemini.md#set-it-up) and restart the service.
-- **With a key.** [Install the service again](#start-at-boot) with `--destination local`.
+  [save a key](docs/gemini.md#set-it-up). Then [install the service again](#start-at-boot), and choose Gemini.
+- **By choice.** [Install the service again](#start-at-boot), and choose None.
 
-Some things need Gemini, such as the time in Tokyo. So do "Remind me at 5 PM" and most
+Some things need an AI service, such as the time in Tokyo. So do "Remind me at 5 PM" and most
 other wordings.
 Weather, Wikipedia and Discord still work, so places, topics and to-dos go to them.
 
@@ -118,7 +118,7 @@ Use this to tell a mishearing from a poor answer:
 
 | Ask | What happens |
 |---|---|
-| "What did you hear?" or "What did I last say?" | It says your last request back, and whether the Pi or Google handled it |
+| "What did you hear?" or "What did I last say?" | It says your last request back, and what handled it |
 | "Say that again" or "What did you say?" | It repeats its last answer. Nothing is done again |
 | "Do it again" | It repeats the last action, such as flashing the light |
 
@@ -149,7 +149,7 @@ The answers come from the running program, so they match your options.
 | "How are you set up?" | A summary, and what else you can ask |
 | "Tell me about your Whisper model" or "How big is your window?" | The speech to text model and its size. Then the [windows](#from-recording-to-window), and the longest request |
 | "What voice are you using?" | The speaking program and voice |
-| "What Gemini model are you using?" | The models it asks, in order |
+| "What AI model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
 | "How long did that take?" | The length and window of the request before. Then the time to transcribe, answer and start speaking |
 
@@ -177,7 +177,8 @@ Use `--destination gemini-only` to send everything to Gemini instead.
 
 ### Answering a request
 
-Everything is on the Pi except the two shaded boxes. The Mac is not needed.
+Everything is on the Pi except the two shaded boxes. The Mac is not needed, unless your AI
+model runs on it.
 
 ```mermaid
 flowchart TB
@@ -185,8 +186,8 @@ flowchart TB
     ears["Listen<br/>listening.py, wake.py"]
     whisper["Speech to text<br/>whisper-server"]
     local{"Simple request?<br/>local.py, commands.py"}
-    gem["Ask Google<br/>assistant.py, gemini.py"]
-    api["Gemini API"]
+    gem["Ask the AI service<br/>assistant.py, with gemini.py<br/>or openai_style.py"]
+    api["Gemini, or an<br/>OpenAI-style service"]
     tools["Do it<br/>tools.py, weather.py"]
     discord["Discord"]
     speech["Text to speech<br/>speech.py"]
@@ -211,7 +212,7 @@ The diagram leaves out a few things:
 
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
   [Moonshine](#moonshine) runs inside it instead.
-- **Some results** go back to Gemini to be put into words.
+- **Some results** go back to the AI service to be put into words.
 - **The weather tool** sends the place to Open-Meteo.
 - **The Wikipedia tool** sends the topic to Wikipedia.
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
@@ -266,6 +267,7 @@ You need:
 - **Docker** for arm64 on that computer, such as Colima on Apple silicon.
 - **A Gemini key** from [AI Studio](https://aistudio.google.com/apikey). Leave billing off
   to stay on the free tier. This is optional; see [local-only mode](#local-only-mode).
+  An [OpenAI-style service](docs/openai.md) works in its place.
 
 Run these on the Mac, from this folder. They assume the Pi is `zap@sparky`. For another,
 add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
@@ -334,7 +336,7 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | `--moonshine` | Uses [Moonshine](#moonshine) in place of Whisper. It needs more than 512 MB |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
-| `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to Google |
+| `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to an AI service |
 | `--destination openai` | Asks an [OpenAI-style service](docs/openai.md) in place of Gemini, such as Ollama on your Mac |
 | `--destination NAME` | Uses [something else](docs/destinations.md), such as `echo` |
 
@@ -346,8 +348,11 @@ Install it as a service, once:
 ssh -t zap@sparky "sudo bash voice/install-service.sh"
 ```
 
+It asks which AI service to use: Gemini, an [OpenAI-style one](docs/openai.md), or none. To skip
+the question, add `--destination`, such as `--destination gemini`.
+
 Run it again to change the [options](#options), such as `--wake-phrase nabu --rhvoice`.
-**Old options are not kept,** so give all the ones you want.
+**Other options are not kept,** so give all the ones you want. It shows the old and new ones.
 
 It restarts itself after a crash. It gives up after 5 failed starts in 5 minutes.
 
@@ -656,7 +661,7 @@ What keeps it quick:
 - **No round trip** for simple requests, and one for most others.
 - **Another model** is asked when Google is slow or busy.
 - **Speech starts early,** because long first sentences are split at a comma.
-- **Piper** warms up while Gemini thinks, because Whisper pushes it out of memory.
+- **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.
 
 Google can still be slow or busy. [Gemini](docs/gemini.md#when-google-is-slow-or-busy) has the
 order of the models that it asks.
@@ -678,7 +683,7 @@ what a bot needs to know.
 | "Remind me to file my taxes" | It has no time, so it goes to [Discord](#post-to-discord) as `todo: File my taxes` |
 | "Remind me in 20 minutes to check the oven" | Sparky says "Reminder: check the oven" then |
 | "Remind me on April 10 to file my taxes" | Sparky can't do dates yet, and says so. Say "Hey Jarvis", then "Yes", to make it a to-do |
-| "Remind me to call Mom at 5 PM" | Gemini works out how long that is. It has to be within 24 hours |
+| "Remind me to call Mom at 5 PM" | The AI service works out how long that is. It has to be within 24 hours |
 
 - **A restart loses timed reminders,** like timers.
 - **"How much time is left?"** lists them, and "Cancel my timers" cancels them too.
@@ -686,11 +691,11 @@ what a bot needs to know.
 
 ## Add a tool
 
-A tool is something Gemini can ask the Pi to do. It has two parts with the same name, both
+A tool is something the AI model can ask the Pi to do. It has two parts with the same name, both
 in `voice/tools.py`. For example, to roll dice:
 
-1. **Describe it.** Add this to the `DECLARATIONS` list, before the closing `]`. Gemini
-   reads it to [choose the tool and its values](docs/how-requests-are-answered.md#how-gemini-chooses-a-tool-and-its-values).
+1. **Describe it.** Add this to the `DECLARATIONS` list, before the closing `]`. The
+   model reads it to [choose the tool and its values](docs/how-requests-are-answered.md#how-gemini-chooses-a-tool-and-its-values).
    Leave out `parameters` if there are none:
 
    ```python
@@ -713,9 +718,9 @@ in `voice/tools.py`. For example, to roll dice:
 5. **Restart the service:** `ssh -t zap@sparky "sudo systemctl restart voice"`
 6. **Try it.** Say "Hey Jarvis", then "Roll two dice".
 
-To skip Gemini, [add ways of asking](#add-a-way-of-asking) too.
+To skip the AI service, [add ways of asking](#add-a-way-of-asking) too.
 
-**Check the values you are given.** Gemini can get them wrong. `whole_number()` refuses
+**Check the values you are given.** The model can get them wrong. `whole_number()` refuses
 anything but 1 to 5 here.
 
 **What you return decides who words the reply:**
@@ -723,7 +728,7 @@ anything but 1 to 5 here.
 | Return | What happens | Good for |
 |---|---|---|
 | A sentence, like `"You rolled 4 and 2."` | The Pi speaks it as it is, which is faster | Most tools |
-| Data, like `{"celsius": 21.5}` | Gemini words the answer | Facts you might ask about in different ways |
+| Data, like `{"celsius": 21.5}` | The AI model words the answer | Facts you might ask about in different ways |
 
 [Example tools for hardware you add](docs/hardware-tools.md) has five more, for relays,
 LEDs, switches and sensors. **They are not in the program.**

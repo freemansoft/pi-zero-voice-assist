@@ -38,12 +38,12 @@ KEEP = {"the", "my", "your", "a", "is", "it", "for", "to", "like", "set", "turn"
 BETTER = {"timer": "my timers", "todos": "todos", "{read} (on|in) {list} {by}": "What's on my list"}
 NAMES = {"i": "I", "discord": "Discord", "google": "Google", "gemini": "Gemini", "whisper": "Whisper", "wikipedia": "Wikipedia"}
 
-INTRO = """# What you can say without Google
+INTRO = """# What you can say without an AI service
 
 [Back to the README](../README.md#what-stays-on-the-pi)
 
-The Pi handles these requests itself. **Anything else goes to Gemini,** which often understands
-other wordings. This page is made from `voice/commands.py`, so change that instead, then run
+The Pi handles these requests itself. **Anything else goes to the AI service,** which often
+understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
 
 ## How to read it

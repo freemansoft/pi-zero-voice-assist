@@ -4,13 +4,15 @@
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
 # Options, which replace the ones from last time:
 #   --piper, --rhvoice or --flite   use this voice, whatever the memory size
-#   --destination NAME              use something other than Gemini, such as local (nothing goes to Google)
+#   --destination NAME              send what the Pi can't answer to gemini, openai or another, or local for nowhere.
+#                                   Without this it asks you, or keeps the one from last time if there is no terminal
 #   --whisper base or tiny          turn speech into text accurately, or quickly
 #   --moonshine                     turn speech into text with Moonshine: quicker, but needs more than 512 MB of memory
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.
 set -euo pipefail
+SERVICE=/etc/systemd/system/voice.service
 
 # Set home and python for the user.
 find_program() {
@@ -58,6 +60,74 @@ WantedBy=multi-user.target
 UNIT
 }
 
+as_user() { sudo -u "$SUDO_USER" "$@"; }
+
+# The options in use now, if it is installed.
+old_options() {
+    if [ -f "$SERVICE" ]; then sed -n 's/^ExecStart=.*voice_loop\.py *//p' "$SERVICE"; fi
+}
+
+# The destination among some options, if any.
+destination_in() {
+    while [ $# -gt 0 ]; do
+        if [ "$1" = --destination ]; then echo "${2:-}"; fi
+        shift
+    done
+}
+
+# Set destination by asking. Give the one in use now, if any.
+ask_destination() {
+    local now="$1" default="" openai="" answer number name
+    local names=(gemini openai local) labels ready=(yes yes yes)
+    if [ ! -s "$home/.config/voice/gemini.key" ]; then ready[0]=""; fi
+    openai="$(as_user "$python" "$home/voice/openai_style.py" --show 2> /dev/null)" || ready[1]=""
+    labels=("Gemini" "OpenAI-style${openai:+: $openai}" "None: only simple requests are answered")
+    case "$now" in
+        ""|gemini|openai|local) ;;
+        *) names+=("$now"); labels+=("$now"); ready+=(yes) ;;
+    esac
+    echo "Which AI service should answer what the Pi can't?" >&2
+    for number in "${!names[@]}"; do
+        if [ -n "${ready[$number]}" ] && { [ -z "$default" ] || [ "${names[$number]}" = "$now" ]; }; then
+            default=$((number + 1))
+        fi
+        name="${labels[$number]}"
+        if [ -z "${ready[$number]}" ]; then name+="   (not set up)"; fi
+        if [ "${names[$number]}" = "$now" ]; then name+="   (now)"; fi
+        echo "  $((number + 1)). $name" >&2
+    done
+    while true; do
+        printf 'Choose [%s]: ' "$default" >&2
+        read -r answer || { echo "Nothing was changed." >&2; exit 1; }
+        answer="${answer:-$default}"
+        if ! [[ "$answer" =~ ^[1-9]$ ]] || [ "$answer" -gt "${#names[@]}" ]; then
+            echo "Type a number from 1 to ${#names[@]}." >&2
+        elif [ -n "${ready[$((answer - 1))]}" ]; then
+            destination="${names[$((answer - 1))]}"
+            return
+        elif [ "$answer" = 1 ]; then
+            echo "Save a Gemini key first. docs/gemini.md says how." >&2
+        else
+            echo "Run scripts/setup-openai.sh on your computer first." >&2
+        fi
+    done
+}
+
+is_terminal() { [ -t 0 ]; }
+
+# Set destination to the one to add to these options, or to nothing.
+choose_destination() {
+    destination=""
+    if [ -n "$(destination_in "$@")" ]; then return; fi
+    # shellcheck disable=SC2046  # they are plain words
+    destination="$(destination_in $(old_options))"
+    if [ -z "$destination" ] && [ -f "$SERVICE" ]; then destination=gemini; fi  # which is what it uses if not told
+    if is_terminal; then ask_destination "$destination"; fi
+}
+
+# The tests only want the functions.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return; fi
+
 if [ "${1:-}" = "--print" ]; then
     user="${2:?give a user name}"
     shift 2
@@ -73,10 +143,17 @@ if [ "$(id -u)" -ne 0 ] || [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ]; t
 fi
 
 find_program "$SUDO_USER"
+before="$(old_options)"
+choose_destination "$@"
+if [ -n "$destination" ]; then set -- "$@" --destination "$destination"; fi
 # Let the program check them too, so that a wrong name doesn't stop the service.
-sudo -u "$SUDO_USER" "$python" "$home/voice/voice_loop.py" "$@" --help > /dev/null
+as_user "$python" "$home/voice/voice_loop.py" "$@" --help > /dev/null
+if [ -f "$SERVICE" ] && [ "$before" != "$*" ]; then
+    echo "Options before: ${before:-none}"
+    echo "Options now:    ${*:-none}"
+fi
 
-unit "$SUDO_USER" "$@" > /etc/systemd/system/voice.service
+unit "$SUDO_USER" "$@" > "$SERVICE"
 systemctl daemon-reload
 systemctl enable voice.service
 systemctl restart voice.service

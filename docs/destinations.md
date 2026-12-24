@@ -53,7 +53,7 @@ down what you say:
    ssh -t zap@sparky "sudo bash voice/install-service.sh --destination notes"
    ```
 
-   Or go back to Gemini with `sudo systemctl start voice`, on the Pi.
+   Or go back to what you had with `sudo systemctl start voice`, on the Pi.
 
 Only the Gemini and OpenAI-style destinations use the tools. A new one is given them, as `_tools` above.
 To use them with another kind of AI service, copy how `voice/gemini.py` works with

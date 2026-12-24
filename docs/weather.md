@@ -19,7 +19,7 @@ the right place. Sparky keeps it in `~/.config/voice/home` on the Pi.
 | "What's the forecast for Friday?" | The same for that day, up to a week ahead |
 | "What's the weather in Paris?" | The same for another place |
 | "And tomorrow?" | A follow-up, straight after another weather request |
-| "What's the nicest day this week?" | Gemini's answer, from the forecast for the week |
+| "What's the nicest day this week?" | The AI service's answer, from the forecast for the week |
 
 The Pi handles all but the last by itself.
 [This page has every wording](local-requests.md#weather-and-home).
@@ -27,7 +27,7 @@ The Pi handles all but the last by itself.
 ## What is sent
 
 - **To Open-Meteo:** the name of a place, then its position on the map.
-- **To Google:** nothing, if the Pi handles the request. Otherwise, your words and perhaps the
+- **To the AI service:** nothing, if the Pi handles the request. Otherwise, your words and perhaps the
   forecast.
 
 ## How it works
@@ -50,7 +50,7 @@ sequenceDiagram
     Tools->>You: The Pi speaks the sentence
 ```
 
-For a whole week, Gemini gets the data and words the answer.
+For a whole week, the AI service gets the data and words the answer.
 
 ## Where the code is
 
