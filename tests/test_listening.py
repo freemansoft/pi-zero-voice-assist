@@ -111,12 +111,12 @@ class WaitForStartTest(unittest.TestCase):
         return listening.wait_for_start(mic, pressed, wake, level, busy)
 
     def test_button(self):
-        by_button, recent = self.wait([3])
-        self.assertEqual((by_button, len(recent), self.mic.reads), (True, 3, 3))
+        by_button, recent = self.wait([7])
+        self.assertEqual((by_button, len(recent), self.mic.reads), (True, 7, 7))
 
-    def test_press_from_before_does_not_count(self):
-        self.wait([4], before=True)
-        self.assertEqual(self.mic.reads, 4)
+    def test_early_press_waits_to_hear_the_room(self):
+        self.assertTrue(self.wait([], before=True)[0])
+        self.assertEqual(self.mic.reads, listening.SETTLE)
 
     def test_wake_phrase(self):
         by_button, recent = self.wait(wake=FakeWake(at=7))
@@ -125,7 +125,7 @@ class WaitForStartTest(unittest.TestCase):
     def test_own_voice_is_ignored(self):
         busy = iter([True] * 5 + [False] * 99)
         wake = FakeWake(at=3)
-        by_button, recent = self.wait([2], wake, lambda: next(busy))
+        by_button, recent = self.wait([], wake, lambda: next(busy))
         self.assertEqual((by_button, len(recent)), (False, 3))
         self.assertEqual((self.mic.reads, wake.resets), (8, 2))
 

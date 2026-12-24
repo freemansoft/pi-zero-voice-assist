@@ -69,6 +69,7 @@ SERVER_PORT = 8178
 # Held from the start of a request to the spoken reply, so that a timer never talks over the
 # user or finds the speaker busy.
 conversation = threading.Lock()
+HEARD_S = 1.5  # how much of a reminder has to be said for a tap to mean that it was heard
 
 
 def window(seconds: float, model: str) -> int:
@@ -200,10 +201,28 @@ def to_wav(pcm: bytes) -> bytes:
 
 
 def announce(text: str) -> None:
-    """Speak from another thread, such as a timer, once the device is free."""
+    """Speak from another thread, such as a timer, once the device is free.
+
+    A tap in the first moments was probably meant to ask something, by someone who
+    has not taken this in, so it is said once more. Another tap stops that.
+    """
     with conversation:
-        print(f"Announcing: {text}", flush=True)
-        speak(text)
+        for _ in range(2):
+            speech.stopped.clear()
+            print(f"Announcing: {text}", flush=True)
+            start = time.monotonic()
+            speak(text)
+            if not speech.stopped.is_set() or time.monotonic() - start - speech.started_after > HEARD_S:
+                break
+            time.sleep(1)
+
+
+def on_press(pressed: threading.Event) -> None:
+    """The first tap during a request or a reply ends it. Any other is a request to listen."""
+    if conversation.locked() and not speech.stopped.is_set():
+        speech.stop()
+    else:
+        pressed.set()
 
 
 def answer(transcriber: Whisper | Moonshine, wav: bytes, destination, tidy=None) -> str:
@@ -220,6 +239,9 @@ def answer(transcriber: Whisper | Moonshine, wav: bytes, destination, tidy=None)
     print(f"Heard ({setup.current.whisper:.1f} s): {text or '(no speech)'}", flush=True)
     if not text:
         return "" if tidy else "Sorry, I didn't catch that."
+    if speech.stopped.is_set():
+        print("Stopped before it was handled", flush=True)
+        return ""
     speech.warm_up()
     return ask(destination, text)
 
@@ -253,11 +275,7 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
     pressed = threading.Event()
-
-    def press():
-        pressed.set()
-        speech.stop()  # a tap during a reply ends it, and wait_for_start() then forgets the tap
-    button.when_pressed = press
+    button.when_pressed = lambda: on_press(pressed)
     speak("Ready.")
     how = "tap the button and speak, or hold it while you speak."
     print(f'Say "{phrase.words}", {how}' if detector else how.capitalize(), "Press Ctrl+C to stop.", flush=True)
@@ -273,10 +291,14 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
                         pcm, tidy = record_until_quiet(mic, level, recent), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
+                    speech.stopped.clear()  # from here on, a tap ends the request
+                    pressed.clear()
                     reply = respond_safely(transcriber, destination, light, pcm, tidy)
                 finally:
                     light.idle()
-                if reply:
+                if reply and speech.stopped.is_set():
+                    print("Stopped before the reply", flush=True)
+                elif reply:
                     try:
                         speak(reply)
                     except Exception as error:

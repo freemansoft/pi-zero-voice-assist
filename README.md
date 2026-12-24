@@ -8,7 +8,8 @@ A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1
 You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
 
-**To stop a reply,** tap the button while sparky is speaking. Tap again to ask something else.
+**To stop sparky,** tap the button while it is thinking or speaking. Tap again to ask
+something else.
 
 The Pi turns your speech into text with Whisper. It answers
 [simple requests](#what-stays-on-the-pi) itself. Google's [Gemini](docs/gemini.md) answers the rest,
@@ -131,7 +132,11 @@ sparky says nothing. "Forget it" and "Stop" work too.
 - **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
 - **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
 - **Saying nothing** works too. Sparky gives up after 4 seconds.
-- **Once sparky is speaking,** tap the button to stop it. It can't hear you then.
+- **Once sparky is thinking or speaking,** it can't hear you. Tap the button instead. It may
+  already have done what you asked.
+- **A reminder** that you cut off in its first moments is said once more.
+- **This is handled on the Pi,** so it doesn't work with `--destination gemini-only`. The
+  button still does.
 
 ### Ask about its setup
 

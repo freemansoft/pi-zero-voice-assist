@@ -4,6 +4,7 @@
 import array
 import io
 import sys
+import threading
 import tempfile
 import unittest
 import wave
@@ -97,6 +98,52 @@ class FailureTest(unittest.TestCase):
             whisper.check_running.side_effect = RuntimeError("whisper-server stopped")
             with self.assertRaises(RuntimeError):
                 ask()
+
+
+class ButtonTest(unittest.TestCase):
+    def setUp(self):
+        speech = self.speech = voice_loop.speech
+        speech.stopped.clear()
+        self.addCleanup(speech.stopped.clear)
+        self.pressed = threading.Event()
+
+    def test_first_tap_ends_a_reply_and_the_next_asks(self):
+        with voice_loop.conversation:
+            voice_loop.on_press(self.pressed)
+            self.assertEqual((self.speech.stopped.is_set(), self.pressed.is_set()), (True, False))
+            voice_loop.on_press(self.pressed)
+            self.assertTrue(self.pressed.is_set())
+
+    def test_tap_when_idle_asks(self):
+        voice_loop.on_press(self.pressed)
+        self.assertEqual((self.speech.stopped.is_set(), self.pressed.is_set()), (False, True))
+
+    def test_tap_during_transcription_means_nothing_is_done(self):
+        whisper = mock.Mock()
+        whisper.transcribe.side_effect = lambda _: self.speech.stop() or "Turn the light on."
+        with mock.patch("sys.stdout"):
+            self.assertEqual(voice_loop.answer(whisper, b"", self.fail), "")
+
+    def announce(self, *taps):
+        """taps has how long each announcement is heard before a tap, or None for no tap."""
+        clock, taps, said = [100.0], list(taps), []
+
+        def speak(text):
+            said.append(text)
+            if (tap := taps.pop(0)) is not None:
+                clock[0] += tap
+                self.speech.stop()
+        with mock.patch.object(voice_loop, "speak", speak), mock.patch.object(self.speech, "started_after", 0), \
+                mock.patch.object(voice_loop.time, "monotonic", lambda: clock[0]), \
+                mock.patch.object(voice_loop.time, "sleep"), mock.patch("sys.stdout"):
+            voice_loop.announce("Reminder: check the oven.")
+        return len(said)
+
+    def test_reminder_cut_off_at_once_is_said_again(self):
+        self.assertEqual(self.announce(None), 1)
+        self.assertEqual(self.announce(3), 1)
+        self.assertEqual(self.announce(0.3, None), 2)
+        self.assertEqual(self.announce(0.3, 0.3), 2)
 
 
 class MoonshineTest(unittest.TestCase):

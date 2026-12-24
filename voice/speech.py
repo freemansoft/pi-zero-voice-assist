@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import wave
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 from listening import AUDIO_DEVICE
@@ -42,7 +42,7 @@ piper = None  # the loaded voice, or None to use RHVoice
 rhvoice = True  # False to use only Flite
 started_after = 0.0  # seconds that the last speech took to start
 player = None  # the running aplay, if any
-stopped = threading.Event()  # set to cut short what is being said
+stopped = threading.Event()  # set by stop(), and cleared by the caller of speak() before the next reply
 
 
 def small_system() -> bool:
@@ -138,14 +138,13 @@ def warm_up() -> None:
 
 
 def stop() -> None:
-    """Cut short what is being said. Does nothing if that is nothing."""
+    """Cut short what is being said, or is about to be."""
     stopped.set()
     if playing := player:
-        playing.terminate()
+        playing.kill()  # which drops the sound that aplay still holds
 
 
 def speak(text: str) -> None:
-    stopped.clear()
     if piper:
         with in_use:
             if play(made for piece in pieces(text) for made in make_with_piper(piece)):
@@ -154,11 +153,20 @@ def speak(text: str) -> None:
         # Two at a time, so that the next piece is ready when one has been played.
         makers = ThreadPoolExecutor(2)
         try:
-            if play(makers.map(make_with_rhvoice, pieces(text))):
+            if play(as_made([makers.submit(make_with_rhvoice, piece) for piece in pieces(text)])):
                 return
         finally:
             makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
     speak_with_flite(text)
+
+
+def as_made(futures: list):
+    """Each result in turn, without waiting for one that stop() has made useless."""
+    for future in futures:
+        while not wait([future], timeout=0.05).done:
+            if stopped.is_set():
+                return
+        yield future.result()
 
 
 def make_with_piper(text: str):
@@ -192,7 +200,7 @@ def play(sounds) -> bool:
                     ["aplay", "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE",
                      "-r", str(rate), "-c", "1"], stdin=subprocess.PIPE)
                 if stopped.is_set():  # just before there was a player to stop
-                    player.terminate()
+                    player.kill()
             player.stdin.write(volume.apply(pcm))
             player.stdin.flush()
     except Exception as error:

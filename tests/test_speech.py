@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import Future
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,6 +32,8 @@ class FakePiper:
 
 class SpeechTest(unittest.TestCase):
     def speak(self, piper, player_status=0, rhvoice=RuntimeError("not installed"), text="Hello."):
+        speech.stopped.clear()
+        self.addCleanup(speech.stopped.clear)
         player = mock.Mock(returncode=player_status)
         with mock.patch.object(speech, "piper", piper), \
                 mock.patch.object(speech.subprocess, "Popen", return_value=player) as popen, \
@@ -88,7 +91,7 @@ class SpeechTest(unittest.TestCase):
             yield SENTENCE
         self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), player_status=1), (1, 1, 0))
         self.assertIsNone(speech.player)
-        speech.stop()  # when nothing is being said, so the next is still heard
+        speech.stop()  # when nothing is being said
         self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 2, 0))
 
     def test_stopping_ends_a_real_player_at_once(self):
@@ -97,11 +100,19 @@ class SpeechTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as errors:
             start = time.monotonic()
             timer = threading.Timer(0.3, speech.stop)
+            self.addCleanup(speech.stopped.clear)
             timer.start()
-            speech.stopped.clear()
             self.assertTrue(speech.play([(16000, bytes(10**6))]))  # more than a pipe holds
         self.assertLess(time.monotonic() - start, 5)
         self.assertEqual((errors.getvalue(), "Stopped speaking" in out.getvalue()), ("", True))
+
+    def test_stopping_does_not_wait_for_the_next_piece(self):
+        self.addCleanup(speech.stopped.clear)
+        slow = Future()
+        threading.Timer(0.2, speech.stop).start()
+        start = time.monotonic()
+        self.assertEqual(list(speech.as_made([slow])), [])
+        self.assertLess(time.monotonic() - start, 2)
 
     def test_piper_is_chosen_only_with_enough_memory(self):
         with tempfile.TemporaryDirectory() as folder:

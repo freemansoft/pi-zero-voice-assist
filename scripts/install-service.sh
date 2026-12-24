@@ -6,7 +6,7 @@
 #   --piper, --rhvoice or --flite   use this voice, whatever the memory size
 #   --destination NAME              use something other than Gemini, such as local (nothing goes to Google)
 #   --whisper base or tiny          turn speech into text accurately, or quickly
-#   --moonshine                     turn speech into text with Moonshine: quicker, but needs 1 GB of memory
+#   --moonshine                     turn speech into text with Moonshine: quicker, but needs more than 512 MB of memory
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.

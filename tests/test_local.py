@@ -230,6 +230,13 @@ class LocalTest(unittest.TestCase):
         self.assertEqual(self.passed_on, [])
         self.assertEqual(local.understand("Turn the light on and add tea to my list."), [ON, post("todo", "tea")])
 
+    def test_a_topic_is_not_the_next_request(self):
+        self.assertEqual(local.understand("Look up Mars and turn the light on."), [look_up("Mars"), ON])
+        for text in ("Look up Ada Lovelace and tell me when she died.", "Look up cats on Wikipedia, then what is a dog?"):
+            self.assertIsNone(local.understand(text), text)
+        for topic in ("salt and pepper", "Dr. King", "show and tell", "Stop and Shop", "Romeo and Juliet"):
+            self.assertEqual(local.understand(f"Look up {topic}."), [look_up(topic)])
+
     def test_private_commands_are_explained_here(self):
         self.assertIn("goes to Google", self.ask("What commands stay private?"))
         self.assertEqual((self.tools.calls, self.passed_on), ([], []))
@@ -267,7 +274,7 @@ class LocalTest(unittest.TestCase):
         tools = FakeTools()
         ask = local.LocalFirst(tools, self.fail)
         ask("Turn the light on.")
-        for text in ("Never mind.", "Nevermind", "Cancel that.", "Hey Jarvis, never mind.", "Oh, never mind.", "Forget it.", "Stop.",
+        for text in ("Never mind.", "Nevermind", "Cancel that.", "Hey Jarvis, never mind.", "Oh, never mind.", "Forget it.", "Stop.", "Stop. Stop.", "Stop and cancel.", "Stop stop. Stop stop.", "Stop, cancel that!", "Never mind, stop.",
                      "Set a timer for ten minutes. Never mind.", "Set a timer for, never mind.", "Take a note, never mind.",
                      "What's the weather in, uh, no, cancel that."):
             self.assertEqual(ask(text), "", text)
@@ -275,7 +282,7 @@ class LocalTest(unittest.TestCase):
         self.assertIn("I heard: Turn the light on.", ask("What did you hear?"))
         ask("Never mind. Turn the light off.")
         self.assertEqual(tools.calls, [ON, OFF])
-        for text in ("Who sang Nevermind?", "Never mind the gap, what is a gap year?", "Cancel my timers.", "Stop pulsing.", "Add never mind to my list."):
+        for text in ("Who sang Nevermind?", "Never mind the gap, what is a gap year?", "Cancel my timers.", "Stop pulsing.", "Stop the timer.", "Stop and cancel my timers.", "", "Add never mind to my list."):
             self.assertFalse(local.dismissed(text), text)
 
     def test_what_was_heard(self):

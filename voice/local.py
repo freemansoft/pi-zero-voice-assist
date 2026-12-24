@@ -41,6 +41,10 @@ NOT_A_NAME = re.compile(r"^(?:the|my|our|his|her|their|a)\b"
 NOT_A_TOPIC = re.compile(r"^(?:how|what|whats|who|whose|when|where|why|which|whether|if|is|are|do|does|my|your|our|some|any|to|at)\b"
                          r"|^(?:information|info|facts|details)$|\b(?:weather|forecast|news|today|tonight|tomorrow|yesterday|now|current|latest|price|score|phone number|address"
                          r"|something|things|stuff|a topic|up)\b", re.IGNORECASE)
+# "Mars and turn the light on", but not "salt and pepper" or "show and tell".
+ANOTHER_REQUEST = re.compile(r"(?:[.,;!?]|\b(?:and|then|also))\s+(?:(?:and|then|also|please|can you|could you)\s+)*"
+                             r"(?:tell|turn|switch|set|put|add|give|say|read|play|flash|blink|pulse|make|take|post|send|remind|cancel"
+                             r"|stop|start|what|whats|who|when|where|why|how|explain|show|find|look|search|check|compare)\s+\w", re.IGNORECASE)
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
 
@@ -115,7 +119,7 @@ def task(words: str) -> str:
 
 def topic(words: str) -> str:
     """The name of something, to look up. Questions and live facts are for Gemini."""
-    if NOT_A_TOPIC.search(words):
+    if NOT_A_TOPIC.search(words) or ANOTHER_REQUEST.search(words):
         raise ValueError(f"{words} is not a topic")
     return item(words)
 
@@ -213,6 +217,9 @@ def command(request: str) -> tuple[str, dict] | None:
     return None
 
 
+# Nothing but ways to stop, perhaps repeated: "Stop. Stop." Gemini would take that to mean the timers.
+ONLY_DISMISSED = re.compile("(?:(?:and |then )*(?:" + "|".join(
+    pattern.pattern for tool, _, pattern in PATTERNS if tool == "dismiss") + "))+")
 DISMISSED = re.compile(r"[,.;!?…—-]\s*" + compile_phrase("[oh|no|wait] [actually] {dismiss}").pattern + "$")
 
 
@@ -223,8 +230,7 @@ def dismissed(text: str) -> bool:
     """
     if DISMISSED.search(" ".join(text.lower().rstrip(" .,!?…—-").split()) + " "):
         return True
-    found = command(text)
-    return found is not None and found[0] == "dismiss"
+    return ONLY_DISMISSED.fullmatch(" ".join(re.findall(r"[a-z']+", tidy(text))) + " ") is not None
 
 
 def understand(text: str) -> list[tuple[str, dict]] | None:

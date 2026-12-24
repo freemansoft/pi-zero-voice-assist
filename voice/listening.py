@@ -74,18 +74,20 @@ def level(block: bytes) -> float:
     return 10 * math.log10(max(1.0, variance)) - 20 * math.log10(32768)
 
 
+SETTLE = blocks(0.32)  # of the room to hear before a request, if the button was tapped very early
+
+
 def wait_for_start(mic, pressed, wake, level, busy):
     """Wait for the button or the wake phrase.
 
-    pressed is an event that is set at each press, so that even a very quick tap
-    counts. Returns whether it was the button, and the recent (block, level)
-    pairs. Neither counts while busy(), when the assistant itself is speaking.
+    pressed is an event that is set by a press, so that even a very quick tap counts,
+    and so does one from just before this. Returns whether it was the button, and the recent (block, level)
+    pairs. Neither is acted on while busy(), when the assistant itself is speaking.
     wake is None if there is no detector.
     """
     recent = deque(maxlen=HISTORY)
     if wake:
         wake.reset()
-    pressed.clear()
     was_busy = False
     while True:
         block = mic.read()
@@ -95,11 +97,11 @@ def wait_for_start(mic, pressed, wake, level, busy):
         if was_busy:
             was_busy = False
             recent.clear()
-            pressed.clear()
             if wake:
                 wake.reset()
         recent.append((block, level(block)))
-        if pressed.is_set():
+        if pressed.is_set() and len(recent) >= SETTLE:
+            pressed.clear()
             return True, list(recent)
         if wake and wake.heard(block):
             return False, list(recent)
