@@ -3,7 +3,7 @@
 [Back to the README](../README.md)
 
 This only matters if Piper speaks on a 512 MB board. It was worked out on the Pi Zero 2 W
-**with Whisper `tiny`**. `--piper` chooses `tiny` there by itself.
+**with Whisper `tiny`**. `--tts piper` chooses `tiny` there by itself.
 
 About 195 MB was free before a voice was loaded. Piper needs nearly all of that at its
 peak. `voice/speech.py` does two things about it.

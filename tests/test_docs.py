@@ -85,7 +85,7 @@ class DocsTest(unittest.TestCase):
             with self.subTest(tool["name"]):
                 self.assertTrue(f"| `{tool['name']}` |" in section(README, "Tools"), "Add it to the Tools table")
         options = re.findall(r'add_argument\("(--[a-z-]+)"', (ROOT / "voice" / "voice_loop.py").read_text())
-        self.assertIn("--moonshine", options)
+        self.assertIn("--stt", options)
         for option in options:
             with self.subTest(option):
                 self.assertTrue(re.search(rf"{option}(?![\w-])", prose(README)), "Add it to the README")

@@ -191,13 +191,32 @@ class MoonshineTest(unittest.TestCase):
                 mock.patch.multiple(voice_loop, Moonshine=mock.DEFAULT, Whisper=mock.DEFAULT, run_loop=mock.DEFAULT,
                                     describe_moonshine=mock.DEFAULT, describe_whisper=mock.DEFAULT, Tools=mock.DEFAULT,
                                     choose_model=mock.DEFAULT, load_piper=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \
-                mock.patch("voice_loop.signal.signal"), mock.patch("speech.small_system", return_value=small):
+                mock.patch("voice_loop.signal.signal"), mock.patch("speech.small_system", return_value=small), \
+                mock.patch("speech.should_use_piper", return_value=not small), mock.patch("speech.rhvoice", True):
             voice_loop.main()
+            self.voices = [name for name, used in (("piper", made["load_piper"].called), ("rhvoice", voice_loop.speech.rhvoice)) if used]
+        self.model_asked_for = made["choose_model"].call_args and made["choose_model"].call_args.args[0]
         return [name for name in ("Moonshine", "Whisper") if made[name].called]
 
+    def test_voices(self):
+        """RHVoice is also there in case Piper fails."""
+        for options, small, voices in (((), False, ["piper", "rhvoice"]), ((), True, ["rhvoice"]),
+                                       (("--tts", "piper"), True, ["piper", "rhvoice"]), (("--tts", "rhvoice"), False, ["rhvoice"]),
+                                       (("--tts", "flite"), False, [])):
+            with self.subTest(options=options, small=small):
+                self.start("--destination", "echo", *options, small=small)
+                self.assertEqual(self.voices, voices)
+
+    def test_whisper_models(self):
+        for options, model in (((), None), (("--stt", "whisper"), None), (("--stt", "whisper-base"), "base"),
+                               (("--stt", "whisper-tiny"), "tiny")):
+            with self.subTest(options):
+                self.assertEqual(self.start("--destination", "echo", *options, small=False), ["Whisper"])
+                self.assertEqual(self.model_asked_for, model)
+
     def test_only_with_enough_memory(self):
-        self.assertEqual(self.start("--destination", "echo", "--moonshine", small=False), ["Moonshine"])
-        self.assertEqual(self.start("--destination", "echo", "--moonshine", small=True), ["Whisper"])
+        self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=False), ["Moonshine"])
+        self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=True), ["Whisper"])
         self.assertEqual(self.start("--destination", "echo", small=False), ["Whisper"])
 
 

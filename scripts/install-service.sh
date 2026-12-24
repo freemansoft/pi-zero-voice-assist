@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: MIT
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
 # Options, which replace the ones from last time:
-#   --piper, --rhvoice or --flite   use this voice, whatever the memory size
+#   --tts NAME                      speak with piper, rhvoice or flite. Without this, the memory size decides
 #   --destination NAME              send what the Pi can't answer to gemini, openai or another, or local for nowhere.
 #                                   Without this it asks you, or keeps the one from last time if there is no terminal
-#   --whisper base or tiny          turn speech into text accurately, or quickly
-#   --moonshine                     turn speech into text with Moonshine: quicker, but needs more than 512 MB of memory
+#   --stt NAME                      turn speech into text with whisper (the default), whisper-base, whisper-tiny
+#                                   or moonshine, which needs more than 512 MB of memory
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.
@@ -26,8 +26,18 @@ find_program() {
 check_options() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --piper|--rhvoice|--flite|--moonshine|--no-wake-word) shift ;;
-            --destination|--wake-phrase|--whisper)
+            --no-wake-word) shift ;;
+            --tts)
+                case "${2:-}" in
+                    piper|rhvoice|flite) shift 2 ;;
+                    *) echo "Give piper, rhvoice or flite after --tts" >&2; exit 1 ;;
+                esac ;;
+            --stt)
+                case "${2:-}" in
+                    whisper|whisper-base|whisper-tiny|moonshine) shift 2 ;;
+                    *) echo "Give whisper, whisper-base, whisper-tiny or moonshine after --stt" >&2; exit 1 ;;
+                esac ;;
+            --destination|--wake-phrase)
                 [[ "${2:-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { echo "Give a name after $1" >&2; exit 1; }
                 shift 2 ;;
             *) echo "Unknown option: $1" >&2; exit 1 ;;

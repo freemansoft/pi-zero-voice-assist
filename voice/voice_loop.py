@@ -64,6 +64,8 @@ SERVER_BIN = BASE / "bin" / "whisper-server"
 # The first is more accurate. The second is quicker and needs about 40 MB less memory,
 # but repeats itself with a window shorter than the full one.
 WHISPER_MODELS = {"base": "ggml-base.en-q5_1.bin", "tiny": "ggml-tiny.en-q5_1.bin"}
+SPEECH_TO_TEXT = ["whisper", *(f"whisper-{name}" for name in WHISPER_MODELS), "moonshine"]
+VOICES = ["piper", "rhvoice", "flite"]
 SERVER_PORT = 8178
 
 # Held from the start of a request to the spoken reply, so that a timer never talks over the
@@ -338,16 +340,12 @@ def main() -> int:
                         help="answer these 16 kHz mono files instead of using the button")
     parser.add_argument("--text", nargs="+", metavar="WORDS",
                         help="send these questions in order, printing the replies, without audio")
-    voices = parser.add_mutually_exclusive_group()
-    voices.add_argument("--piper", action="store_true",
-                        help="use the most natural voice; normal with more than 512 MB of memory, if it is installed")
-    voices.add_argument("--rhvoice", action="store_true", help="use a voice that needs little memory; normal otherwise")
-    voices.add_argument("--flite", action="store_true", help="use the simplest voice")
-    hearing = parser.add_mutually_exclusive_group()
-    hearing.add_argument("--whisper", choices=list(WHISPER_MODELS),
-                         help="base makes fewer mistakes, and is normal if it is installed; tiny is quicker")
-    hearing.add_argument("--moonshine", action="store_true",
-                         help="use Moonshine in place of Whisper: quicker, but needs more than 512 MB of memory")
+    parser.add_argument("--tts", choices=VOICES,
+                        help="what speaks. Without this, it is piper with more than 512 MB of memory, or else rhvoice. "
+                             "piper sounds the most natural; rhvoice needs little memory; flite is the simplest")
+    parser.add_argument("--stt", choices=SPEECH_TO_TEXT, default="whisper",
+                        help="what turns speech into text. whisper is normal, and chooses a model; whisper-base makes "
+                             "fewer mistakes; whisper-tiny is quicker; moonshine is quick, but needs more than 512 MB of memory")
     waking = parser.add_mutually_exclusive_group()
     waking.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT,
                         help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
@@ -370,18 +368,18 @@ def main() -> int:
             light.idle()
         return 0
 
-    speech.rhvoice = not args.flite
-    use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()
-    if args.moonshine and speech.small_system():
+    speech.rhvoice = args.tts != "flite"
+    use_piper = args.tts == "piper" or not args.tts and speech.should_use_piper()
+    if args.stt == "moonshine" and speech.small_system():
         # It would leave next to nothing free, so everything would crawl.
         print("Moonshine needs more than 512 MB of memory, so using Whisper.", flush=True)
-        args.moonshine = False
-    if args.moonshine:
+        args.stt = "whisper"
+    if args.stt == "moonshine":
         print("Loading Moonshine...", flush=True)
         transcriber = Moonshine()
         describe_moonshine()
     else:
-        model = choose_model(args.whisper, prefer_small=use_piper and speech.small_system())
+        model = choose_model(args.stt.removeprefix("whisper").strip("-") or None, prefer_small=use_piper and speech.small_system())
         print(f"Loading Whisper ({model})...", flush=True)
         transcriber = Whisper(model)
         describe_whisper(model)

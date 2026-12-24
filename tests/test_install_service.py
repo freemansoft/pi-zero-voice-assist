@@ -73,7 +73,7 @@ class InstallServiceTest(unittest.TestCase):
         return done.stdout.strip()
 
     def test_when_it_asks(self):
-        for old, options, unasked in (("--destination openai --rhvoice", "--piper", "openai"), ("--rhvoice", "", "gemini"), ("", "", "gemini"),
+        for old, options, unasked in (("--destination openai --tts rhvoice", "--tts piper", "openai"), ("--tts rhvoice", "", "gemini"), ("", "", "gemini"),
                                       (None, "", "")):
             with self.subTest(old=old):
                 self.assertEqual(self.choose(old, options, terminal=False), unasked)
@@ -83,19 +83,25 @@ class InstallServiceTest(unittest.TestCase):
     def test_every_option_of_the_program_is_passed_on(self):
         source = (ROOT / "voice" / "voice_loop.py").read_text(encoding="utf-8")
         options = set(re.findall(r'add_argument\("(--[a-z-]+)"', source)) - {"--wav", "--text"}
-        self.assertIn("--moonshine", options)
+        self.assertIn("--stt", options)
         for option in options:
-            option += {"--destination": " openai", "--whisper": " tiny", "--wake-phrase": " nabu"}.get(option, "")
+            option += {"--destination": " openai", "--stt": " whisper-tiny", "--tts": " rhvoice", "--wake-phrase": " nabu"}.get(option, "")
             done = self.bash(f"home=/h; python=/p; check_options {option} && unit zap {option}")
             self.assertIn(f"\nExecStart=/p /h/voice/voice_loop.py {option}\n", done.stdout, done.stderr)
-        for bad in ("--destination 'x; reboot'", "--destination", "--oops"):
+        for bad in ("--destination 'x; reboot'", "--destination", "--oops", "--stt", "--stt whisper-huge", "--moonshine", "--tts", "--tts whisper", "--piper"):
             self.assertNotEqual(self.bash(f"check_options {bad}").returncode, 0, bad)
+
+    def test_every_speech_choice_is_accepted(self):
+        import voice_loop
+        for option, names in (("--stt", voice_loop.SPEECH_TO_TEXT), ("--tts", voice_loop.VOICES)):
+            for name in names:
+                self.assertEqual(self.bash(f"check_options {option} {name}").returncode, 0, name)
 
     def test_old_options_are_read(self):
         service = self.home / "voice.service"
-        service.write_text("User=x\nExecStart=/x/python /x/voice/voice_loop.py --rhvoice --destination openai\nRestart=always\n")
-        done = self.bash(f'SERVICE="{service}"; old_options; destination_in $(old_options); destination_in --piper; SERVICE=/none; old_options')
-        self.assertEqual((done.stdout, done.stderr), ("--rhvoice --destination openai\nopenai\n", ""))
+        service.write_text("User=x\nExecStart=/x/python /x/voice/voice_loop.py --tts rhvoice --destination openai\nRestart=always\n")
+        done = self.bash(f'SERVICE="{service}"; old_options; destination_in $(old_options); destination_in --tts piper; SERVICE=/none; old_options')
+        self.assertEqual((done.stdout, done.stderr), ("--tts rhvoice --destination openai\nopenai\n", ""))
 
 
 if __name__ == "__main__":

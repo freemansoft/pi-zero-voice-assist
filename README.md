@@ -338,9 +338,10 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | Option | Does |
 |---|---|
 | None | Listens for "Hey Jarvis", uses Gemini, and chooses models by [memory](#memory) |
-| `--piper`, `--rhvoice` or `--flite` | Uses that [voice](#voices) |
-| `--whisper base` or `tiny` | Turns [speech into text](#speech-to-text) accurately, or quickly |
-| `--moonshine` | Uses [Moonshine](#moonshine) in place of Whisper. It needs more than 512 MB |
+| `--tts piper`, `rhvoice` or `flite` | Speaks with that [voice](#voices). Otherwise, [memory](#memory) decides |
+| `--stt whisper` | Turns [speech into text](#speech-to-text) with Whisper. This is the default |
+| `--stt whisper-base` or `whisper-tiny` | The same, accurately or quickly |
+| `--stt moonshine` | Uses [Moonshine](#moonshine) instead. It needs more than 512 MB |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to an AI service |
@@ -358,7 +359,7 @@ ssh -t zap@sparky "sudo bash voice/install-service.sh"
 It asks which AI service to use: Gemini, an [OpenAI-style one](docs/openai.md), or none. To skip
 the question, add `--destination`, such as `--destination gemini`.
 
-Run it again to change the [options](#options), such as `--wake-phrase nabu --rhvoice`.
+Run it again to change the [options](#options), such as `--wake-phrase nabu --tts rhvoice`.
 **Other options are not kept,** so give all the ones you want. It shows the old and new ones.
 
 It restarts itself after a crash. It gives up after 5 failed starts in 5 minutes.
@@ -431,7 +432,7 @@ It ignores the phrase while it is thinking or speaking.
 
 ## Speech to text
 
-Whisper runs on the Pi. Choose a model with `--whisper NAME`:
+Whisper runs on the Pi. Choose a model with `--stt whisper-NAME`:
 
 | Name | Whisper model | Fully right, near | Fully right, far | Time for 2 to 4 s of speech |
 |---|---|---|---|---|
@@ -447,7 +448,7 @@ Whisper runs on the Pi. Choose a model with `--whisper NAME`:
 
 ### Moonshine
 
-Moonshine is another model that runs on the Pi. Choose it with `--moonshine`. **It needs more
+Moonshine is another model that runs on the Pi. Choose it with `--stt moonshine`. **It needs more
 than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 
 | | Whisper `base` | Moonshine base |
@@ -462,7 +463,8 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 
 - **Times and memory** are from the Zero 2 W, on 24 December 2026. Nothing else was running.
 - **The rest** is the same test as above, plus 64 longer recordings.
-- **It is new here.** Nobody has used it on a 1 GB board, or tested it with real voices.
+- **With a real voice, it did worse.** One person made 10 requests on a Pi 3. It got 4 right and
+  3 wrong, and heard no words in 3. Whisper is the better choice so far.
 - **Moonshine tiny** was tried too. It took 0.9 s, but only got 66% right near and 53% far.
 - **The code** is in `voice/moonshine.py`. It uses sherpa-onnx.
 
@@ -545,7 +547,7 @@ These were tried on the Pi Zero 2 W, on 23 December 2026. None uses the cloud.
 | RHVoice `clb` | US woman | 10 MB | 21 MB | None | 1.2 to 1.3 s | 1.8 s |
 | RHVoice `bdl` | US man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
 | RHVoice `alan` | Scottish man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
-| Piper `en_US-lessac-low` (with `--piper`) | US woman | 63 MB | 194 MB | 7.1 s | 0.9 s | 2.8 s |
+| Piper `en_US-lessac-low` (with `--tts piper`) | US woman | 63 MB | 194 MB | 7.1 s | 0.9 s | 2.8 s |
 | Piper `en_US-ryan-low` | US man | 63 MB | 184 MB | 6.8 s | 0.9 s | 2.4 s |
 | Piper `en_US-amy-low` | US woman | 63 MB | 202 MB | 12.3 s | 1.3 s | 3.3 s |
 | Piper `en_GB-alan-low` | British man | 63 MB | 202 MB | 6.8 s | 1.2 s | 3.3 s |
@@ -571,8 +573,8 @@ These were tried on the Pi Zero 2 W, on 23 December 2026. None uses the cloud.
 
 - **RHVoice:** set `RHVOICE_VOICE` in `voice/speech.py` to `clb`, `bdl` or `alan`.
   `RHVOICE_LOUDNESS` evens out how loud they are. Then deploy and restart.
-- **Piper, RHVoice or Flite:** [set up the service again](#start-at-boot) with `--piper`,
-  `--rhvoice` or `--flite`.
+- **Piper, RHVoice or Flite:** [set up the service again](#start-at-boot) with
+  `--tts piper`, `--tts rhvoice` or `--tts flite`.
 - **Another Piper voice:** set `VOICE` and `VOICE_URL` in `scripts/install-packages.sh`.
   Set `PIPER_VOICE` in `voice/speech.py` too.
 
@@ -583,10 +585,10 @@ The program looks at the memory that Linux reports, and chooses:
 | Memory | Voice | Whisper |
 |---|---|---|
 | 512 MB or less | RHVoice | `base` |
-| 512 MB or less, with `--piper` | Piper | `tiny` |
+| 512 MB or less, with `--tts piper` | Piper | `tiny` |
 | More than 512 MB | Piper | `base` |
 
-`--whisper` and the voice options override this. `--moonshine` does too, above 512 MB.
+`--stt` and `--tts` override this. Moonshine only works above 512 MB.
 
 ### On the Pi Zero 2 W, with 512 MB
 
@@ -625,12 +627,12 @@ The rest are estimates from the Zero 2 W:
 | Options | You get | Estimated use, of about 900 MB |
 |---|---|---|
 | None | The best of both: `base` and Piper | Up to 490 MB |
-| `--rhvoice` | A quicker start, but a more mechanical voice | Up to 340 MB |
-| `--moonshine` | Much quicker transcripts, with slightly more mistakes | Up to 635 MB |
-| `--whisper tiny` | Quicker transcripts, with more mistakes | Up to 455 MB |
-| `--rhvoice --whisper tiny` | The least memory, for running other programs too | Up to 300 MB |
+| `--tts rhvoice` | A quicker start, but a more mechanical voice | Up to 340 MB |
+| `--stt moonshine` | Much quicker transcripts, with slightly more mistakes | Up to 635 MB |
+| `--stt whisper-tiny` | Quicker transcripts, with more mistakes | Up to 455 MB |
+| `--tts rhvoice --stt whisper-tiny` | The least memory, for running other programs too | Up to 300 MB |
 
-- **Start with no options.** There is plenty of room. Then try `--moonshine`.
+- **Start with no options.** There is plenty of room.
 - **Use a good power supply,** of 5.1 V and 2.5 A for a Pi 3. A weak one slows it down.
 - **A Pi 3** has the same kind of processor as the Zero 2 W. **A Pi 4 or 5** is faster.
 - **A bigger Whisper model** should fit, but will be slower. Add it to `MODELS` in
