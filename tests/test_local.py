@@ -219,7 +219,7 @@ class LocalTest(unittest.TestCase):
     def test_commands_only_use_real_tools(self):
         declared = {d["name"]: d.get("parameters", {}).get("properties", {}) for d in tools.DECLARATIONS}
         for name, args, pattern in local.PATTERNS:
-            if name not in ("say", "recall"):
+            if name not in ("say", "recall", "dismiss"):
                 used = {local.SLOTS[group.rsplit("_", 1)[0]][1] for group in pattern.groupindex}
                 self.assertLessEqual(used | set(args), set(declared[name]), pattern.pattern)
 
@@ -243,6 +243,21 @@ class LocalTest(unittest.TestCase):
         self.ask("Remind me to file my taxes.")
         self.ask("Yes.")
         self.assertEqual(self.passed_on, ["Yes.", "Yes."])
+
+    def test_never_mind_says_and_does_nothing(self):
+        tools = FakeTools()
+        ask = local.LocalFirst(tools, self.fail)
+        ask("Turn the light on.")
+        for text in ("Never mind.", "Nevermind", "Cancel that.", "Hey Jarvis, never mind.", "Oh, never mind.", "Forget it.", "Stop.",
+                     "Set a timer for ten minutes. Never mind.", "Set a timer for, never mind.", "Take a note, never mind.",
+                     "What's the weather in, uh, no, cancel that."):
+            self.assertEqual(ask(text), "", text)
+        self.assertEqual(tools.calls, [ON])
+        self.assertIn("I heard: Turn the light on.", ask("What did you hear?"))
+        ask("Never mind. Turn the light off.")
+        self.assertEqual(tools.calls, [ON, OFF])
+        for text in ("Who sang Nevermind?", "Never mind the gap, what is a gap year?", "Cancel my timers.", "Stop pulsing.", "Add never mind to my list."):
+            self.assertFalse(local.dismissed(text), text)
 
     def test_what_was_heard(self):
         self.assertIn("haven't heard", self.ask("What did you hear?"))

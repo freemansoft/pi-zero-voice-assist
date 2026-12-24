@@ -166,20 +166,4 @@ sequenceDiagram
     Gem->>You: The reply is spoken (after 1.2 s)
 ```
 
-## When Google is slow
-
-The program asks another model after 1 second. The README has
-[the order](../README.md#when-google-is-slow-or-busy).
-
-```mermaid
-sequenceDiagram
-    participant Gem as gemini.py
-    participant A as gemini-3-flash-preview
-    participant B as gemini-3.5-flash-lite
-    Gem->>A: request
-    Note over Gem,B: 1 s, no answer
-    Gem->>B: the same request
-    B-->>Gem: answer (0.6 s later)
-    Note over Gem: Used after 1.6 s in all
-    A-->>Gem: answer (after 6 s): ignored
-```
+[Gemini](gemini.md#when-google-is-slow-or-busy) shows what happens when Google is slow.

@@ -40,6 +40,7 @@ WORDS = {
     "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were))",
     "latest": "(last|latest|newest|recent|most recent)",
     "by": "[(from|by|posted by|sent by) {sender}]",
+    "dismiss": "(never mind|nevermind|cancel (that|this|it|that request|my request)|forget (it|that|about it)|ignore that|scratch that)",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -255,6 +256,10 @@ COMMANDS = [
         "what (is|was) your [last|previous] (answer|reply|response)",
         "{repeat} (your|the) (last|previous) (answer|reply|response) [again]",
     ]),
+
+    # Said after waking the assistant by mistake. "dismiss" is not a tool: local.py says
+    # nothing. It also drops a request that ends with one of these: "Set a timer, never mind."
+    ("dismiss", {}, ["[oh|no|actually] {dismiss}", "stop", "cancel", "nothing", "go away", "ignore me"]),
 
     # What is handled here. "say" is not a tool: the text is spoken as it is.
     ("say", {"text": SUMMARY}, [

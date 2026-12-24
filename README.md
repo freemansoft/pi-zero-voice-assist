@@ -9,7 +9,7 @@ You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
 
 The Pi turns your speech into text with Whisper. It answers
-[simple requests](#what-stays-on-the-pi) itself. Google's Gemini answers the rest,
+[simple requests](#what-stays-on-the-pi) itself. Google's [Gemini](docs/gemini.md) answers the rest,
 from the text only.
 
 | Light | Means |
@@ -29,8 +29,9 @@ from the text only.
 **More detail:** [How requests are answered](docs/how-requests-are-answered.md) ·
 [Fitting Piper into memory](docs/piper-memory.md) ·
 [Example tools for hardware you add](docs/hardware-tools.md) ·
-[Use something other than Gemini](docs/destinations.md) ·
-[Set up Discord](docs/setup-discord.md)
+[Gemini](docs/gemini.md) · [Use something other than Gemini](docs/destinations.md) ·
+[Weather](docs/weather.md) · [Set up Discord](docs/setup-discord.md) ·
+[What you can say without Google](docs/local-requests.md)
 
 ## Tools
 
@@ -56,15 +57,14 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 | `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3; `kind`: todo, note, message, or none for all; `sender`: a device or person, or none for all | "What are my last three to-dos?" |
 
 - **Timers and timed reminders:** up to 10 can run at once. A restart loses them.
-- **Weather** comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). It needs no
-  key, and is free for non-commercial use.
-- **Your home** is kept on the Pi, in `~/.config/voice/home`.
-- **For Celsius,** set `FAHRENHEIT` to `False` in `voice/weather.py`.
+- **[Weather](docs/weather.md)** comes from Open-Meteo, and needs no key. Say where you live
+  first: "Set my home to Portland, Maine".
 
 ## What stays on the Pi
 
 The Pi handles simple requests without Google. That is quicker, and works when Google is
-busy. Ask "What can you do locally?" for a summary.
+busy. Ask "What can you do locally?" for a summary. These are examples, and
+[this page has every wording](docs/local-requests.md).
 
 | Request | For example | What is sent |
 |---|---|---|
@@ -75,6 +75,7 @@ busy. Ask "What can you do locally?" for a summary.
 | Device status | "How hot are you?", "What is your status?" | Nothing |
 | Its own setup | "What Whisper model are you using?", "How long did that take?" | Nothing |
 | What it heard | "What did you hear?", "Say that again" | Nothing |
+| [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
@@ -96,7 +97,7 @@ Sparky works without Gemini. It handles simple requests, and says that it can't 
 Nothing goes to Google. There are two ways to use it:
 
 - **Without a key.** Press Return when the set-up asks for one. To switch to Gemini later,
-  [save a key](#set-up) and restart the service.
+  [save a key](docs/gemini.md#set-it-up) and restart the service.
 - **With a key.** [Install the service again](#start-at-boot) with `--destination local`.
 
 Some things need Gemini, such as other wordings, the time in Tokyo, and "Remind me at 5 PM".
@@ -115,6 +116,15 @@ Use this to tell a mishearing from a poor answer:
 It only remembers the last request, and forgets it at a restart. The
 [log](#now-that-it-is-a-service) has older ones. This doesn't work with
 `--destination gemini-only`.
+
+### Never mind
+
+If you wake sparky by mistake, say "Never mind" or "Cancel that". The light goes out, and
+sparky says nothing. "Forget it" and "Stop" work too.
+
+- **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
+- **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
+- **Saying nothing** works too. Sparky gives up after 4 seconds.
 
 ### Ask about its setup
 
@@ -143,8 +153,9 @@ The wording is in `voice/commands.py`. The top of the file explains the brackets
 
 1. Find the request. Add a line in lower case, such as `"light it up",`.
 2. Add an example to `LOCAL` in `tests/test_local.py`.
-3. Run `python3 -m unittest discover tests`.
-4. Run `scripts/deploy.sh`, then restart the service.
+3. Run `python3 scripts/list_requests.py` to update [the list of wordings](docs/local-requests.md).
+4. Run `python3 -m unittest discover tests`.
+5. Run `scripts/deploy.sh`, then restart the service.
 
 Use `--destination gemini-only` to send everything to Gemini instead.
 
@@ -284,11 +295,7 @@ Install packages, turn on the HAT, turn off the default audio, and reboot:
 scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"
 ```
 
-Save the key, or replace it later:
-
-```bash
-ssh -t zap@sparky 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
-```
+Then [save the Gemini key](docs/gemini.md#set-it-up).
 
 </details>
 
@@ -427,7 +434,6 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 ### From recording to window
 
 This is for Whisper. Moonshine records in the same way, but has no window.
-
 
 ```mermaid
 flowchart TB
@@ -637,29 +643,8 @@ What keeps it quick:
 - **Speech starts early,** because long first sentences are split at a comma.
 - **Piper** warms up while Gemini thinks, because Whisper pushes it out of memory.
 
-### When Google is slow or busy
-
-Google took 0.5 to 6.6 s for similar short questions. Sometimes it refuses. So the program
-asks several models, in this order:
-
-| | Model | Why |
-|---|---|---|
-| 1 | `gemini-3-flash-preview` | Better answers, but only 20 requests a day are free |
-| 2 | `gemini-3.5-flash-lite` | Quick and dependable. Handles everything once the first is used up |
-| 3 | `gemini-3.5-flash-lite` again | A second try is often quicker than waiting |
-| 4 | `gemini-helium` | Clever, but often too busy |
-
-It asks the next after 1 second, or at once if one refuses. It uses the first good answer.
-[This diagram](docs/how-requests-are-answered.md#when-google-is-slow) shows how.
-
-- **Nothing happens twice.** Tools only run for the answer that is used.
-- **A model over its limit** is skipped until Google says it is ready.
-- **A bad key** stops the search, because no other model would accept it.
-- **Each round trip** can use up to four requests of your free limits.
-
-To change the order, edit `MODELS` in `voice/gemini.py`. `NEXT_AFTER_S` is the wait. By
-hand, you can set `GEMINI_MODEL` instead, with commas between names. The service ignores
-it.
+Google can still be slow or busy. [Gemini](docs/gemini.md#when-google-is-slow-or-busy) has the
+order of the models that it asks.
 
 ## Post to Discord
 

@@ -202,6 +202,20 @@ def command(request: str) -> tuple[str, dict] | None:
     return None
 
 
+DISMISSED = re.compile(r"[,.;!?…—-]\s*" + compile_phrase("[oh|no|wait] [actually] {dismiss}").pattern + "$")
+
+
+def dismissed(text: str) -> bool:
+    """Whether the user has thought better of it, perhaps halfway: "Set a timer, never mind."
+
+    There has to be a pause, so that "Who sang Nevermind?" is still a question.
+    """
+    if DISMISSED.search(" ".join(text.lower().rstrip(" .,!?…—-").split()) + " "):
+        return True
+    found = command(text)
+    return found is not None and found[0] == "dismiss"
+
+
 def understand(text: str) -> list[tuple[str, dict]] | None:
     """The tools to run, or None if any part is not a simple request."""
     if found := command(text):
@@ -227,7 +241,12 @@ class LocalFirst:
         self.heard = self.handled_by = self.answer = ""
 
     def __call__(self, text: str) -> str:
+        if dismissed(text):
+            print("Local: dismissed", flush=True)
+            return ""  # so nothing is said, and the request before is still the last one
         calls = understand(text) or self.follow_up(text)
+        if calls:
+            calls = [call for call in calls if call[0] != "dismiss"]  # "Never mind. Turn the light on."
         if calls and all(name == "recall" for name, _ in calls):
             # Not a request in itself, so that asking twice gives the same answer.
             self.answer = " ".join(self.recall(**args) for _, args in calls)
