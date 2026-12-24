@@ -22,12 +22,14 @@ HEY = r"(?:(?:hey|hay|he|hi|they|a|okay)\W+)?"
 # In a live trial of "Hey Jarvis", a cutoff of 0.5 heard 14 of 15 tries at up to across
 # the room, and 0.97 (the model's default) heard 12. The others were only tried with
 # computer voices: of 56 quiet clips, 0.5 heard 51 for jarvis, 54 for nabu, 56 for
-# mycroft and 42 for alexa.
+# mycroft and 42 for alexa. At 0.5, nabu also woke for "OK Jarvis", both live and in 6 of 44
+# clips. At 0.7 it woke for none, and still heard as many of "Okay Nabu" (41 of 44).
 PHRASES = {
     "jarvis": Phrase("Hey Jarvis", "hey_jarvis", HEY + r"j[aeiou]+r?[vb][aeiou]+r?[sc]e?"),
     "nabu": Phrase("Okay Nabu", "okay_nabu",
                    # Without "okay", only close spellings: "Nova Scotia" is a place.
-                   r"o\W?k(?:ay)?\W*n[aeiou]+h?[bv]h?[aeiou]+h?|n[ae]+h?b(?:u|oo|ou)h?|o\W?k(?:ay)?\W*now(?:\W+uh)?"),
+                   r"o\W?k(?:ay)?\W*n[aeiou]+h?[bv]h?[aeiou]+h?|n[ae]+h?b(?:u|oo|ou)h?|o\W?k(?:ay)?\W*now(?:\W+uh)?",
+                   cutoff=0.7),
     "mycroft": Phrase("Hey Mycroft", "hey_mycroft", HEY + r"m[iy]\W?[ck]r[aeo]+(?:ff?|s|pp?)(?:t|ed)"),
     "alexa": Phrase("Alexa", "alexa", r"(?:hey\W+)?[aei]l[ae]x(?:a|er|uh)"),
 }

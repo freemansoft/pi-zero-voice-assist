@@ -28,8 +28,10 @@ TEXT = {"action": "query", "format": "json", "formatversion": 2, "prop": "extrac
         "ppprop": "disambiguation", "exintro": 1, "explaintext": 1}
 
 # For a model, which would otherwise answer from memory as if it had read an article.
-NOT_FOUND = (". Don't look up that title again. If you do know the topic, answer in one sentence that "
-             "begins \"I couldn't find that on Wikipedia, but from memory,\". If not, say only that you couldn't find it.")
+# Hearing the topic shows the user when it was misheard.
+NOT_FOUND = ("I couldn't find {0} on Wikipedia. Don't look up that title again. If you do know the topic, answer in one "
+             "sentence that begins \"I couldn't find {0} on Wikipedia, but from memory,\". If not, say only "
+             "\"I couldn't find {0} on Wikipedia.\"")
 UNREACHABLE = "I can't reach Wikipedia right now."
 ABBREVIATION = re.compile(r"(?:\b(?:[A-Za-z]|Dr|Mr|Mrs|Ms|St|Jr|Sr|Mt|Ft|Lt|Col|Gen|Prof|Rev|Inc|Co|Ltd|No|vs|c|ca|approx)|\.[A-Za-z])\.$")
 
@@ -128,7 +130,7 @@ def look_up(topic: str, details: bool = False) -> str | dict:
             return (f"On Wikipedia, {topic} can mean several things. Ask me to look up one of these: "
                     f"{', '.join(names[:-1])}{', or ' if names[:-1] else ''}{names[-1].rstrip('.')}.")
     if not page or page["meanings"] or not opening(page["text"]):
-        raise ValueError(f"I couldn't find {topic} on Wikipedia{NOT_FOUND if details else ''}")
+        raise ValueError(NOT_FOUND.format(topic) if details else f"I couldn't find {topic} on Wikipedia")
     print(f"Wikipedia: https://{HOST}/wiki/{quote(page['title'].replace(' ', '_'))}", flush=True)
     if details:
         return {"article": page["title"], "text": " ".join(page["text"].split())[:MAX_DETAILS]}

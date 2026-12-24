@@ -62,6 +62,7 @@ class WikipediaTest(unittest.TestCase):
                     mock.patch.object(wikipedia, "named", return_value=None), self.assertRaises(ValueError) as caught:
                 wikipedia.look_up("Zed", details=details)
             self.assertTrue(str(caught.exception).startswith("I couldn't find Zed on Wikipedia"))
+            self.assertEqual(str(caught.exception).count("I couldn't find Zed on Wikipedia"), 3 if details else 1)
             self.assertEqual("from memory" in str(caught.exception), details)  # the Pi speaks the other as it is
 
     def test_several_meanings(self):

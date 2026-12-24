@@ -418,6 +418,10 @@ ssh -t zap@sparky "sudo systemctl start voice"
 The clips are computer voices, made as quiet as the HAT hears people. A person has only
 tried "Hey Jarvis". It heard 14 of 15 tries, up to across the room.
 
+**Say "Okay NAH-boo",** not "Hey Nabu", which is heard far less. "OK Jarvis" used to wake `nabu`
+too, so it is stricter since that test. It still hears as many normal clips. It heard 18 of 22
+very quiet ones, down from 20.
+
 [Set up the service again](#start-at-boot) with `--wake-phrase NAME` to change it. Any
 other phrase needs a new microWakeWord model, trained on a computer.
 
