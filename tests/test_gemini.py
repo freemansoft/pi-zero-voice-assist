@@ -239,6 +239,10 @@ class GeminiTest(unittest.TestCase):
         }.items():
             self.assertEqual(assistant.speakable(symbols), words)
 
+    def test_every_kind_of_hyphen_is_kept(self):
+        for hyphen in "-\u2010\u2011\u2012\u2013":
+            self.assertEqual(assistant.speakable(f"A 14,115{hyphen}foot, French{hyphen}colonial peak."), "A 14,115-foot, French-colonial peak.")
+
     def test_a_fault_in_a_tool_is_not_blamed_on_the_arguments(self):
         with mock.patch.object(self.tools, "get_volume", lambda: None + 1), self.assertRaises(TypeError):
             self.tools.call("get_volume", {})

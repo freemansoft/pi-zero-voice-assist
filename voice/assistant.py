@@ -93,7 +93,8 @@ def speakable(text: str) -> str:
     text = spell_out(text)
     text = re.sub(r"°\s*C\b", " degrees Celsius", text)
     text = re.sub(r"°\s*F\b", " degrees Fahrenheit", text)
-    text = text.replace("°", " degrees").replace("’", "'").replace("—", ", ").replace("–", "-")
+    text = text.replace("°", " degrees").replace("’", "'").replace("—", ", ")
+    text = re.sub("[\u2010-\u2013]", "-", text)  # kinds of hyphen that would be lost, such as in "French-colonial"
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     text = " ".join(re.sub(r"[*_`#]+", "", text).split())
     text = re.sub(r"\b(\d{1,2}) ?: ?(\d\d)\b", r"\1:\2", text)  # some models put thin spaces in a time
