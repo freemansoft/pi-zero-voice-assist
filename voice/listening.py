@@ -109,10 +109,10 @@ def wait_for_start(mic, pressed, wake, level, busy):
             return False, list(recent)
 
 
-def record_after_press(mic, button, level, recent) -> bytes | None:
+def record_after_press(mic, button, level, recent, cancelled=lambda: False) -> bytes | None:
     """Record while the button is held or, after a tap, until the speaker stops.
 
-    Returns None if nobody speaks after a tap.
+    Returns None if nobody speaks after a tap, or if it is cancelled by another.
     """
     recording = []
     while button.is_pressed and len(recording) < MAX_RECORD:
@@ -125,7 +125,7 @@ def record_after_press(mic, button, level, recent) -> bytes | None:
     threshold = quiet + TAP_MARGIN
     # Something said during the press counts, but not the clicks of the button.
     spoken = [i for i, block in enumerate(recording[:-CLICK]) if i >= CLICK and level(block) > threshold]
-    return until_quiet(mic, level, recording, threshold, spoken, quiet)
+    return until_quiet(mic, level, recording, threshold, spoken, quiet, cancelled)
 
 
 def background(levels: list[float]) -> float:
@@ -139,18 +139,18 @@ def speech_threshold(levels: list[float]) -> float:
     return quiet + max(6.0, 0.4 * (max(levels[-PHRASE:]) - quiet))
 
 
-def record_until_quiet(mic, level, recent) -> bytes | None:
+def record_until_quiet(mic, level, recent, cancelled=lambda: False) -> bytes | None:
     """Record the request that follows the wake phrase, until the speaker stops.
 
-    Returns None if nobody speaks. The wake phrase is included only when the
+    Returns None if nobody speaks, or if it is cancelled. The wake phrase is included only when the
     request followed it without a pause, so that no word of it is lost.
     """
     threshold = speech_threshold([l for _, l in recent])
-    return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold)
+    return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold, cancelled=cancelled)
 
 
-def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> bytes | None:
-    """Add to the recording until the speaker stops. None if nobody speaks.
+def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancelled=lambda: False) -> bytes | None:
+    """Add to the recording until the speaker stops. None if nobody speaks, or cancelled() is true.
 
     spoken has the positions of any speech so far. If the background level is given
     as quiet, the threshold rises to suit how loud the speaker turns out to be.
@@ -165,6 +165,8 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
     tail = PHRASE_TAIL if quiet is None else CLICK
     while True:
         block = mic.read()
+        if cancelled():
+            return None
         position = len(recording)
         recording.append(block)
         loudness = level(block)

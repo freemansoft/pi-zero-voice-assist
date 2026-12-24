@@ -102,6 +102,13 @@ class RecordUntilQuietTest(unittest.TestCase):
         self.assertEqual(len(long), MAX_RECORD)
         self.assertEqual(long.count(VOICE), MAX_RECORD - MARGIN)
 
+    def test_cancelling_stops_at_once(self):
+        for record in (lambda mic, cancelled: listening.record_until_quiet(mic, level, self.recent, cancelled),
+                       lambda mic, cancelled: listening.record_after_press(mic, FakeButton([True, False]), level, self.recent, cancelled)):
+            mic = FakeMic([QUIET] * 5 + [VOICE] * 100)
+            self.assertIsNone(record(mic, lambda: mic.reads == 20))
+            self.assertEqual(mic.reads, 20)
+
     def test_noisy_room_still_ends(self):
         noisy = [(b"", l) for l in [-56, -58] * 20 + [VOICE] * 10]
         self.assertIsNotNone(self.record([-57] * 15 + [VOICE] * 12 + [-56, -58] * 20, noisy))

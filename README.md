@@ -8,8 +8,8 @@ A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1
 You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
 
-**To stop sparky,** tap the button while it is thinking or speaking. Tap again to ask
-something else.
+**To stop sparky,** tap the button while it is listening, thinking or speaking. Tap again to
+ask something else.
 
 The Pi turns your speech into text with Whisper. It answers
 [simple requests](#what-stays-on-the-pi) itself. An AI service answers the rest, from the text
@@ -134,8 +134,9 @@ sparky says nothing. "Forget it" and "Stop" work too.
 - **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
 - **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
 - **Saying nothing** works too. Sparky gives up after 4 seconds.
-- **Once sparky is thinking or speaking,** it can't hear you. Tap the button instead. It may
-  already have done what you asked.
+- **A tap of the button** cancels at any time. While sparky listens, nothing you said is used.
+- **Once sparky is thinking or speaking,** it can't hear you, so tap the button. It may already
+  have done what you asked.
 - **A reminder** that you cut off in its first moments is said once more.
 - **This is handled on the Pi,** so it doesn't work with `--destination gemini-only`. The
   button still does.
@@ -511,6 +512,7 @@ flowchart TB
 | Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet, or 2 s if you have said little |
 | Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
 | Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
+| Tap the button while it listens | | At once, and Whisper is not used |
 
 Every recording stops at 10 seconds, even if you are still talking.
 

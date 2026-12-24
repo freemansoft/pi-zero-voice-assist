@@ -285,16 +285,19 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
         with Microphone() as mic:
             by_button, recent = wait_for_start(mic, pressed, detector, level, conversation.locked)
             with conversation:
+                speech.stopped.clear()  # from here on, a tap ends the request
+                pressed.clear()
                 light.listening()
                 try:
                     if by_button:
-                        pcm, tidy = record_after_press(mic, button, level, recent), None
+                        pcm, tidy = record_after_press(mic, button, level, recent, speech.stopped.is_set), None
                     else:
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
-                        pcm, tidy = record_until_quiet(mic, level, recent), phrase.remove_from
+                        pcm, tidy = record_until_quiet(mic, level, recent, speech.stopped.is_set), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
-                    speech.stopped.clear()  # from here on, a tap ends the request
-                    pressed.clear()
+                    if speech.stopped.is_set():
+                        print("Cancelled while listening", flush=True)
+                        continue
                     reply = respond_safely(transcriber, destination, light, pcm, tidy)
                 finally:
                     light.idle()

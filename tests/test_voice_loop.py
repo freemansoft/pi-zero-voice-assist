@@ -138,6 +138,37 @@ class ButtonTest(unittest.TestCase):
         with mock.patch("sys.stdout"):
             self.assertEqual(voice_loop.answer(whisper, b"", self.fail), "")
 
+    def requests(self, by_button, *taps):
+        """Run the loop once for each request. taps has whether the button is tapped while it listens."""
+        light, button, taps = mock.Mock(), mock.Mock(), list(taps)
+
+        def record(*args):
+            self.assertFalse(args[-1]())  # a tap from before doesn't count
+            if taps.pop(0):
+                button.when_pressed()
+                return None if args[-1]() else b"not cancelled"
+            return b"request"
+
+        class Done(Exception):
+            pass
+        with mock.patch.multiple(voice_loop, Microphone=mock.MagicMock(), load_wake_word=mock.DEFAULT, speak=mock.DEFAULT, setup=mock.DEFAULT,
+                                 record_after_press=record, record_until_quiet=record,
+                                 respond_safely=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \
+                mock.patch.object(voice_loop, "wait_for_start", side_effect=[(by_button, [(b"", -40)])] * len(taps) + [Done]), \
+                self.assertRaises(Done):
+            made["respond_safely"].return_value = "Hi."
+            voice_loop.run_loop(mock.Mock(), mock.Mock(), button, light, mock.Mock(words="Hey Jarvis"))
+        self.assertFalse(voice_loop.conversation.locked())
+        self.assertEqual(light.listening.call_count, light.idle.call_count)
+        return [c.args[3] for c in made["respond_safely"].call_args_list], [c.args[0] for c in made["speak"].call_args_list][1:]
+
+    def test_tap_while_listening_cancels_only_that_request(self):
+        for by_button in (False, True):
+            with self.subTest(by_button=by_button):
+                self.assertEqual(self.requests(by_button, True), ([], []))
+                self.assertEqual(self.requests(by_button, True, False), ([b"request"], ["Hi."]))
+                self.assertEqual(self.requests(by_button, False, True, False), ([b"request"] * 2, ["Hi."] * 2))
+
     def announce(self, *taps):
         """taps has how long each announcement is heard before a tap, or None for no tap."""
         clock, taps, said = [100.0], list(taps), []
