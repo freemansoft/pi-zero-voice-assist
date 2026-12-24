@@ -123,7 +123,7 @@ The answers come from the running program, so they match your options.
 | Ask | It says |
 |---|---|
 | "How are you set up?" | A summary, and what else you can ask |
-| "What Whisper model are you using?" or "How big is your window?" | The speech to text model, its size, the [window](#from-recording-to-window) for each length of recording, and the longest request |
+| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model, its size, the [window](#from-recording-to-window) for each length of recording, and the longest request |
 | "What voice are you using?" | The speaking program and voice |
 | "What Gemini model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
@@ -185,6 +185,7 @@ flowchart TB
 The diagram leaves out a few things:
 
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
+  [Moonshine](#moonshine) runs inside it instead.
 - **Some results** go back to Gemini to be put into words.
 - **The weather tool** sends the place to Open-Meteo.
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
@@ -201,7 +202,7 @@ The Mac is only needed to edit, build and deploy.
 flowchart TB
     subgraph web["Downloads"]
         github["GitHub<br/>whisper.cpp source"]
-        files["PyPI and Hugging Face<br/>Python packages, Whisper models,<br/>Piper voice"]
+        files["PyPI, Hugging Face and GitHub<br/>Python packages, Whisper and<br/>Moonshine models, Piper voice"]
     end
     subgraph mac["Mac"]
         repo["This repository"]
@@ -262,7 +263,7 @@ add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
    scripts/deploy.sh
    ```
 
-4. Install the Whisper models, wake word detector and Piper voice, once:
+4. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
 
    ```bash
    scripts/install-packages.sh
@@ -308,6 +309,7 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | None | Listens for "Hey Jarvis", uses Gemini, and chooses models by [memory](#memory) |
 | `--piper`, `--rhvoice` or `--flite` | Uses that [voice](#voices) |
 | `--whisper base` or `tiny` | Turns [speech into text](#speech-to-text) accurately, or quickly |
+| `--moonshine` | Uses [Moonshine](#moonshine) in place of Whisper. It needs more than 512 MB |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to Google |
@@ -401,7 +403,31 @@ Whisper runs on the Pi. Choose a model with `--whisper NAME`:
 - **`tiny`** sometimes gets stuck and repeats itself.
 - **A hint** of words to expect is not used. It made `tiny` worse, and barely helped `base`.
 
+### Moonshine
+
+Moonshine is another model that runs on the Pi. Choose it with `--moonshine`. **It needs more
+than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
+
+| | Whisper `base` | Moonshine base |
+|---|---|---|
+| Time for 2.5 s of speech | 3.5 s | 1.3 s |
+| Time for 4 s of speech | 3.8 s | 2.0 s |
+| Time for 6 s of speech | 6.2 s | 3.3 s |
+| Fully right, near | 79% | 73% |
+| Fully right, far | 70% | 64% |
+| Fully right, in requests of about 4 to 10 s | 60% | 68% |
+| Memory at its peak | 140 MB | 285 MB |
+
+- **Times and memory** are from the Zero 2 W, on 24 December 2026, with nothing else running.
+- **The rest** is the same test as above, plus 64 longer recordings.
+- **It is new here.** Nobody has used it on a 1 GB board, or tested it with real voices.
+- **Moonshine tiny** was tried too. It took 0.9 s, but only got 66% right near and 53% far.
+- **The code** is in `voice/moonshine.py`. It uses sherpa-onnx.
+
 ### From recording to window
+
+This is for Whisper. Moonshine records in the same way, but has no window.
+
 
 ```mermaid
 flowchart TB
@@ -520,7 +546,7 @@ The program looks at the memory that Linux reports, and chooses:
 | 512 MB or less, with `--piper` | Piper | `tiny` |
 | More than 512 MB | Piper | `base` |
 
-`--whisper` and the voice options override this.
+`--whisper` and the voice options override this. `--moonshine` does too, above 512 MB.
 
 ### On the Pi Zero 2 W, with 512 MB
 
@@ -551,10 +577,11 @@ The figures are estimates from the Zero 2 W, and there are no timings.
 |---|---|---|
 | None | The best of both: `base` and Piper | Up to 490 MB |
 | `--rhvoice` | A quicker start, but a more mechanical voice | Up to 340 MB |
+| `--moonshine` | Much quicker transcripts, with slightly more mistakes | Up to 635 MB |
 | `--whisper tiny` | Quicker transcripts, with more mistakes | Up to 455 MB |
 | `--rhvoice --whisper tiny` | The least memory, for running other programs too | Up to 300 MB |
 
-- **Start with no options.** There should be plenty of room.
+- **Start with no options.** There should be plenty of room. Then try `--moonshine`.
 - **A Pi 3** has the same kind of processor as the Zero 2 W. **A Pi 4 or 5** is faster.
 - **A bigger Whisper model** should fit, but will be slower. Add it to `MODELS` in
   `scripts/install-packages.sh`, and to `WHISPER_MODELS` in `voice/voice_loop.py`.
@@ -663,7 +690,8 @@ A tool is something Gemini can ask the Pi to do. It has two parts with the same 
 in `voice/tools.py`. For example, to roll dice:
 
 1. **Describe it.** Add this to the `DECLARATIONS` list, before the closing `]`. Gemini
-   reads it to decide when to use the tool. Leave out `parameters` if there are none:
+   reads it to [choose the tool and its values](docs/how-requests-are-answered.md#how-gemini-chooses-a-tool-and-its-values).
+   Leave out `parameters` if there are none:
 
    ```python
    {"name": "roll_dice", "description": "Roll some dice.",

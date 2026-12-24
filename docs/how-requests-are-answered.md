@@ -99,6 +99,25 @@ A second request follows straight away in three cases:
 Reading your Discord posts never causes a second request. The Pi speaks them, and
 [Gemini is not told what they say](setup-discord.md#reading).
 
+### How Gemini chooses a tool and its values
+
+Every request carries the whole `DECLARATIONS` list from `voice/tools.py`. Each tool has a
+name, a description, and the values it takes. Gemini matches your words to the descriptions.
+
+It gets the values from your words too. These are real examples:
+
+| You say | Gemini asks for | How it got the values |
+|---|---|---|
+| "Give me three flashes" | `flash_led`, `times: 3` | Turned a word into a number |
+| "Is it warm enough for shorts in Paris tomorrow?" | `get_weather`, `place: "Paris"`, `when: "tomorrow"` | Took the place from your words, and the day from a fixed list |
+| "Wake me in an hour and a quarter" | `set_reminder`, `text: "Wake up"`, `seconds: 4500` | Worked it out, because the tool wants seconds |
+| "Give me fifty flashes" | `flash_led`, `times: 10` | Kept to the limit in the description |
+
+- **It can choose badly.** "How is your processor holding up?" got the free memory. A clearer
+  description helps.
+- **The Pi checks every value.** If one is wrong, the error goes back to Gemini. It can then
+  correct the value, or explain the problem to you.
+
 ## A question that needs working out: "What time is it in Tokyo?"
 
 This takes two round trips. The tool gives the Pi's own time, and Gemini converts it.

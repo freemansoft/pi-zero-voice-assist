@@ -6,6 +6,7 @@
 #   --piper, --rhvoice or --flite   use this voice, whatever the memory size
 #   --destination NAME              use something other than Gemini, such as local (nothing goes to Google)
 #   --whisper base or tiny          turn speech into text accurately, or quickly
+#   --moonshine                     turn speech into text with Moonshine: quicker, but needs 1 GB of memory
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.
@@ -23,7 +24,7 @@ find_program() {
 check_options() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --piper|--rhvoice|--flite|--no-wake-word) shift ;;
+            --piper|--rhvoice|--flite|--moonshine|--no-wake-word) shift ;;
             --destination|--wake-phrase|--whisper)
                 [[ "${2:-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { echo "Give a name after $1" >&2; exit 1; }
                 shift 2 ;;

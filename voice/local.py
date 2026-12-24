@@ -143,7 +143,7 @@ def tidy_words(text: str) -> str:
 
 
 def without_politeness(text: str) -> str:
-    text = re.sub(r"^\W*(?:(?:hey |hi )?(?:jarvis|sparky)\b\W*)?", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\W*(?:(?:hey |hi |he )?(?:jarvis|sparky)\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^tell me (?=what|how)", "", text, flags=re.IGNORECASE)

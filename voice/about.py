@@ -17,14 +17,15 @@ class Request:
     """How long each part of a request took, in seconds."""
     recorded: float = 0
     window: float = 0
-    whisper: float = 0
+    whisper: float = 0  # or Moonshine
     reply: float = 0
     speech: float = 0
 
 
 @dataclass
 class Setup:
-    whisper: str = ""  # the model's name, such as base
+    engine: str = "Whisper"  # or Moonshine
+    whisper: str = ""  # the name of its model, such as base
     whisper_mb: int = 0
     windows: list = field(default_factory=list)  # (longest recording, window) in seconds
     wake_phrase: str = ""  # empty if only the button is used
@@ -45,12 +46,13 @@ class Setup:
 
     def speech_to_text(self) -> str:
         if not self.whisper:
-            return "Whisper is not running, because this request was typed."
+            return "I am not turning speech into text, because this request was typed."
         *shorter, (longest, full) = self.windows
         sizes = "".join(f"{window:.1f} seconds for recordings up to {limit:.0f}, " for limit, window in shorter)
-        return (f"I turn speech into text with Whisper's {self.whisper} English model, which is {self.whisper_mb} "
-                f"megabytes. Its window is {sizes}{'and ' if sizes else ''}{full:.1f} seconds"
-                f"{' for longer ones' if sizes else ''}. A request can last {longest:.0f} seconds.")
+        window = (f"Its window is {sizes}{'and ' if sizes else ''}{full:.1f} seconds{' for longer ones' if sizes else ''}."
+                  if full else "It has no fixed window.")
+        return (f"I turn speech into text with {self.engine}'s {self.whisper} English model, which is {self.whisper_mb} "
+                f"megabytes. {window} A request can last {longest:.0f} seconds.")
 
     def voice(self) -> str:
         if speech.piper:
@@ -76,17 +78,18 @@ class Setup:
         if not r:
             return "I have no timings yet. Ask me again after another request."
         total = r.whisper + r.reply + r.speech
-        return (f"Your last request took {total:.1f} seconds. The recording was {r.recorded:.1f} seconds long, "
-                f"in a window of {r.window:.1f}. Turning it into text took {r.whisper:.1f}, "
+        window = f", in a window of {r.window:.1f}" if r.window else ""
+        return (f"Your last request took {total:.1f} seconds. The recording was {r.recorded:.1f} seconds long"
+                f"{window}. Turning it into text took {r.whisper:.1f}, "
                 f"finding the answer {r.reply:.1f}, and starting to speak {r.speech:.1f}.")
 
     def everything(self) -> str:
         """A summary, because all the details would take half a minute to say."""
         engine = "Piper" if speech.piper else "R H Voice" if speech.rhvoice else "Flite"
-        hearing = f"hear you with Whisper's {self.whisper} model, " if self.whisper else ""
+        hearing = f"hear you with {self.engine}'s {self.whisper} model, " if self.whisper else ""
         helper = "ask Google's Gemini when I need help" if self.uses_google else "work without Google"
         return (f"I {hearing}speak with {engine}, and {helper}. "
-                "For more, ask about my Whisper model, voice, Gemini model, wake word or timing.")
+                f"For more, ask about my {self.engine} model, voice, Gemini model, wake word or timing.")
 
 
 setup = Setup()

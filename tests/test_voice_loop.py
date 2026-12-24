@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import moonshine  # noqa: E402
 import voice_loop  # noqa: E402
 
 
@@ -19,7 +20,7 @@ class FakeWhisper:
         self.text = text
 
     def transcribe(self, wav):
-        return voice_loop.clean_transcript(self.text)
+        return self.text
 
 
 class VoiceLoopTest(unittest.TestCase):
@@ -96,6 +97,47 @@ class FailureTest(unittest.TestCase):
             whisper.check_running.side_effect = RuntimeError("whisper-server stopped")
             with self.assertRaises(RuntimeError):
                 ask()
+
+
+class MoonshineTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.model = Path(folder.name)
+        self.library = mock.MagicMock()
+        for patcher in (mock.patch("moonshine.MODEL", self.model), mock.patch.dict(sys.modules, sherpa_onnx=self.library)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_transcribes_the_samples(self):
+        for file in moonshine.FILES.values():
+            (self.model / file).touch()
+        recognizer = self.library.OfflineRecognizer.from_moonshine_v2.return_value
+        recognizer.create_stream.return_value.result.text = " Hi."
+        hears = moonshine.Moonshine()
+        self.assertEqual(hears.transcribe(voice_loop.to_wav(array.array("h", [0, 16384, -32768]).tobytes())), " Hi.")
+        recognizer.create_stream.return_value.accept_waveform.assert_called_with(16000, [0, 0.5, -1])
+
+    def test_not_installed(self):
+        with self.assertRaisesRegex(RuntimeError, "encoder_model.ort.*install-packages"):
+            moonshine.Moonshine()
+        with mock.patch.dict(sys.modules, sherpa_onnx=None), self.assertRaisesRegex(RuntimeError, "install-packages"):
+            moonshine.Moonshine()
+
+    def start(self, *options, small):
+        """Which one main() loads."""
+        with mock.patch.dict(sys.modules, gpiozero=mock.MagicMock()), mock.patch.object(sys, "argv", ["voice_loop.py", *options]), \
+                mock.patch.multiple(voice_loop, Moonshine=mock.DEFAULT, Whisper=mock.DEFAULT, run_loop=mock.DEFAULT,
+                                    describe_moonshine=mock.DEFAULT, describe_whisper=mock.DEFAULT, Tools=mock.DEFAULT,
+                                    choose_model=mock.DEFAULT, load_piper=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \
+                mock.patch("voice_loop.signal.signal"), mock.patch("speech.small_system", return_value=small):
+            voice_loop.main()
+        return [name for name in ("Moonshine", "Whisper") if made[name].called]
+
+    def test_only_with_enough_memory(self):
+        self.assertEqual(self.start("--destination", "echo", "--moonshine", small=False), ["Moonshine"])
+        self.assertEqual(self.start("--destination", "echo", "--moonshine", small=True), ["Whisper"])
+        self.assertEqual(self.start("--destination", "echo", small=False), ["Whisper"])
 
 
 class WhisperTest(unittest.TestCase):

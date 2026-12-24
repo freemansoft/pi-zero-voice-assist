@@ -32,6 +32,17 @@ class AboutTest(unittest.TestCase):
             voice_loop.describe_whisper("tiny")
             self.assertIn("Its window is 10.2 seconds. A request", self.setup.describe("speech_to_text"))
 
+    def test_moonshine(self):
+        with mock.patch.object(voice_loop, "setup", self.setup), mock.patch.object(voice_loop, "size_mb", return_value=141):
+            voice_loop.describe_moonshine()
+        self.assertEqual(self.setup.describe("speech_to_text"),
+                         "I turn speech into text with Moonshine's base English model, which is 141 megabytes. "
+                         "It has no fixed window. A request can last 10 seconds.")
+        self.assertIn("hear you with Moonshine's base model", self.setup.describe("all"))
+        self.setup.current = about.Request(recorded=2.04, whisper=1.3, reply=0.5)
+        self.setup.finished(1.1)
+        self.assertIn("2.0 seconds long. Turning it into text took 1.3", self.setup.describe("timing"))
+
     def test_voice(self):
         with mock.patch.multiple(speech, piper=None, rhvoice=True):
             self.assertEqual(self.setup.describe("voice"), "I am speaking with R H Voice, using the voice S L T.")

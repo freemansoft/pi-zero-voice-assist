@@ -30,6 +30,7 @@ WORDS = {
     "volume": "[the|your] volume",
     "timer": "[all] [of] [the|my] (timer|timers)",
     "using": "(are you|is sparky) (using|running)",
+    "about": "(what (is|are)|describe|tell me about|tell me) (your|the) [current]",
     "where": "(outside|here|at home|at my (home|house)|in {place})",
     "day": "[for] {when}",
     "remind": "(remind me|(set|create|make|add) [a] reminder)",
@@ -135,24 +136,26 @@ COMMANDS = [
 
     # How it is set up
     ("get_setup", {"about": "speech_to_text"}, [
-        "(what|which) [size] (whisper|speech|speech to text|speech recognition|listening) model ({using}|do you use)",
-        "what is your (whisper|speech|speech to text|speech recognition) (model|setup|window|window size)",
-        "how (big|large|long) is (your|the) [whisper|speech|listening|recording] (model|window)",
-        "what size is (your|the) [whisper|speech|listening|recording] (model|window)",
+        "(what|which) [size] (whisper|moonshine|speech|speech to text|speech recognition|listening) model ({using}|do you use)",
+        "{about} (whisper|moonshine|speech|speech to text|speech recognition) (model|setup|window|window size)",
+        "how (big|large|long) is (your|the) [whisper|moonshine|speech|listening|recording] (model|window)",
+        "what size is (your|the) [whisper|moonshine|speech|listening|recording] (model|window)",
         "(what|which) (window|window size|window sizes) ({using}|do you use)",
         "how long can (i talk|i speak|a request be|my request be|my requests be|a recording be)",
         "how do you (hear|understand) (me|speech)",
     ]),
     ("get_setup", {"about": "voice"}, [
         "(what|which) voice ({using}|is this|is that|do you use|do you have)",
-        "what is your voice [called]",
+        "what is your [current] voice [called]",
+        "(describe|tell me about) your [current] voice",
         "(what|which) (voice|speaking|text to speech) (model|engine|software) ({using}|do you use)",
     ]),
     ("get_setup", {"about": "ai_model"}, [
         "(what|which) (gemini|google|ai|language|cloud) (model|models) ({using}|do you use)",
+        "{about} (gemini|google|ai|language|cloud) (model|models)",
     ]),
     ("get_setup", {"about": "wake_phrase"}, [
-        "what is (your|the) wake (word|phrase)",
+        "{about} wake (word|phrase)",
         "(what|which) wake (word|phrase) ({using}|do you use)",
         "what do i say to wake you [up]",
     ]),
@@ -161,10 +164,12 @@ COMMANDS = [
         "how (fast|quick|slow) (was that|are you|was the last request)",
         "what (is|was|are|were) (your|the) [last] (timing|timings|latency|response time|response times)",
         "how long do you take to (answer|respond|reply)",
+        "(describe|tell me about) your [last] (timing|timings|response time|response times)",
     ]),
     ("get_setup", {"about": "all"}, [
-        "[what is|describe|tell me about] your (setup|set up|configuration|settings)",
-        "how are you (set up|setup|configured)",
+        "[{about}] (setup|set up|configuration|config|settings)",
+        "your [current] (setup|set up|configuration|config|settings)",
+        "how are you [currently] (set up|setup|configured)",
         "(what|which) (models|model|software|setup|settings) ({using}|do you use)",
     ]),
 

@@ -31,6 +31,7 @@ from about import Request, setup
 from destinations import DESTINATIONS
 from gemini import SpokenError
 from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
+from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
 from tools import Light, Tools
@@ -99,6 +100,12 @@ def describe_whisper(model: str) -> None:
     setup.windows = [*limits, (longest, FULL_WINDOW * STEP_S)]
 
 
+def describe_moonshine() -> None:
+    """The same for Moonshine, which has no window."""
+    setup.engine, setup.whisper, setup.whisper_mb = "Moonshine", "base", size_mb()
+    setup.windows = [(MAX_RECORD * BLOCK_S, 0)]
+
+
 class Whisper:
     """A whisper-server process that keeps the model loaded."""
 
@@ -144,7 +151,7 @@ class Whisper:
             f"{self.url}/inference", data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
         with urllib.request.urlopen(request, timeout=60) as response:
-            return clean_transcript(json.load(response).get("text", ""))
+            return json.load(response).get("text", "")
 
     def stop(self) -> None:
         if self.process.poll() is None:
@@ -199,14 +206,14 @@ def announce(text: str) -> None:
         speak(text)
 
 
-def answer(whisper: Whisper, wav: bytes, destination, tidy=None) -> str:
+def answer(transcriber: Whisper | Moonshine, wav: bytes, destination, tidy=None) -> str:
     """Transcribe the audio and return the text to speak.
 
     After the wake phrase, tidy removes that phrase from the text. If nothing is
     left, it was probably a false alarm, so there is nothing to say ("").
     """
     start = time.monotonic()
-    text = whisper.transcribe(wav)
+    text = clean_transcript(transcriber.transcribe(wav))
     if tidy:
         text = tidy(text)
     setup.current.whisper = time.monotonic() - start
@@ -241,7 +248,7 @@ def load_wake_word(phrase: Phrase):
     return WakeWord(phrase)
 
 
-def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase | None) -> None:
+def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light, phrase: Phrase | None) -> None:
     """Answer requests for ever. phrase is None to use only the button."""
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
@@ -262,7 +269,7 @@ def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
                         pcm, tidy = record_until_quiet(mic, level, recent), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
-                    reply = respond_safely(whisper, destination, light, pcm, tidy)
+                    reply = respond_safely(transcriber, destination, light, pcm, tidy)
                 finally:
                     light.idle()
                 if reply:
@@ -273,17 +280,17 @@ def run_loop(whisper: Whisper, destination, button, light: Light, phrase: Phrase
                     setup.finished(speech.started_after)
 
 
-def respond_safely(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
+def respond_safely(transcriber: Whisper | Moonshine, destination, light: Light, pcm: bytes | None, tidy) -> str:
     """respond(), but one failure does not end the program, and its timers with it."""
     try:
-        return respond(whisper, destination, light, pcm, tidy)
+        return respond(transcriber, destination, light, pcm, tidy)
     except Exception as error:
-        whisper.check_running()  # if it stopped, end after all: a restart brings it back
+        transcriber.check_running()  # if it stopped, end after all: a restart brings it back
         print(f"Request failed: {error!r}", file=sys.stderr, flush=True)
         return "Sorry, something went wrong."
 
 
-def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy) -> str:
+def respond(transcriber: Whisper | Moonshine, destination, light: Light, pcm: bytes | None, tidy) -> str:
     """Turn a recording into the words to speak, or "" for none."""
     if pcm is None:
         print("Nobody spoke.", flush=True)
@@ -291,9 +298,10 @@ def respond(whisper: Whisper, destination, light: Light, pcm: bytes | None, tidy
     light.working()
     pcm, gain = boost(pcm)
     seconds = len(pcm) / RATE / 2
-    setup.current = Request(recorded=seconds, window=window(seconds, setup.whisper) * STEP_S)
+    size = 0 if setup.engine == "Moonshine" else window(seconds, setup.whisper) * STEP_S
+    setup.current = Request(recorded=seconds, window=size)
     print(f"Recorded {seconds:.1f} s, boosted {gain:.0f}x", flush=True)
-    return answer(whisper, to_wav(pcm), destination, tidy)
+    return answer(transcriber, to_wav(pcm), destination, tidy)
 
 
 def main() -> int:
@@ -308,8 +316,11 @@ def main() -> int:
                         help="use the most natural voice; normal with more than 512 MB of memory, if it is installed")
     voices.add_argument("--rhvoice", action="store_true", help="use a voice that needs little memory; normal otherwise")
     voices.add_argument("--flite", action="store_true", help="use the simplest voice")
-    parser.add_argument("--whisper", choices=list(WHISPER_MODELS),
-                        help="base makes fewer mistakes, and is normal if it is installed; tiny is quicker")
+    hearing = parser.add_mutually_exclusive_group()
+    hearing.add_argument("--whisper", choices=list(WHISPER_MODELS),
+                         help="base makes fewer mistakes, and is normal if it is installed; tiny is quicker")
+    hearing.add_argument("--moonshine", action="store_true",
+                         help="use Moonshine in place of Whisper: quicker, but needs more than 512 MB of memory")
     waking = parser.add_mutually_exclusive_group()
     waking.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT,
                         help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
@@ -334,14 +345,23 @@ def main() -> int:
 
     speech.rhvoice = not args.flite
     use_piper = args.piper or not (args.rhvoice or args.flite) and speech.should_use_piper()
-    model = choose_model(args.whisper, prefer_small=use_piper and speech.small_system())
-    print(f"Loading Whisper ({model})...", flush=True)
-    whisper = Whisper(model)
-    describe_whisper(model)
+    if args.moonshine and speech.small_system():
+        # It would leave next to nothing free, so everything would crawl.
+        print("Moonshine needs more than 512 MB of memory, so using Whisper.", flush=True)
+        args.moonshine = False
+    if args.moonshine:
+        print("Loading Moonshine...", flush=True)
+        transcriber = Moonshine()
+        describe_moonshine()
+    else:
+        model = choose_model(args.whisper, prefer_small=use_piper and speech.small_system())
+        print(f"Loading Whisper ({model})...", flush=True)
+        transcriber = Whisper(model)
+        describe_whisper(model)
     try:
         if use_piper and not args.wav:
             load_piper()
-        whisper.wait_ready()
+        transcriber.wait_ready()
         if args.wav:
             for name in args.wav:
                 with wave.open(name) as w:
@@ -351,16 +371,16 @@ def main() -> int:
                 start = time.monotonic()
                 pcm, gain = boost(pcm)
                 print(f"\n{name}: boosted {gain:.0f}x in {time.monotonic() - start:.2f} s", flush=True)
-                answer(whisper, to_wav(pcm), destination)
+                answer(transcriber, to_wav(pcm), destination)
         else:
             tools.poster.resume()  # what could not be posted before
-            run_loop(whisper, destination,
+            run_loop(transcriber, destination,
                      Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light,
                      None if args.no_wake_word else PHRASES[args.wake_phrase])
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
-        whisper.stop()
+        transcriber.stop()
     return 0
 
 
