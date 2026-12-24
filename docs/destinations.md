@@ -7,12 +7,12 @@ reply to speak. The rest stays the same.
 
 | Destination | Does |
 |---|---|
-| `gemini` (normal) | Handles [simple requests](../README.md#what-stays-on-the-pi) on the Pi, and sends the rest to Gemini, which can use the [tools](../README.md#tools). Without a key, it works like `local` |
+| `gemini` (normal) | Handles [simple requests](../README.md#what-stays-on-the-pi) on the Pi. Sends the rest to Gemini, which can use the [tools](../README.md#tools). Without a key, it works like `local` |
 | `gemini-only` | Sends everything to Gemini, which can use the tools |
 | `local` | Handles simple requests on the Pi, and [nothing else](../README.md#local-only-mode) |
 | `echo` | Says "You said: ..." back to you, for testing without a network or a key |
 
-You could add another AI service, a model on your Mac or a home automation system. A
+You could add another AI service, or a model on your Mac. A
 destination is a function that takes your text and returns the reply. For example, to write
 down what you say:
 

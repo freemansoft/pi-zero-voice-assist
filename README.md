@@ -1,6 +1,6 @@
 # pi-zero-voice-assist
 
-Voice assistant for a Raspberry Pi Zero 2 W with a Google AIY Voice HAT v1.
+A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1.
 
 1. Say **"Hey Jarvis"**, or **tap the button**.
 2. Wait for the light, then ask. It notices when you stop.
@@ -41,20 +41,20 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 |---|---|---|---|
 | `set_led` | Turns the light on or off, and leaves it that way | `on`: true or false | "Turn the light on" |
 | `flash_led` | Flashes the light sharply | `times`: 1 to 10 | "Flash the light three times" |
-| `pulse_led` | Fades the light up and down | `times`: 1 to 5, or none to keep going until you turn the light on or off | "Pulse the light" |
-| `set_volume` | Changes how loud it speaks, and remembers it | `percent`: 10 to 100 (40 is normal), or `change`: up or down, by 15 | "Turn the volume up" |
+| `pulse_led` | Fades the light up and down | `times`: 1 to 5, or none to keep going. Turning the light on or off stops it | "Pulse the light" |
+| `set_volume` | Changes how loud it speaks, and remembers it | `percent`: 10 to 100 (40 is normal)<br>or `change`: up or down, by 15 | "Turn the volume up" |
 | `get_volume` | Says how loud it is set to speak | None | "What's the volume?" |
-| `set_timer` | Starts a timer, announced aloud when it ends | `seconds`: 1 to 86400 (a day); `label`: optional name | "Set a pasta timer for ten minutes" |
-| `set_reminder` | [Reminds you](#reminders), or adds a to-do | `text`: what to do; `seconds`: from now, or `when`: a date | "Remind me in 20 minutes to check the oven" |
+| `set_timer` | Starts a timer, announced aloud when it ends | `seconds`: 1 to 86400 (a day)<br>`label`: optional name | "Set a pasta timer for ten minutes" |
+| `set_reminder` | [Reminds you](#reminders), or adds a to-do | `text`: what to do<br>`seconds`: from now, or `when`: a date | "Remind me in 20 minutes to check the oven" |
 | `cancel_timers` | Cancels every running timer and timed reminder | None | "Cancel my timers" |
 | `list_timers` | Says which timers and timed reminders are running, and the time left | None | "How long is left on the timer?" |
 | `get_device_status` | Gets the processor temperature, free memory, free storage and uptime | `about`: temperature, memory, storage, uptime or all | "How hot are you?" |
-| `get_setup` | Says which Whisper model, window sizes, voice, Gemini models and wake phrase it uses, or how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
-| `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week; `place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
+| `get_setup` | Says which speech model, voice, Gemini models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
+| `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
-| `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message; `text`: the item | "Add milk to my list" |
-| `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3; `kind`: todo, note, message, or none for all; `sender`: a device or person, or none for all | "What are my last three to-dos?" |
+| `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message<br>`text`: the item | "Add milk to my list" |
+| `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3<br>`kind`: todo, note, message, or none for all<br>`sender`: a device or person, or none for all | "What are my last three to-dos?" |
 
 - **Timers and timed reminders:** up to 10 can run at once. A restart loses them.
 - **[Weather](docs/weather.md)** comes from Open-Meteo, and needs no key. Say where you live
@@ -100,7 +100,8 @@ Nothing goes to Google. There are two ways to use it:
   [save a key](docs/gemini.md#set-it-up) and restart the service.
 - **With a key.** [Install the service again](#start-at-boot) with `--destination local`.
 
-Some things need Gemini, such as other wordings, the time in Tokyo, and "Remind me at 5 PM".
+Some things need Gemini, such as the time in Tokyo. So do "Remind me at 5 PM" and most
+other wordings.
 Weather places still go to Open-Meteo, and to-dos to Discord. Both still work.
 
 ### Check what it heard
@@ -133,11 +134,11 @@ The answers come from the running program, so they match your options.
 | Ask | It says |
 |---|---|
 | "How are you set up?" | A summary, and what else you can ask |
-| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model, its size, the [window](#from-recording-to-window) for each length of recording, and the longest request |
+| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model and its size. Then the [windows](#from-recording-to-window), and the longest request |
 | "What voice are you using?" | The speaking program and voice |
 | "What Gemini model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
-| "How long did that take?" | For the request before: its length and window, and the time to transcribe it, find the answer and start speaking |
+| "How long did that take?" | The length and window of the request before. Then the time to transcribe, answer and start speaking |
 
 ### Add a way of asking
 
@@ -255,8 +256,8 @@ You need:
 Run these on the Mac, from this folder. They assume the Pi is `zap@sparky`. For another,
 add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
 
-1. Prepare the Pi. This copies your SSH key, installs packages, turns on the HAT and saves
-   the Gemini key. Then it reboots:
+1. Prepare the Pi. This copies your SSH key and installs packages. It turns on the HAT,
+   saves the Gemini key and reboots:
 
    ```bash
    scripts/setup-ssh.sh
@@ -425,7 +426,7 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 | Fully right, in requests of about 4 to 10 s | 60% | 68% |
 | Memory at its peak | 140 MB | 285 MB |
 
-- **Times and memory** are from the Zero 2 W, on 24 December 2026, with nothing else running.
+- **Times and memory** are from the Zero 2 W, on 24 December 2026. Nothing else was running.
 - **The rest** is the same test as above, plus 64 longer recordings.
 - **It is new here.** Nobody has used it on a 1 GB board, or tested it with real voices.
 - **Moonshine tiny** was tried too. It took 0.9 s, but only got 66% right near and 53% far.
@@ -521,8 +522,7 @@ These were tried on the Pi Zero 2 W, on 23 December 2026. None uses the cloud.
 | Silero | Not tried | 57 MB | | | | |
 
 - **Reply times** are for making all of the speech. The short reply is "Timer set for ten
-  minutes." The long one is "The processor is at forty five degrees, and I have been
-  running for two hours."
+  minutes." The long one gives the temperature and uptime, in 15 words.
 - **Peak memory** is for the voice alone, on the long reply.
 - **Flite and RHVoice** start afresh each time, so the times include loading. The first run
   is the slower one.
@@ -601,7 +601,7 @@ This is untried too. These parts assume a Pi and the HAT:
 | HAT | `scripts/setup-pi.sh` | Run it with `--packages-only`. Otherwise it turns off the Pi's own sound |
 | Sound device | `AUDIO_DEVICE` in `voice/listening.py` | Use the name from `arecord -L`, and keep `plughw:`. It serves the microphone and speaker. Two devices need a change to `voice/speech.py` |
 | Microphone level | `GAIN` in `voice/wake.py` | Lower it from 20 for a louder microphone |
-| Button and light | `BUTTON_PIN` and `LED_PIN` in `voice/voice_loop.py` | Both are needed to start. Only a Pi can use gpiozero, so other boards need new code in `main()` and `Light` |
+| Button and light | `BUTTON_PIN` and `LED_PIN` in `voice/voice_loop.py` | Both are needed to start. Only a Pi can use gpiozero. Other boards need new code in `main()` and `Light` |
 | Processor | `scripts/build-whisper.sh` | The build runs on any 64-bit Pi. For Intel or AMD, change `--platform` and remove the ARM settings. Change `PLATFORMS` in `scripts/install-packages.sh` too |
 | System | `scripts/build-whisper.sh`, `scripts/install-packages.sh` | They assume 64-bit Debian trixie and Python 3.13 |
 | RHVoice | `scripts/setup-pi.sh` | It needs Debian's "non-free" packages, which Raspberry Pi OS turns on |

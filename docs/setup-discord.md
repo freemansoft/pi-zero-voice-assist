@@ -113,8 +113,8 @@ unless you copied new code.
 - **What you or a bot write** in the channel counts too. Without a tag, it is a message.
 - **It looks back** through the latest 500 posts.
 - **Nothing is saved.** Sparky asks Discord each time, so this needs the network.
-- **Google never gets the posts.** If Gemini has to work out your wording, it only learns
-  that you want to hear them.
+- **Google never gets the posts.** Gemini may have to work out your wording. Then it only
+  learns that you want to hear them.
 - **The log on the Pi** includes what was read out, until the Pi reboots.
 
 ## More than one device
@@ -164,9 +164,9 @@ These wordings skip Gemini, with your own words in place of the dots:
 
 | Tag | Wordings |
 |---|---|
-| `todo:` | "Add … to my list", "… to my todos", "… to my shopping list" or "… to the grocery list". "Put … on my list". "Remind me to …", without a time. "Add a to-do: …" or "Create a to-do to …" |
-| `note:` | "Take a note, …", "Take note, …", "Make a note to …" or "Add a note that …". "Note that …" or "Note to self, …" |
-| `message:` | "Tell Discord …", "Post … to Discord", "Send … to Discord" or "Send a message to Discord saying …" |
+| `todo:` | "Add … to my list", "… to my todos" or "… to my shopping list". "… to the grocery list". "Put … on my list". "Remind me to …", without a time. "Add a to-do: …" or "Create a to-do to …" |
+| `note:` | "Take a note, …" or "Take note, …". "Make a note to …" or "Add a note that …". "Note that …" or "Note to self, …" |
+| `message:` | "Tell Discord …", "Post … to Discord" or "Send … to Discord". "Send a message to Discord saying …" |
 
 Common mishearings of "to-dos" work too, such as "todas". With any other wording, Gemini
 chooses the tag and may tidy the text.
@@ -179,8 +179,8 @@ If you write a bot to read them:
   characters.
 - **All lists use `todo:`.** "My shopping list" and "my list" look the same.
 - **The time is when Discord got the post.** That can be later than when you said it.
-- **An item can arrive twice** if the network drops at the wrong moment, so cope with a
-  repeat.
+- **An item can arrive twice** if the network drops at the wrong moment. Your bot should
+  cope with a repeat.
 - **Allow this webhook.** Many bots ignore posts from webhooks.
 - **Mentions,** such as @everyone, notify nobody.
 - **The set-up test** posts `message: Your voice assistant can post here.`

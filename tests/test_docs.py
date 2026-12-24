@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "voice"))
 from tools import DECLARATIONS  # noqa: E402
 
+MAX_WORDS = 15  # in a sentence
 README = ROOT / "README.md"
 PAGES = [README, ROOT / "CLAUDE.md", *sorted((ROOT / "docs").glob("*.md"))]
 
@@ -28,7 +29,35 @@ def section(page: Path, heading: str) -> str:
     return found[1] if found else ""
 
 
+def sentences(page: Path):
+    """Every sentence, including those in lists and tables. Code counts as one word."""
+    texts, new = [], True
+    for line in prose(page).splitlines():
+        line = line.strip()
+        item = re.match(r"(?:[-*]|\d+\.) (.*)", line)
+        if line.startswith("|"):
+            texts += re.split(r"\||<br>", line)
+            new = True
+        elif not line or line.startswith(("#", "<")):
+            new = True
+        elif new or item:
+            texts.append(item[1] if item else line)
+            new = False
+        else:
+            texts[-1] += f" {line}"
+    for text in texts:
+        if " · " not in text:  # that is a list of links
+            text = re.sub(r"`[^`]*`", "code", re.sub(r"\]\([^)]*\)", "", text).replace("[", "").replace("**", ""))
+            yield from re.split(r"(?<=[.!?])[\")]*\s+", text.strip())
+
+
 class DocsTest(unittest.TestCase):
+    def test_sentences_are_short(self):
+        for page in PAGES:
+            for sentence in sentences(page):
+                with self.subTest(page=page.name, sentence=sentence):
+                    self.assertLessEqual(len(sentence.split()), MAX_WORDS)
+
     def test_links_work(self):
         for page in PAGES:
             for link in re.findall(r"\]\(([^)\s]+)\)", prose(page)):

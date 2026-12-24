@@ -26,7 +26,7 @@ The Pi handles all but the last by itself.
 
 ## What is sent
 
-- **To Open-Meteo:** the name of a place to look up, then its position on the map.
+- **To Open-Meteo:** the name of a place, then its position on the map.
 - **To Google:** nothing, if the Pi handles the request. Otherwise, your words and perhaps the
   forecast.
 

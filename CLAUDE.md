@@ -2,18 +2,29 @@
 
 ## Docs
 
-- **Every integration has its own page in `docs/`.** An integration is anything that talks to
-  a service outside the Pi, such as Discord, the weather or Gemini.
+- **Every integration has its own page in `docs/`.** An integration talks to a
+  service outside the Pi. Discord, the weather and Gemini are examples.
 - **Each AI service has its own page too.** Gemini has `docs/gemini.md`. An OpenAI-style
   connector gets one when it is added. `docs/destinations.md` only says how to choose.
-- **The README only gets a short comment or a few examples,** and a link to that page.
+- **The README only gets a short comment or a few examples.** It links to that page.
 - **A change to the program includes its docs,** in the same commit.
 
-An integration's page has, where they apply: how to set it up, what to say, what is sent and
-where, a diagram of how it works, "Where the code is", and "If something goes wrong".
+An integration's page has these sections, where they apply:
 
-Keep sentences under about 15 words, with no more than two clauses. Only state timings and
-results that were measured, and say what is untested.
+- How to set it up
+- What to say
+- What is sent, and where
+- How it works, with a diagram
+- Where the code is
+- If something goes wrong
+
+### Sentences
+
+These apply to every page, and to the text in tables:
+
+- **At most 15 words** in a sentence.
+- **At most 3 clauses** in a sentence.
+- **Only state measured** timings and results. Say what is untested.
 
 | After changing | Update |
 |---|---|
@@ -28,8 +39,12 @@ results that were measured, and say what is untested.
 python3 -m unittest discover tests
 ```
 
-They need no Pi. `tests/test_docs.py` fails if a link is broken, an integration has no page,
-or a tool or option is missing from the README.
+They need no Pi. `tests/test_docs.py` fails if:
+
+- A link is broken.
+- An integration has no page.
+- The README lacks a tool or an option.
+- A sentence has more than 15 words. It can't count clauses, so check those yourself.
 
 ## Code
 

@@ -27,7 +27,7 @@ ssh -t zap@sparky "sudo systemctl restart voice"
 
 ## What is sent
 
-- **The text** of your request, and of the last few if they were within 5 minutes.
+- **The text** of your request. The last few go too, if they were within 5 minutes.
 - **Instructions,** and a description of each [tool](../README.md#tools).
 - **What a tool says,** such as the time, if Gemini has to use it.
 - **Never** the audio, or [your Discord posts](setup-discord.md#reading).
