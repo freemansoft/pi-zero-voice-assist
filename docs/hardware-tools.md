@@ -20,7 +20,7 @@ To add one:
 2. For I2C or SPI, [turn it on](#what-to-turn-on-in-the-pis-settings) and reboot.
 3. Copy the example's parts into `voice/tools.py`. The comments say where each goes. Indent
    the method like the others in the `Tools` class.
-4. Run `scripts/deploy.sh`, then restart the service.
+4. Run `scripts/deploy.sh --restart zap@sparky`.
 
 [Add a tool](../README.md#add-a-tool) explains how tools work.
 

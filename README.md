@@ -169,7 +169,7 @@ The wording is in `voice/commands.py`. The top of the file explains the brackets
 2. Add an example to `LOCAL` in `tests/test_local.py`.
 3. Run `python3 scripts/list_requests.py` to update [the list of wordings](docs/local-requests.md).
 4. Run `python3 -m unittest discover tests`.
-5. Run `scripts/deploy.sh`, then restart the service.
+5. Run `scripts/deploy.sh --restart zap@sparky`.
 
 Use `--destination gemini-only` to send everything to Gemini instead.
 
@@ -269,20 +269,20 @@ You need:
   to stay on the free tier. This is optional; see [local-only mode](#local-only-mode).
   An [OpenAI-style service](docs/openai.md) works in its place.
 
-Run these on the Mac, from this folder. They assume the Pi is `zap@sparky`. For another,
-add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
+Run these on the Mac, from this folder. Use your Pi's user and
+name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 
 1. Prepare the Pi. This copies your SSH key and installs packages. It turns on the HAT
    and reboots:
 
    ```bash
-   scripts/setup-ssh.sh
+   scripts/setup-ssh.sh zap@sparky
    ```
 
 2. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
 
    ```bash
-   scripts/install-packages.sh
+   scripts/install-packages.sh zap@sparky
    ```
 
 3. Build whisper.cpp for the Pi. Set `DOCKER_CONTEXT` if you have several Docker engines:
@@ -294,13 +294,13 @@ add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
 4. Copy the program to the Pi. Repeat this after each change:
 
    ```bash
-   scripts/deploy.sh
+   scripts/deploy.sh zap@sparky
    ```
 
 5. Save the key of an AI service. This is optional. For Gemini:
 
    ```bash
-   scripts/setup-gemini.sh
+   scripts/setup-gemini.sh zap@sparky
    ```
 
    For an [OpenAI-style service](docs/openai.md), use `scripts/setup-openai.sh`. You can set up
@@ -365,7 +365,13 @@ It restarts itself after a crash. It gives up after 5 failed starts in 5 minutes
 
 ### Now that it is a service
 
-**After each `scripts/deploy.sh`,** restart it to use the new code:
+**After you change the program,** copy it and restart the service. This clears any timers:
+
+```bash
+scripts/deploy.sh --restart zap@sparky
+```
+
+**To restart it without copying:**
 
 ```bash
 ssh -t zap@sparky "sudo systemctl restart voice"
@@ -722,9 +728,8 @@ in `voice/tools.py`. For example, to roll dice:
    ```
 
 3. **Import what it uses.** Add `import random` at the top of the file.
-4. **Copy it to the Pi** with `scripts/deploy.sh`.
-5. **Restart the service:** `ssh -t zap@sparky "sudo systemctl restart voice"`
-6. **Try it.** Say "Hey Jarvis", then "Roll two dice".
+4. **Copy it to the Pi and restart** with `scripts/deploy.sh --restart zap@sparky`.
+5. **Try it.** Say "Hey Jarvis", then "Roll two dice".
 
 To skip the AI service, [add ways of asking](#add-a-way-of-asking) too.
 

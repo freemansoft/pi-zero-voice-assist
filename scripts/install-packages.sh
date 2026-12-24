@@ -4,12 +4,15 @@
 # Install the Whisper and Moonshine models, the wake word detector and the Piper voice on the Pi.
 # The detector, Piper and what runs Moonshine go in the program's own Python environment (voice/venv).
 # Run on the Mac. Safe to run again: downloads are kept in build/.
-# Usage: scripts/install-packages.sh [user@host]
+# Usage: scripts/install-packages.sh user@host
 #
 # Everything is downloaded here and copied over, because pip on the Pi
 # stalls on a network that advertises IPv6 but does not carry it.
 set -euo pipefail
-PI="${1:-zap@sparky}"
+case "$#:${1:-}" in
+    1:[!-]*) PI="$1" ;;
+    *) echo "Which Pi? Usage: scripts/install-packages.sh user@host, such as zap@sparky" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 WHEELS=build/wheels
 MODELS_URL=https://huggingface.co/ggerganov/whisper.cpp/resolve/main

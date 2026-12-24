@@ -3,9 +3,12 @@
 # SPDX-License-Identifier: MIT
 # First set-up of a new Pi, from the Mac: copy your SSH key, install the packages,
 # turn on the Voice HAT, and reboot. Safe to run again.
-# Usage: scripts/setup-ssh.sh [user@host]
+# Usage: scripts/setup-ssh.sh user@host
 set -euo pipefail
-PI="${1:-zap@sparky}"
+case "$#:${1:-}" in
+    1:[!-]*) PI="$1" ;;
+    *) echo "Which Pi? Usage: scripts/setup-ssh.sh user@host, such as zap@sparky" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 
 # Skips a key that is already there. Asks for the Pi's password the first time.

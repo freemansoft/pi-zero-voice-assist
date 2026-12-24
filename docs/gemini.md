@@ -12,13 +12,13 @@ audio. It is optional; see [local-only mode](../README.md#local-only-mode).
 2. Copy the program to the Pi, if you haven't yet:
 
    ```bash
-   scripts/deploy.sh
+   scripts/deploy.sh zap@sparky
    ```
 
 3. Save the key. This also checks it, and replaces an old one:
 
    ```bash
-   scripts/setup-gemini.sh
+   scripts/setup-gemini.sh zap@sparky
    ```
 
 If you use another AI service or none, [install the service again](../README.md#start-at-boot).

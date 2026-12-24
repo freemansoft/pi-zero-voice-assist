@@ -50,13 +50,13 @@ repository or in a chat.
 Run these on the Mac, from the project folder. The first copies the program to the Pi:
 
 ```bash
-scripts/deploy.sh
+scripts/deploy.sh zap@sparky
 ```
 
 This asks for the URL, and doesn't show it as you paste. Then it posts a test message:
 
 ```bash
-scripts/setup-discord.sh
+scripts/setup-discord.sh zap@sparky
 ```
 
 Restart the service if you copied new code. This clears any timers:
@@ -82,7 +82,7 @@ This is optional. A webhook can only post, so reading needs a bot. It's free.
 5. Run this on the Mac, and paste the token when asked:
 
    ```bash
-   scripts/setup-discord-reading.sh
+   scripts/setup-discord-reading.sh zap@sparky
    ```
 
 6. Open the link that it prints, and add the bot to your server. It only asks to see

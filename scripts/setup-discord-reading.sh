@@ -4,9 +4,12 @@
 # Let the assistant read the Discord channel: save a bot's token on the Pi, add the bot
 # to your server, and check it. docs/setup-discord.md shows how to make the bot.
 # Run scripts/deploy.sh and scripts/setup-discord.sh first. Safe to run again.
-# Usage: scripts/setup-discord-reading.sh [user@host]
+# Usage: scripts/setup-discord-reading.sh user@host
 set -euo pipefail
-PI="${1:-zap@sparky}"
+case "$#:${1:-}" in
+    1:[!-]*) PI="$1" ;;
+    *) echo "Which Pi? Usage: scripts/setup-discord-reading.sh user@host, such as zap@sparky" >&2; exit 2 ;;
+esac
 echo "Make a bot at https://discord.com/developers/applications, and on its Bot page:"
 echo "  1. Turn on Message Content Intent, and save."
 echo "  2. Click Reset Token, and copy the token."

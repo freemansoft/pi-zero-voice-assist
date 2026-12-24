@@ -42,7 +42,7 @@ down what you say:
    instead, leave out `--text 'Buy some milk'`:
 
    ```bash
-   scripts/deploy.sh
+   scripts/deploy.sh zap@sparky
    ssh -t zap@sparky "sudo systemctl stop voice"
    ssh -t zap@sparky "voice/venv/bin/python voice/voice_loop.py --destination notes --text 'Buy some milk'"
    ```

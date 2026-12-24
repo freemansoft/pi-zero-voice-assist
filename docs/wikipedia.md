@@ -55,6 +55,8 @@ sequenceDiagram
 
 - **The name has to be close.** A misheard name shouldn't get you a different article.
 - **Parts in brackets** are left out, such as dates and how to say a name.
+- **If the AI service can't find it either,** it is told to say so. Anything it adds is from memory,
+  so it can be wrong.
 - **Without an AI service,** sparky says that it couldn't find the topic.
 
 ## Where the code is
@@ -73,6 +75,7 @@ the voices speak English.
 |---|---|
 | "I couldn't find … on Wikipedia" | Say "What did you hear?" to check for a mishearing |
 | "I can't reach Wikipedia right now" | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
+| It says something is from memory | Don't rely on it. Ask again with the exact name |
 | It reads about the wrong thing | Add a word, such as "Mercury planet" |
 
 ## Terms

@@ -56,6 +56,14 @@ class WikipediaTest(unittest.TestCase):
             with self.subTest(topic), self.assertRaises(ValueError):
                 wikipedia.look_up(topic)
 
+    def test_a_model_is_told_to_say_that_nothing_was_found(self):
+        for details in (False, True):
+            with self.subTest(details), mock.patch.object(wikipedia, "search", return_value=[]), \
+                    mock.patch.object(wikipedia, "named", return_value=None), self.assertRaises(ValueError) as caught:
+                wikipedia.look_up("Zed", details=details)
+            self.assertTrue(str(caught.exception).startswith("I couldn't find Zed on Wikipedia"))
+            self.assertEqual("from memory" in str(caught.exception), details)  # the Pi speaks the other as it is
+
     def test_several_meanings(self):
         self.found = [page("Mercury", **LIST), page("Freddie Mercury"), page("Mercury (planet)"), page("Venus")]
         self.assertTrue(wikipedia.look_up("Mercury").endswith("one of these: Freddie Mercury, or Mercury planet."))

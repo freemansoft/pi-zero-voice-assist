@@ -26,13 +26,13 @@ Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and
 1. Copy the program to the Pi:
 
    ```bash
-   scripts/deploy.sh
+   scripts/deploy.sh zap@sparky
    ```
 
 2. Save the address, models and key. This also checks each model:
 
    ```bash
-   scripts/setup-openai.sh
+   scripts/setup-openai.sh zap@sparky
    ```
 
 3. Use it from now on. **Add any other options you use,** because they are not kept:
