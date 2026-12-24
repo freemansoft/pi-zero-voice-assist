@@ -42,7 +42,7 @@ The peak is the same. But about 60 MB can be given up at once when Whisper needs
 
 ## 2. It makes long sentences in pieces
 
-It splits them at commas. Speech starts sooner, and less memory is needed at once.
+It splits them at commas, or before words such as "and". Speech starts sooner, and less memory is needed at once.
 
 ## The result
 

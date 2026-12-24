@@ -610,8 +610,17 @@ little. These were measured, except the first:
 
 ### With 1 GB
 
-This covers a 1 GB Raspberry Pi, or another board with 1 GB. **Nobody has tried it yet.**
-The figures are estimates from the Zero 2 W, and there are no timings.
+This covers a 1 GB Raspberry Pi, or another board with 1 GB. **`base` and Piper work well on
+a Pi 3 Model B.** These were measured on it, on 24 December 2026:
+
+| On a Pi 3 | Measured |
+|---|---|
+| Memory in use, of 904 MB | About 400 MB |
+| Processor use while it waits | 3% |
+| Whisper `base`, on 2.5 s and 4 s of speech | 3.7 s and 4.2 s |
+| Moonshine, on the same | 2.7 s and 2.2 s |
+
+The rest are estimates from the Zero 2 W:
 
 | Options | You get | Estimated use, of about 900 MB |
 |---|---|---|
@@ -621,7 +630,8 @@ The figures are estimates from the Zero 2 W, and there are no timings.
 | `--whisper tiny` | Quicker transcripts, with more mistakes | Up to 455 MB |
 | `--rhvoice --whisper tiny` | The least memory, for running other programs too | Up to 300 MB |
 
-- **Start with no options.** There should be plenty of room. Then try `--moonshine`.
+- **Start with no options.** There is plenty of room. Then try `--moonshine`.
+- **Use a good power supply,** of 5.1 V and 2.5 A for a Pi 3. A weak one slows it down.
 - **A Pi 3** has the same kind of processor as the Zero 2 W. **A Pi 4 or 5** is faster.
 - **A bigger Whisper model** should fit, but will be slower. Add it to `MODELS` in
   `scripts/install-packages.sh`, and to `WHISPER_MODELS` in `voice/voice_loop.py`.
@@ -675,6 +685,8 @@ What keeps it quick:
 - **No round trip** for simple requests, and one for most others.
 - **Another model** is asked when Google is slow or busy.
 - **Speech starts early,** because long first sentences are split at a comma.
+- **Piper works ahead,** making the next phrase while one plays. Long phrases are split so that
+  it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech.
 - **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.
 
 Google can still be slow or busy. [Gemini](docs/gemini.md#when-google-is-slow-or-busy) has the

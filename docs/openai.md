@@ -44,6 +44,15 @@ Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and
 To go back to Gemini, run step 3 with `--destination gemini`. Without `--destination`, it asks you
 which to use.
 
+### Manage a Groq account
+
+| In Groq's console | For |
+|---|---|
+| [API keys](https://console.groq.com/keys) | Creating and deleting keys |
+| [Limits](https://console.groq.com/settings/limits) | How much each model allows |
+| [Usage](https://console.groq.com/dashboard/usage) | What you have used |
+| [Models](https://console.groq.com/docs/models) | The exact names to give in step 2 |
+
 ### Use more than one model
 
 Give several models in step 2, best first, with commas between them. For Groq, that could be:

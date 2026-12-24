@@ -32,6 +32,10 @@ MEMORY_FILE = Path("/proc/meminfo")
 # sooner, and Piper needs less memory at once.
 LONG_SENTENCE = 60
 SHORTEST_PIECE = 20
+# Piper takes 0.7 s to make each second of speech, even on a Pi 3. So a phrase this long
+# is split before one of these words, or there would be silence while it is made.
+LONG_PHRASE = 60
+JOINING = r"(?<!\bsuch)\s+(?=(?:and|or|but|as|at|by|for|from|in|on|such|that|to|when|where|which|while|who|with)\s)"
 # The first sentence is split sooner, because the listener is waiting for it.
 LONG_FIRST = 30
 SHORTEST_FIRST = 10
@@ -122,6 +126,17 @@ def pieces(text: str) -> list[str]:
     return [r for r in result if r]
 
 
+def phrases(piece: str) -> list[str]:
+    """Split a long piece near its middle, before a word that joins two phrases."""
+    if len(piece) <= LONG_PHRASE:
+        return [piece]
+    places = [m for m in re.finditer(JOINING, piece) if SHORTEST_PIECE <= m.start() <= len(piece) - SHORTEST_PIECE]
+    if not places:
+        return [piece]
+    middle = min(places, key=lambda m: abs(m.start() - len(piece) / 2))
+    return phrases(piece[:middle.start()]) + phrases(piece[middle.end():])
+
+
 def warm_up() -> None:
     """Get Piper ready while something else is being waited for.
 
@@ -145,19 +160,20 @@ def stop() -> None:
 
 
 def speak(text: str) -> None:
-    if piper:
-        with in_use:
-            if play(made for piece in pieces(text) for made in make_with_piper(piece)):
-                return
-    if rhvoice:
-        # Two at a time, so that the next piece is ready when one has been played.
-        makers = ThreadPoolExecutor(2)
-        try:
-            if play(as_made([makers.submit(make_with_rhvoice, piece) for piece in pieces(text)])):
-                return
-        finally:
-            makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
+    if piper and play_pieces(make_with_piper, [phrase for piece in pieces(text) for phrase in phrases(piece)], 1):
+        return
+    if rhvoice and play_pieces(make_with_rhvoice, pieces(text), 2):  # each piece uses only one core
+        return
     speak_with_flite(text)
+
+
+def play_pieces(make, parts: list[str], at_once: int) -> bool:
+    """Make the next pieces while one is played, so that there is less silence between them."""
+    makers = ThreadPoolExecutor(at_once)
+    try:
+        return play(as_made([makers.submit(make, part) for part in parts]))
+    finally:
+        makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
 
 
 def as_made(futures: list):
@@ -169,10 +185,11 @@ def as_made(futures: list):
         yield future.result()
 
 
-def make_with_piper(text: str):
-    """Yield (samples per second, 16-bit audio) for each sentence."""
-    for sentence in piper.synthesize(text):
-        yield sentence.sample_rate, sentence.audio_int16_bytes
+def make_with_piper(text: str) -> tuple[int, bytes]:
+    """Return (samples per second, 16-bit audio), or no audio if there is nothing to say."""
+    with in_use:
+        made = list(piper.synthesize(text))
+    return made[0].sample_rate if made else 0, b"".join(sentence.audio_int16_bytes for sentence in made)
 
 
 def make_with_rhvoice(text: str) -> tuple[int, bytes]:
@@ -193,6 +210,8 @@ def play(sounds) -> bool:
         for rate, pcm in sounds:
             if stopped.is_set():
                 break
+            if not pcm:
+                continue
             if player is None:
                 started_after = time.monotonic() - start
                 print(f"Speaking after {started_after:.1f} s", flush=True)

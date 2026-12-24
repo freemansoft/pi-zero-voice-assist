@@ -44,7 +44,8 @@ class SpeechTest(unittest.TestCase):
         return popen.call_count, player.stdin.write.call_count, flite.call_count
 
     def test_sentences_share_one_player(self):
-        self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 2, 0))
+        self.assertEqual(self.speak(FakePiper(SENTENCE), text="One. Two."), (1, 2, 0))
+        self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 1, 0))  # when Piper finds two in a piece
 
     def test_long_sentences_are_split_at_commas(self):
         self.assertEqual(speech.pieces("Today is Wednesday, December 23. The light is on, and I am well."),
@@ -54,6 +55,20 @@ class SpeechTest(unittest.TestCase):
         self.assertEqual(speech.pieces("No commas " * 10), [("No commas " * 10).strip()])
         self.assertEqual(speech.pieces("It is 3.5 degrees."), ["It is 3.5 degrees."])
         self.assertEqual(speech.pieces(" "), [])
+
+    def test_long_phrases_are_split_for_piper(self):
+        self.assertEqual(speech.phrases("lakes, French colonial buildings and landmarks such as the Ho Chi Minh Mausoleum and Temple of Literature."),
+                         ["lakes, French colonial buildings and landmarks", "such as the Ho Chi Minh Mausoleum and Temple of Literature."])
+        for whole in ("It is in the park.", "x" * 100, "to " + "x" * 80, "x" * 80 + " to it."):
+            self.assertEqual(speech.phrases(whole), [whole])
+        long = "The river runs from the hills to the sea and past the town in which many people work with boats " * 3
+        self.assertEqual(" ".join(speech.phrases(long.strip())), long.strip())
+        self.assertLessEqual(max(map(len, speech.phrases(long.strip()))), speech.LONG_PHRASE)
+
+        said = []
+        piper = SimpleNamespace(synthesize=lambda phrase: said.append(phrase) or [SENTENCE])
+        self.assertEqual(self.speak(piper, text="Paris is a small city in Georgia that serves as the county seat of Lamar County."), (1, 2, 0))
+        self.assertEqual(len(said), 2)
 
     def test_rhvoice_makes_a_piece_at_a_time(self):
         made = [(24000, b"\1\0"), (24000, b"\1\0")]
@@ -72,7 +87,34 @@ class SpeechTest(unittest.TestCase):
         self.assertEqual(self.speak(FakePiper(SENTENCE), player_status=1), (1, 1, 1))
 
     def test_later_failure_does_not_repeat_what_was_said(self):
-        self.assertEqual(self.speak(FakePiper(SENTENCE, RuntimeError("broken"))), (1, 1, 0))
+        def sentences(piece):
+            if piece == "Two.":
+                raise RuntimeError("broken")
+            yield SENTENCE
+        self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), text="One. Two."), (1, 1, 0))
+
+    def test_piece_without_sound_is_skipped(self):
+        def sentences(piece):
+            return [] if piece == "..." else [SENTENCE]
+        self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), text="One. ... Two."), (1, 2, 0))
+        self.assertEqual(self.speak(FakePiper()), (0, 0, 1))
+
+    def test_piper_makes_the_next_piece_while_one_is_played(self):
+        made, last_made = [], threading.Event()
+
+        def sentences(piece):
+            made.append(piece)
+            if len(made) == 3:
+                last_made.set()
+            yield SENTENCE
+        player = mock.Mock(returncode=0)
+        player.stdin.write.side_effect = lambda _: self.assertTrue(last_made.wait(5))  # as if playing the first
+        speech.stopped.clear()
+        with mock.patch.object(speech, "piper", SimpleNamespace(synthesize=sentences)), \
+                mock.patch.object(speech.subprocess, "Popen", return_value=player), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+            speech.speak("One. Two. Three.")
+        self.assertEqual((made, errors.getvalue()), (["One.", "Two.", "Three."], ""))
 
     def test_stopping(self):
         """The rest is not said, and not by another voice either."""
@@ -85,14 +127,15 @@ class SpeechTest(unittest.TestCase):
             return 24000, b"\1\0"
         self.assertEqual(self.speak(None, rhvoice=make, text="One. Two. Three."), (0, 0, 0))
 
-        def sentences(_):
+        def sentences(piece):
+            if piece == "Two.":
+                time.sleep(0.2)
+                speech.stop()  # while the first is playing
             yield SENTENCE
-            speech.stop()  # while the first is playing
-            yield SENTENCE
-        self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), player_status=1), (1, 1, 0))
+        self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), player_status=1, text="One. Two. Three."), (1, 1, 0))
         self.assertIsNone(speech.player)
         speech.stop()  # when nothing is being said
-        self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 2, 0))
+        self.assertEqual(self.speak(FakePiper(SENTENCE), text="One. Two."), (1, 2, 0))
 
     def test_stopping_ends_a_real_player_at_once(self):
         popen = subprocess.Popen

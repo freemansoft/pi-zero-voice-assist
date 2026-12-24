@@ -30,6 +30,14 @@ ssh -t zap@sparky "sudo systemctl restart voice"
 
 **Keep the key secret,** like a password.
 
+### Manage your account
+
+| In AI Studio | For |
+|---|---|
+| [API keys](https://aistudio.google.com/apikey) | Creating and deleting keys |
+| [Usage](https://aistudio.google.com/usage) | What you have used |
+| [Rate limits](https://aistudio.google.com/rate-limit) | How much each model allows |
+
 ## What is sent
 
 - **The text** of your request. The last few go too, if they were within 5 minutes.
@@ -107,5 +115,5 @@ ssh -t zap@sparky "python3 voice/gemini.py --check"
 |---|---|
 | "I can't do that without a Gemini key" | [Save a key](#set-it-up), and restart the service |
 | "Google didn't accept my key" | Save it again, or create a new one |
-| "I've reached Google's usage limit" | Wait. Some limits last a minute, and others a day |
+| "I've reached Google's usage limit" | Wait. Some last a minute, and others a day. [See yours](https://aistudio.google.com/rate-limit) |
 | "I can't reach Google right now" | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
