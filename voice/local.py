@@ -38,6 +38,9 @@ NOT_A_PLACE = re.compile(r"\b(" + "|".join([
     "english|spanish|french|german|italian"]) + r")\b")
 NOT_A_NAME = re.compile(r"^(?:the|my|our|his|her|their|a)\b"
                         r"|\b(?:yesterday|last|ago|discord|i|he|she|they|we|people|about|with|on|in|at|to do)\b")
+NOT_A_TOPIC = re.compile(r"^(?:how|what|whats|who|whose|when|where|why|which|whether|if|is|are|do|does|my|your|our|some|any|to|at)\b"
+                         r"|^(?:information|info|facts|details)$|\b(?:weather|forecast|news|today|tonight|tomorrow|yesterday|now|current|latest|price|score|phone number|address"
+                         r"|something|things|stuff|a topic|up)\b", re.IGNORECASE)
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
 
@@ -110,6 +113,13 @@ def task(words: str) -> str:
     return item(words)
 
 
+def topic(words: str) -> str:
+    """The name of something, to look up. Questions and live facts are for Gemini."""
+    if NOT_A_TOPIC.search(words):
+        raise ValueError(f"{words} is not a topic")
+    return item(words)
+
+
 def after(words: str) -> int:
     return seconds(NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), words.lower().replace("-", " ")))
 
@@ -126,6 +136,7 @@ SLOTS = {
     "sender": (r"[a-z][a-z0-9' ]{0,40}?", "sender", sender),
     "text": (r"\S.*?", "text", item),
     "task": (r"\S.*?", "text", task),
+    "topic": (r"\S.*?", "topic", topic),
     "after": (rf"{SPOKEN_AMOUNT}(?:(?: and)? {SPOKEN_AMOUNT})*", "seconds", after),
     "date": (DATE, "when", str),
 }
@@ -155,8 +166,8 @@ def compile_phrase(phrase: str) -> re.Pattern:
     """Turn a phrase from commands.py into a pattern for words that each end in a space."""
     while (expanded := re.sub(r"\{(\w+)\}", lambda m: WORDS.get(m[1], m[0]), phrase)) != phrase:
         phrase = expanded
-    # The words before {text} can have a comma or full stop after them: "Take a note. ..."
-    free = "{text}" in phrase or "{task}" in phrase
+    # The words before {text} and the like can have a comma or full stop after them: "Take a note. ..."
+    free = any(slot in phrase for slot in ("{text}", "{task}", "{topic}"))
     space = "[,.:;]* " if free else " "
     count = 0
     result = ""
@@ -179,7 +190,7 @@ def command(request: str) -> tuple[str, dict] | None:
     # is not 15, and matches nothing here.
     plain = NUMBER_WORDS.sub(lambda m: str(NUMBERS[m[1]]), re.sub(r"(?<!\d)[.,]|[.,](?!\d)|[!?]", "", text))
     for tool, args, pattern in PATTERNS:
-        if pattern.flags & re.IGNORECASE:  # it has {text} or {task}
+        if pattern.flags & re.IGNORECASE:  # it has {text}, {task} or {topic}
             found = pattern.fullmatch(words + " ")
         else:
             found = pattern.fullmatch(plain + " ") or "place" in pattern.pattern and pattern.fullmatch(text + " ")

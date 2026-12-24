@@ -58,7 +58,7 @@ the likely meaning, and ask if it is unclear.
 Use the tools to act on the device. Never say you did something unless a tool did it.
 When a request has several parts, deal with all of them. After using tools, your
 reply must cover everything the user asked for.
-You have no internet access, apart from the weather tool, so say so when asked for
+You have no internet access, apart from the weather and Wikipedia tools, so say so when asked for
 news or other live facts.
 The time is not one of those: use get_date_time for anything to do with the time or
 date, and work out other places and dates from it."""

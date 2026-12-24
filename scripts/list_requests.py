@@ -19,7 +19,8 @@ TITLES = {
     "set_timer": "Timers", "cancel_timers": "Timers", "list_timers": "Timers", "get_date_time": "Time and date",
     "get_device_status": "This device", "get_setup": "Its setup", "get_weather": "Weather and home", "set_home": "Weather and home",
     "set_reminder": "Reminders", "post_item": "Post to Discord", "read_items": "Read from Discord",
-    "recall": "What it heard and said", "dismiss": "Never mind", "say": "What stays on the Pi",
+    "recall": "What it heard and said", "dismiss": "Never mind", "say": "What it can do by itself",
+    "look_up_topic": "Wikipedia",
 }
 # What a {slot} stands for, and one that suits the examples.
 SLOTS = {
@@ -27,6 +28,7 @@ SLOTS = {
     "count": ("A number", "3"), "duration": ("A length of time", "10 minutes"), "label": ("One word", "pasta"),
     "when": ("\"Now\", \"today\", \"tomorrow\" or a weekday", "tomorrow"), "place": ("A town", "Paris"),
     "sender": ("A device or person", "sparky2"), "text": ("Your own words", "call Sam"),
+    "topic": ("The name of a person, place or thing", "Ada Lovelace"),
     "task": ("Your own words, with no time in them", "check the oven"), "after": ("A length of time", "20 minutes"),
     "date": ("A day, date or month, such as \"on Friday\"", "on Friday"),
 }
@@ -34,7 +36,7 @@ SLOTS = {
 KEEP = {"the", "my", "your", "a", "is", "it", "for", "to", "like", "set", "turn", "again"}
 # Shared words and phrases whose first choice makes a clumsy example.
 BETTER = {"timer": "my timers", "todos": "todos", "{read} (on|in) {list} {by}": "What's on my list"}
-NAMES = {"i": "I", "discord": "Discord", "google": "Google", "gemini": "Gemini", "whisper": "Whisper"}
+NAMES = {"i": "I", "discord": "Discord", "google": "Google", "gemini": "Gemini", "whisper": "Whisper", "wikipedia": "Wikipedia"}
 
 INTRO = """# What you can say without Google
 
@@ -108,7 +110,7 @@ def example(node) -> str:
 def sentence(phrase: str) -> str:
     said = BETTER.get(phrase) or example(parse(phrase))
     said = " ".join(NAMES.get(word, word) for word in said.replace("a 10 minutes", "a 10 minute").split())
-    asks = re.match(r"(what|how|will|do|did|any)\b", said, re.IGNORECASE)
+    asks = re.match(r"(what|who|how|will|can|do|did|any)\b", said, re.IGNORECASE)
     return f"{said[0].upper()}{said[1:]}{'?' if asks else ''}"
 
 

@@ -1,8 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
 import io
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -67,6 +70,38 @@ class SpeechTest(unittest.TestCase):
 
     def test_later_failure_does_not_repeat_what_was_said(self):
         self.assertEqual(self.speak(FakePiper(SENTENCE, RuntimeError("broken"))), (1, 1, 0))
+
+    def test_stopping(self):
+        """The rest is not said, and not by another voice either."""
+        said = []
+
+        def make(piece):
+            said.append(piece)
+            if len(said) == 1:
+                speech.stop()  # before there is a player
+            return 24000, b"\1\0"
+        self.assertEqual(self.speak(None, rhvoice=make, text="One. Two. Three."), (0, 0, 0))
+
+        def sentences(_):
+            yield SENTENCE
+            speech.stop()  # while the first is playing
+            yield SENTENCE
+        self.assertEqual(self.speak(SimpleNamespace(synthesize=sentences), player_status=1), (1, 1, 0))
+        self.assertIsNone(speech.player)
+        speech.stop()  # when nothing is being said, so the next is still heard
+        self.assertEqual(self.speak(FakePiper(SENTENCE, SENTENCE)), (1, 2, 0))
+
+    def test_stopping_ends_a_real_player_at_once(self):
+        popen = subprocess.Popen
+        with mock.patch.object(speech.subprocess, "Popen", lambda _, **more: popen(["sleep", "20"], **more)), \
+                redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as errors:
+            start = time.monotonic()
+            timer = threading.Timer(0.3, speech.stop)
+            timer.start()
+            speech.stopped.clear()
+            self.assertTrue(speech.play([(16000, bytes(10**6))]))  # more than a pipe holds
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual((errors.getvalue(), "Stopped speaking" in out.getvalue()), ("", True))
 
     def test_piper_is_chosen_only_with_enough_memory(self):
         with tempfile.TemporaryDirectory() as folder:

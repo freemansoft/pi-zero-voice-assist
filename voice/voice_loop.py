@@ -253,7 +253,11 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
     pressed = threading.Event()
-    button.when_pressed = pressed.set
+
+    def press():
+        pressed.set()
+        speech.stop()  # a tap during a reply ends it, and wait_for_start() then forgets the tap
+    button.when_pressed = press
     speak("Ready.")
     how = "tap the button and speak, or hold it while you speak."
     print(f'Say "{phrase.words}", {how}' if detector else how.capitalize(), "Press Ctrl+C to stop.", flush=True)

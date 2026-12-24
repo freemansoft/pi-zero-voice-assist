@@ -11,6 +11,7 @@ many ways as you like, in lower case and without punctuation:
     {percent}               a value, which becomes an argument; see SLOTS in local.py
     {text}                  any words, kept as they were said
     {task}                  the same, but not if they hold a time
+    {topic}                 the same, but only the name of something, not a question
 
 You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals with
 those. The whole request has to match. Anything else goes to Gemini.
@@ -21,8 +22,11 @@ STAYS_HERE = "Nothing goes to Google, so I can't do anything else."  # with no G
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
+           "If you say look up, and then a topic, only the topic is sent, to Wikipedia. "
            "Notes and to-dos go to Discord, if you have set that up, and I can read them back. "
            + GOES_TO_GOOGLE)
+HOW_TO_LOOK_UP = ("Say look up, and then a name or topic. For example: look up Ada Lovelace. "
+                  "I'll read you the start of the Wikipedia article.")
 
 # Shorthand for wording that is used more than once.
 WORDS = {
@@ -41,6 +45,9 @@ WORDS = {
     "latest": "(last|latest|newest|recent|most recent)",
     "by": "[(from|by|posted by|sent by) {sender}]",
     "dismiss": "(never mind|nevermind|cancel (that|this|it|that request|my request)|forget (it|that|about it)|ignore that|scratch that)",
+    "look_up": "(look up|lookup|look-up)",
+    "facts": "([some|the|any|more] (information|info|facts|details|article|page|entry) (about|on|for|of)|about)",
+    "wikipedia": "(wikipedia|wiki pedia|wikipedia's)",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -188,6 +195,18 @@ COMMANDS = [
     ]),
     ("set_home", {}, ["(set|change) [my] home [town|city] to {place}"]),
 
+    # Wikipedia
+    ("look_up_topic", {"brief": True}, [
+        "{look_up} [{facts}] {topic} [(on|in|from) {wikipedia}]",
+        "(search|check) {wikipedia} for [{facts}] {topic}",
+        "(look|search) (on|in) {wikipedia} for [{facts}] {topic}",
+        "(look|search) for [{facts}] {topic} (on|in) {wikipedia}",
+        "(find|get|get me|find me) [{facts}] {topic} (on|in|from) {wikipedia}",
+        "what does {wikipedia} (say|know) about {topic}",
+        "tell me about {topic} (from|on|in|according to|using) {wikipedia}",
+        "(who|what) (is|was|are|were) {topic} according to {wikipedia}",
+    ]),
+
     # Reminders. The first that fits is used, so a time is looked for before a plain task.
     ("set_reminder", {}, [
         "{remind} in {after} (to|that|about) {task}",
@@ -262,6 +281,14 @@ COMMANDS = [
     ("dismiss", {}, ["[oh|no|actually] {dismiss}", "stop", "cancel", "nothing", "go away", "ignore me"]),
 
     # What is handled here. "say" is not a tool: the text is spoken as it is.
+    ("say", {"text": HOW_TO_LOOK_UP}, [
+        "how (do|can|would|should) (i|you) (look up|search|search for|find) (something|things|stuff|a topic|topics|articles|an article) (on|in|from|with|using) {wikipedia}",
+        "how (do|can|would|should) (i|you) look (something|things|stuff|a topic|topics) up [(on|in|from|with|using) {wikipedia}]",
+        "how (do|can|would|should) (i|you) (use|search|ask) {wikipedia}",
+        "how does {wikipedia} work (here|on this device)",
+        "what can (i|you) (look up|ask) (on|in|from) {wikipedia}",
+        "can (i|you) (use|search|look things up on|look up things on|look stuff up on) {wikipedia}",
+    ]),
     ("say", {"text": SUMMARY}, [
         "(what|which) (commands|requests|questions|things) (stay|are|are kept) (local|private|on sparky|on the device|here)",
         "what stays (local|private|on sparky|on the device|here)",

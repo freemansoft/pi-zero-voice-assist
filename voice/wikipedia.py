@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""The opening of a Wikipedia article, as something to say.
+
+Only the topic is sent. Wikipedia needs no key, but asks programs to say what they are.
+Its text is licensed CC BY-SA 4.0, so the answer says where it came from.
+"""
+import difflib
+import http.client
+import json
+import re
+import sys
+import unicodedata
+from urllib.parse import quote, urlencode
+
+from net import Connection
+
+HOST = "en.wikipedia.org"
+USER_AGENT = "pi-zero-voice-assist/1.0 (https://github.com/freemansoft/pi-zero-voice-assist)"
+TIMEOUT_S = 8
+RESULTS = 8  # articles to choose from
+MAX_CHARS = 320  # for a second sentence to be read too
+MAX_DETAILS = 3000  # characters
+ALIKE = 0.85  # how close a title has to be, so that a mishearing isn't answered with something else
+
+# Asks for the start of each article, and whether it is only a list of meanings.
+TEXT = {"action": "query", "format": "json", "formatversion": 2, "prop": "extracts|pageprops",
+        "ppprop": "disambiguation", "exintro": 1, "explaintext": 1}
+
+UNREACHABLE = "I can't reach Wikipedia right now."
+ABBREVIATION = re.compile(r"(?:\b(?:[A-Za-z]|Dr|Mr|Mrs|Ms|St|Jr|Sr|Mt|Ft|Lt|Col|Gen|Prof|Rev|Inc|Co|Ltd|No|vs|c|ca|approx)|\.[A-Za-z])\.$")
+
+
+def fetch(**query) -> dict:
+    connection = Connection(HOST, timeout=TIMEOUT_S)
+    try:
+        connection.request("GET", f"/w/api.php?{urlencode(query)}", headers={"User-Agent": USER_AGENT})
+        response = connection.getresponse()
+        reply = response.read()
+        if response.status != 200:
+            raise OSError(f"{HOST} answered {response.status}: {reply[:200]!r}")
+        return json.loads(reply)
+    finally:
+        connection.close()
+
+
+def key(name: str) -> str:
+    """A name without case, accents, punctuation or "the", for comparing."""
+    name = name.replace("+", " plus ").replace("#", " sharp ")
+    name = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode().replace("'", "")
+    return re.sub(r"^(?:the|an?) (?=.)", "", " ".join(re.findall(r"[a-z0-9]+", name)))
+
+
+def read(query: dict) -> list[dict]:
+    """The articles in a reply, the best first."""
+    others = {hit["title"]: hit.get("redirecttitle", "") for hit in query.get("search", [])}
+    return [{"title": page["title"], "other": others.get(page["title"], ""), "text": page.get("extract", ""),
+             "meanings": "disambiguation" in page.get("pageprops", {})}  # it only lists what the name can mean
+            for page in sorted(query.get("pages", []), key=lambda page: page.get("index", 0)) if "missing" not in page]
+
+
+def search(topic: str) -> list[dict]:
+    """Articles about a topic. Wikipedia leaves out the text of some."""
+    return read(fetch(**TEXT, exlimit=RESULTS, generator="search", gsrsearch=topic, gsrlimit=RESULTS,
+                      list="search", srsearch=topic, srlimit=RESULTS, srprop="redirecttitle").get("query", {}))
+
+
+def named(title: str) -> dict | None:
+    """The article with exactly this title, or that it redirects to."""
+    return next(iter(read(fetch(**TEXT, titles=title, redirects=1).get("query", {}))), None)
+
+
+def choose(topic: str, pages: list[dict]) -> dict | None:
+    """The article with this name, or else the first that is close to it."""
+    wanted = key(topic)
+    for page in pages:
+        if wanted in (key(page["title"]), key(page["other"])):
+            return page
+    if page := named(topic):
+        return page
+    for page in pages:
+        names = [key(name) for name in (page["title"], page["other"]) if name]
+        if not page["meanings"] and any(set(wanted.split()) <= set(name.split())
+                                        or difflib.SequenceMatcher(None, wanted, name).ratio() >= ALIKE for name in names):
+            return page
+    return None
+
+
+def opening(text: str) -> str:
+    """The first sentence or two, without the parts in brackets, such as how to pronounce a name."""
+    text = " ".join(text.split())
+    while (fewer := re.sub(r"\s*(?:\([^()]*\)|\[[^\[\]]*\])", "", text)) != text:
+        text = fewer
+    text = re.sub(r"\s+([,.;:])", r"\1", text)
+    sentences = [""]
+    for part in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", text):
+        sentences[-1] = f"{sentences[-1]} {part}".strip()
+        if not ABBREVIATION.search(part):
+            sentences.append("")
+    first, second = (sentences + ["", ""])[:2]
+    return f"{first} {second}".strip() if len(first) + len(second) <= MAX_CHARS else first
+
+
+def look_up(topic: str, details: bool = False) -> str | dict:
+    """A sentence or two, or with details, more to answer a question from.
+
+    Raises ValueError if there is no article with a name like this.
+    """
+    topic = " ".join(re.sub(r"[^\w\s'.&+-]", " ", str(topic)).split()).strip("-. ")[:100]
+    if not key(topic):
+        raise ValueError("topic must be the name of something")
+    try:
+        pages = search(topic)
+        page = choose(topic, pages)
+        if page and not page["text"]:
+            page = named(page["title"]) or page
+    except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
+        print(f"Wikipedia failed: {error!r}", file=sys.stderr, flush=True)
+        return UNREACHABLE
+    if page and page["meanings"]:
+        words = set(key(topic).split())
+        names = [" ".join(re.sub(r"[(),]", " ", p["title"]).split()) for p in pages
+                 if not p["meanings"] and words <= set(key(p["title"]).split())][:3]
+        if names:
+            return (f"On Wikipedia, {topic} can mean several things. Ask me to look up one of these: "
+                    f"{', '.join(names[:-1])}{', or ' if names[:-1] else ''}{names[-1].rstrip('.')}.")
+    if not page or page["meanings"] or not opening(page["text"]):
+        raise ValueError(f"I couldn't find {topic} on Wikipedia")
+    print(f"Wikipedia: https://{HOST}/wiki/{quote(page['title'].replace(' ', '_'))}", flush=True)
+    if details:
+        return {"article": page["title"], "text": " ".join(page["text"].split())[:MAX_DETAILS]}
+    return f"From Wikipedia: {opening(page['text'])}"

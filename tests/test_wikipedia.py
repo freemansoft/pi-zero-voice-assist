@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Choosing a Wikipedia article, and making its start fit to say. Nothing is sent."""
+import io
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import wikipedia  # noqa: E402
+
+LIST = {"pageprops": {"disambiguation": ""}}
+
+
+def page(title, text="It is a thing.", **more):
+    return {"title": title, "extract": text, **more}
+
+
+class WikipediaTest(unittest.TestCase):
+    def setUp(self):
+        self.found, self.others, self.titles, self.sent = [], {}, {}, []
+        for quiet in (redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()),
+                      mock.patch.object(wikipedia, "fetch", self.fetch)):
+            quiet.__enter__()
+            self.addCleanup(quiet.__exit__, None, None, None)
+
+    def fetch(self, **query):
+        self.sent.append(query.get("gsrsearch") or query["titles"])
+        if "titles" in query:
+            return {"query": {"pages": [self.titles.get(query["titles"], {"title": "?", "missing": True})]}}
+        return {"query": {"pages": [{**p, "index": i} for i, p in enumerate(self.found)][::-1],
+                          "search": [{"title": t, "redirecttitle": o} for t, o in self.others.items()]}}
+
+    def test_same_name_wins(self):
+        self.found = [page("Eiffel Tower replicas"), page("Eiffel Tower", "The tower is in Paris.")]
+        self.assertEqual(wikipedia.look_up("the eiffel tower"), "From Wikipedia: The tower is in Paris.")
+        self.assertEqual(self.sent, ["the eiffel tower"])
+
+    def test_other_names(self):
+        self.found, self.others = [page("John F. Kennedy", "He was a president.")], {"John F. Kennedy": "JFK"}
+        self.assertIn("president", wikipedia.look_up("JFK"))
+        self.found, self.titles = [page("Careless Whisper")], {"Whisper": page("Whispering", "It is quiet speech.")}
+        self.assertIn("quiet speech", wikipedia.look_up("Whisper"))
+
+    def test_close_names(self):
+        self.found = [page("Eiffel Tower")]
+        self.assertIn("thing", wikipedia.look_up("eifel tower"))
+        self.found = [page("Ada Lovelace")]
+        self.assertIn("thing", wikipedia.look_up("Lovelace"))
+
+    def test_something_else_is_refused(self):
+        self.found = [page("Gustave Eiffel"), page("Lauren Tewes")]
+        for topic in ("how tall is the Eiffel Tower", "ada love lace", "C++", "...", ""):
+            with self.subTest(topic), self.assertRaises(ValueError):
+                wikipedia.look_up(topic)
+
+    def test_several_meanings(self):
+        self.found = [page("Mercury", **LIST), page("Freddie Mercury"), page("Mercury (planet)"), page("Venus")]
+        self.assertTrue(wikipedia.look_up("Mercury").endswith("one of these: Freddie Mercury, or Mercury planet."))
+        self.assertIn("thing", wikipedia.look_up("mercury planet"))
+        self.found = [page("Zed", **LIST)]
+        with self.assertRaises(ValueError):
+            wikipedia.look_up("Zed")
+
+    def test_text_that_was_left_out(self):
+        self.found, self.titles = [{"title": "Photosynthesis"}], {"Photosynthesis": page("Photosynthesis", "Plants do it.")}
+        self.assertIn("Plants do it.", wikipedia.look_up("photosynthesis"))
+
+    def test_details_are_for_gemini_to_answer_from(self):
+        self.found = [page("Eiffel Tower", "It is a tower. It is named after Eiffel. It is 330 metres (1,083 ft) tall.")]
+        self.assertEqual(wikipedia.look_up("Eiffel Tower", details=True), {
+            "article": "Eiffel Tower", "text": "It is a tower. It is named after Eiffel. It is 330 metres (1,083 ft) tall."})
+
+    def test_opening(self):
+        for text, said in {
+            "Ada (née Byron; (1815) – 1852), a writer, wrote. She was first. She was born.": "Ada, a writer, wrote. She was first.",
+            "Dr. King Jr. was a minister. He led.\nMore.": "Dr. King Jr. was a minister. He led.",
+            "It is in the U.S. Congress. It is big.": "It is in the U.S. Congress. It is big.",
+            "It is short. It is " + "very " * 80 + "long.": "It is short.", "": "",
+        }.items():
+            with self.subTest(text[:30]):
+                self.assertEqual(wikipedia.opening(text), said)
+
+    def test_failures_are_explained(self):
+        for problem in (OSError("down"), ValueError("not JSON")):
+            with mock.patch.object(wikipedia, "fetch", side_effect=problem):
+                self.assertEqual(wikipedia.look_up("Mars"), wikipedia.UNREACHABLE)
+
+
+if __name__ == "__main__":
+    unittest.main()

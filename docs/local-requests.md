@@ -152,6 +152,19 @@ After some answers, a short follow-up works too:
 | Do I need an umbrella? | `(do / will) i need an umbrella [{day}] [{where}] [{day}]` |
 | Set my home to Paris | `(set / change) [my] home [town / city] to <place>` |
 
+## Wikipedia
+
+| For example | Every way |
+|---|---|
+| Look up Ada Lovelace | `{look_up} [{facts}] <topic> [(on / in / from) {wikipedia}]` |
+| Search Wikipedia for Ada Lovelace | `(search / check) {wikipedia} for [{facts}] <topic>` |
+| Look on Wikipedia for Ada Lovelace | `(look / search) (on / in) {wikipedia} for [{facts}] <topic>` |
+| Look for Ada Lovelace on Wikipedia | `(look / search) for [{facts}] <topic> (on / in) {wikipedia}` |
+| Find Ada Lovelace on Wikipedia | `(find / get / get me / find me) [{facts}] <topic> (on / in / from) {wikipedia}` |
+| What does Wikipedia say about Ada Lovelace? | `what does {wikipedia} (say / know) about <topic>` |
+| Tell me about Ada Lovelace from Wikipedia | `tell me about <topic> (from / on / in / according to / using) {wikipedia}` |
+| Who is Ada Lovelace according to Wikipedia? | `(who / what) (is / was / are / were) <topic> according to {wikipedia}` |
+
 ## Reminders
 
 | For example | Every way |
@@ -249,10 +262,16 @@ After some answers, a short follow-up works too:
 | Go away | `go away` |
 | Ignore me | `ignore me` |
 
-## What stays on the Pi
+## What it can do by itself
 
 | For example | Every way |
 |---|---|
+| How do I look up something on Wikipedia? | `how (do / can / would / should) (i / you) (look up / search / search for / find) (something / things / stuff / a topic / topics / articles / an article) (on / in / from / with / using) {wikipedia}` |
+| How do I look something up? | `how (do / can / would / should) (i / you) look (something / things / stuff / a topic / topics) up [(on / in / from / with / using) {wikipedia}]` |
+| How do I use Wikipedia? | `how (do / can / would / should) (i / you) (use / search / ask) {wikipedia}` |
+| How does Wikipedia work here? | `how does {wikipedia} work (here / on this device)` |
+| What can I look up on Wikipedia? | `what can (i / you) (look up / ask) (on / in / from) {wikipedia}` |
+| Can I use Wikipedia? | `can (i / you) (use / search / look things up on / look up things on / look stuff up on) {wikipedia}` |
 | What commands stay local? | `(what / which) (commands / requests / questions / things) (stay / are / are kept) (local / private / on sparky / on the device / here)` |
 | What stays local? | `what stays (local / private / on sparky / on the device / here)` |
 | What commands do not go to Google? | `(what / which) (commands / requests / questions / things) (do not / never) (go to / leave / use) (google / gemini / sparky / the device)` |
@@ -278,6 +297,9 @@ After some answers, a short follow-up works too:
 | `{latest}` | `(last / latest / newest / recent / most recent)` |
 | `{by}` | `[(from / by / posted by / sent by) <sender>]` |
 | `{dismiss}` | `(never mind / nevermind / cancel (that / this / it / that request / my request) / forget (it / that / about it) / ignore that / scratch that)` |
+| `{look_up}` | `(look up / lookup / look-up)` |
+| `{facts}` | `([some / the / any / more] (information / info / facts / details / article / page / entry) (about / on / for / of) / about)` |
+| `{wikipedia}` | `(wikipedia / wiki pedia / wikipedia's)` |
 | `{asked}` | `(say / say to you / ask / ask you / ask for / tell you / request)` |
 | `{request}` | `(request / requests / question / questions / command / thing i said)` |
 | `{repeat}` | `(repeat / read back / play back / playback / say / tell me)` |
@@ -295,6 +317,7 @@ After some answers, a short follow-up works too:
 | `<place>` | A town | Paris |
 | `<sender>` | A device or person | sparky2 |
 | `<text>` | Your own words | call Sam |
+| `<topic>` | The name of a person, place or thing | Ada Lovelace |
 | `<task>` | Your own words, with no time in them | check the oven |
 | `<after>` | A length of time | 20 minutes |
 | `<date>` | A day, date or month, such as "on Friday" | on Friday |

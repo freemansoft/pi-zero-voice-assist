@@ -41,6 +41,8 @@ in_use = threading.Lock()  # Piper can only make one thing at a time
 piper = None  # the loaded voice, or None to use RHVoice
 rhvoice = True  # False to use only Flite
 started_after = 0.0  # seconds that the last speech took to start
+player = None  # the running aplay, if any
+stopped = threading.Event()  # set to cut short what is being said
 
 
 def small_system() -> bool:
@@ -135,16 +137,27 @@ def warm_up() -> None:
         threading.Thread(target=run, daemon=True).start()
 
 
+def stop() -> None:
+    """Cut short what is being said. Does nothing if that is nothing."""
+    stopped.set()
+    if playing := player:
+        playing.terminate()
+
+
 def speak(text: str) -> None:
+    stopped.clear()
     if piper:
         with in_use:
             if play(made for piece in pieces(text) for made in make_with_piper(piece)):
                 return
     if rhvoice:
         # Two at a time, so that the next piece is ready when one has been played.
-        with ThreadPoolExecutor(2) as makers:
+        makers = ThreadPoolExecutor(2)
+        try:
             if play(makers.map(make_with_rhvoice, pieces(text))):
                 return
+        finally:
+            makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
     speak_with_flite(text)
 
 
@@ -165,41 +178,50 @@ def make_with_rhvoice(text: str) -> tuple[int, bytes]:
 
 
 def play(sounds) -> bool:
-    """Play each sound as soon as it is made. False if nothing was played."""
-    global started_after
+    """Play each sound as soon as it is made. False if it failed, but not if stop() was used."""
+    global started_after, player
     start = time.monotonic()
-    player = None
     try:
         for rate, pcm in sounds:
+            if stopped.is_set():
+                break
             if player is None:
                 started_after = time.monotonic() - start
                 print(f"Speaking after {started_after:.1f} s", flush=True)
                 player = subprocess.Popen(
                     ["aplay", "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE",
                      "-r", str(rate), "-c", "1"], stdin=subprocess.PIPE)
+                if stopped.is_set():  # just before there was a player to stop
+                    player.terminate()
             player.stdin.write(volume.apply(pcm))
             player.stdin.flush()
     except Exception as error:
-        print(f"Speaking failed: {error}", file=sys.stderr, flush=True)
-    finally:
-        if player:
-            try:
-                player.stdin.close()
-            except BrokenPipeError:
-                pass
-            player.wait()
-    return player is not None and player.returncode == 0
+        if not stopped.is_set():
+            print(f"Speaking failed: {error}", file=sys.stderr, flush=True)
+    finished = player  # stop() can still end it while it plays what is left
+    if finished:
+        try:
+            finished.stdin.close()
+        except BrokenPipeError:
+            pass
+        finished.wait()
+        player = None
+    if stopped.is_set():
+        print("Stopped speaking", flush=True)
+        return True
+    return finished is not None and finished.returncode == 0
 
 
-def speak_with_flite(text: str) -> None:
+def make_with_flite(text: str) -> tuple[int, bytes]:
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         subprocess.run(["flite", "-voice", "slt", "-t", text, "-o", wav.name], check=True)
         with wave.open(wav.name) as made:
-            settings, pcm = made.getparams(), made.readframes(made.getnframes())
-        with wave.open(wav.name, "wb") as scaled:
-            scaled.setparams(settings)
-            scaled.writeframes(volume.apply(pcm))
-        subprocess.run(["aplay", "-q", "-D", AUDIO_DEVICE, wav.name], check=True)
+            return made.getframerate(), made.readframes(made.getnframes())
+
+
+def speak_with_flite(text: str) -> None:
+    if not play(map(make_with_flite, [text])):
+        raise RuntimeError("Flite could not speak")
 
 
 if __name__ == "__main__":

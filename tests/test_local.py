@@ -24,6 +24,13 @@ HEARD, ANSWER = ("recall", {"what": "request"}), ("recall", {"what": "answer"})
 SAY = "say", {"text": commands.SUMMARY}
 
 
+HOW = "say", {"text": commands.HOW_TO_LOOK_UP}
+
+
+def look_up(topic):
+    return "look_up_topic", {"brief": True, "topic": topic}
+
+
 def post(kind, text):
     return "post_item", {"kind": kind, "text": text}
 
@@ -149,6 +156,15 @@ LOCAL = {
     "Note that the light is on and it's late.": post("note", "the light is on and it's late"),
     "Post dinner is ready to Discord.": post("message", "dinner is ready"), "Tell Discord that I'm home.": post("message", "I'm home"),
     "Send a message to Discord saying hello.": post("message", "hello"),
+    "Hey Jarvis, lookup information about Tokyo.": look_up("Tokyo"), "Look up some facts about the Moon.": look_up("the Moon"),
+    "Look up info on black holes on Wikipedia": look_up("black holes"), "Look up the article about Mars": look_up("Mars"),
+    "Look up about Tokyo.": look_up("Tokyo"), "Find information about Tokyo on Wikipedia.": look_up("Tokyo"),
+    "Tell me about Tokyo from Wikipedia.": look_up("Tokyo"), "Look up the Information Age": look_up("the Information Age"),
+    "Look up Ada Lovelace.": look_up("Ada Lovelace"), "Look up, Mercury.": look_up("Mercury"), "Look-up rock and roll": look_up("rock and roll"),
+    "Can you look up the Eiffel Tower on Wikipedia, please?": look_up("the Eiffel Tower"),
+    "Search Wikipedia for Dr. King.": look_up("Dr. King"), "What does Wikipedia say about black holes?": look_up("black holes"),
+    "Who was Ada Lovelace according to Wikipedia?": look_up("Ada Lovelace"),
+    "How do I look something up on Wikipedia?": HOW, "How can I look up stuff in Wikipedia?": HOW, "How do I use Wikipedia?": HOW,
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
 }
 GEMINI = [
@@ -172,6 +188,8 @@ GEMINI = [
     "Read my to-dos from Friday.", "Read my last note from sparky2 about Paris.", "What did he just post?",
     "Remind me.", "Remind me to do that.", "Remind me what you said about Paris.", "Remind me to feed the cat before work.",
     "Remind me to stand up every 20 minutes.", "Remind me to call Sam later.",
+    "Look up information.", "Look up information about the weather in Tokyo.", "Tell me about Tokyo.", "Look up how tall the Eiffel Tower is.", "Look up the weather in Paris.", "Look it up.", "Look up.", "Look up at the sky.",
+    "Look up something on Wikipedia.", "Who founded Wikipedia?", "How does Wikipedia work?", "What is Wikipedia?", "Who was Ada Lovelace?", "Look up my notes.",
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 
@@ -221,7 +239,8 @@ class LocalTest(unittest.TestCase):
         for name, args, pattern in local.PATTERNS:
             if name not in ("say", "recall", "dismiss"):
                 used = {local.SLOTS[group.rsplit("_", 1)[0]][1] for group in pattern.groupindex}
-                self.assertLessEqual(used | set(args), set(declared[name]), pattern.pattern)
+                known = set(declared[name]) | ({"brief"} if name == "look_up_topic" else set())  # which Gemini isn't told of
+                self.assertLessEqual(used | set(args), known, pattern.pattern)
 
     def test_weather_follow_ups(self):
         self.ask("What's the weather in Paris?")

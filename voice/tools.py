@@ -21,6 +21,7 @@ import discord_webhook
 import outbox
 import volume
 import weather
+import wikipedia
 
 MAX_FLASHES = 10
 MAX_PULSES = 5
@@ -156,6 +157,14 @@ DECLARATIONS = [
      "parameters": {"type": "object", "required": ["place"],
                     "properties": {"place": {"type": "string",
                                              "description": "Town, with its state or country if the user said it"}}}},
+    {"name": "look_up_topic",
+     "description": "Get the introduction of the Wikipedia article about one topic. Use it when the user asks to look "
+                    "something up or mentions Wikipedia, not for what you already know. Look up one topic once. If "
+                    "that doesn't hold the answer, answer the user's latest question from what you know.",
+     "parameters": {"type": "object", "required": ["topic"],
+                    "properties": {"topic": {"type": "string",
+                                             "description": "The likely title of the article, such as Ada Lovelace, with "
+                                                            "any mishearing corrected. Not a question."}}}},
     {"name": "post_item",
      "description": "Save something for the user by posting it to their Discord channel. Use it only when they ask "
                     "to add to a list, take a note, or post or send a message.",
@@ -380,6 +389,10 @@ class Tools:
 
     def get_weather(self, when="today", place=""):
         return self.forecaster.report(place, when)
+
+    def look_up_topic(self, topic, brief=False):
+        """brief is for commands.py. Gemini isn't told of it, and gets more, to answer questions from."""
+        return wikipedia.look_up(topic, details=not brief)
 
     def set_home(self, place):
         if not isinstance(place, str) or not place.strip():

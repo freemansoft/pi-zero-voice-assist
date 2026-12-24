@@ -8,6 +8,8 @@ A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1
 You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
 
+**To stop a reply,** tap the button while sparky is speaking. Tap again to ask something else.
+
 The Pi turns your speech into text with Whisper. It answers
 [simple requests](#what-stays-on-the-pi) itself. Google's [Gemini](docs/gemini.md) answers the rest,
 from the text only.
@@ -30,7 +32,7 @@ from the text only.
 [Fitting Piper into memory](docs/piper-memory.md) ·
 [Example tools for hardware you add](docs/hardware-tools.md) ·
 [Gemini](docs/gemini.md) · [Use something other than Gemini](docs/destinations.md) ·
-[Weather](docs/weather.md) · [Set up Discord](docs/setup-discord.md) ·
+[Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Set up Discord](docs/setup-discord.md) ·
 [What you can say without Google](docs/local-requests.md)
 
 ## Tools
@@ -52,11 +54,13 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 | `get_setup` | Says which speech model, voice, Gemini models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
+| `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Look up Ada Lovelace" |
 | `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
 | `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message<br>`text`: the item | "Add milk to my list" |
 | `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3<br>`kind`: todo, note, message, or none for all<br>`sender`: a device or person, or none for all | "What are my last three to-dos?" |
 
 - **Timers and timed reminders:** up to 10 can run at once. A restart loses them.
+- **[Wikipedia](docs/wikipedia.md)** needs no key or set-up.
 - **[Weather](docs/weather.md)** comes from Open-Meteo, and needs no key. Say where you live
   first: "Set my home to Portland, Maine".
 
@@ -77,6 +81,7 @@ busy. Ask "What can you do locally?" for a summary. These are examples, and
 | What it heard | "What did you hear?", "Say that again" | Nothing |
 | [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
+| Wikipedia | "Look up Ada Lovelace" | The topic, to Wikipedia |
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
 | Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
@@ -102,7 +107,7 @@ Nothing goes to Google. There are two ways to use it:
 
 Some things need Gemini, such as the time in Tokyo. So do "Remind me at 5 PM" and most
 other wordings.
-Weather places still go to Open-Meteo, and to-dos to Discord. Both still work.
+Weather, Wikipedia and Discord still work, so places, topics and to-dos go to them.
 
 ### Check what it heard
 
@@ -126,6 +131,7 @@ sparky says nothing. "Forget it" and "Stop" work too.
 - **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
 - **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
 - **Saying nothing** works too. Sparky gives up after 4 seconds.
+- **Once sparky is speaking,** tap the button to stop it. It can't hear you then.
 
 ### Ask about its setup
 
@@ -200,6 +206,7 @@ The diagram leaves out a few things:
   [Moonshine](#moonshine) runs inside it instead.
 - **Some results** go back to Gemini to be put into words.
 - **The weather tool** sends the place to Open-Meteo.
+- **The Wikipedia tool** sends the topic to Wikipedia.
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
 
