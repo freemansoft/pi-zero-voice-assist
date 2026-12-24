@@ -30,6 +30,8 @@ WRITTEN = (0, 19)  # posts and replies, not notices such as "Sam joined"
 DONE = {"✅", "☑", "✔"}
 READ_CONTENT = 1 << 18 | 1 << 19  # the bot has the Message Content Intent
 VIEW_AND_READ_HISTORY = 1 << 10 | 1 << 16
+# How the number at the end of a name such as sparky2 can be heard.
+NUMBERS = {"one": "1", "two": "2", "to": "2", "too": "2", "do": "2", "three": "3", "four": "4", "for": "4", "five": "5"}
 
 
 class Problem(Exception):
@@ -40,6 +42,15 @@ class Problem(Exception):
 class Post:
     kind: str
     text: str
+    senders: tuple[str, ...] = ()  # the names of whoever posted it, as name_key() gives them
+
+
+def name_key(name: str) -> str:
+    """The same for "sparky2", "Sparky-2" and "sparky two"."""
+    words = re.findall(r"[^\W_]+", name.lower())
+    if len(words) > 1:
+        words[-1] = NUMBERS.get(words[-1], words[-1])
+    return "".join(words)
 
 
 def parse(message: dict) -> Post | None:
@@ -57,7 +68,10 @@ def parse(message: dict) -> Post | None:
     text = re.sub(r"<a?:(\w+):\d+>", r"\1", re.sub(r"<@[!&]?\d+>", "someone", re.sub(r"<#\d+>", "a channel", text)))
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS].rsplit(" ", 1)[0] + ", and more"
-    return Post(kind, text) if text else None
+    # A webhook's post has the name it was sent with. People can have a display name too.
+    author = message.get("author") or {}
+    senders = tuple(name_key(name) for name in (author.get("username"), author.get("global_name")) if name)
+    return Post(kind, text, senders) if text else None
 
 
 class Reader:
@@ -65,7 +79,7 @@ class Reader:
         self.token_file = token_file
         self.webhook = webhook or discord_webhook.Discord()
 
-    def latest(self, count: int, kind: str | None = None) -> list[Post]:
+    def latest(self, count: int, kind: str | None = None, sender: str | None = None) -> list[Post]:
         """Up to count posts, newest first. Raises Problem, or OSError if Discord can't be reached."""
         found, before, hidden = [], "", False
         connection = Connection(HOST, timeout=TIMEOUT_S)
@@ -74,7 +88,8 @@ class Reader:
             for _ in range(MAX_PAGES):
                 page = self.get(connection, f"/channels/{channel}/messages?limit={PAGE}{before}")
                 hidden = hidden or any(self.is_hidden(m) for m in page)
-                found += [p for p in map(parse, page) if p and kind in (None, p.kind)]
+                found += [p for p in map(parse, page) if p and kind in (None, p.kind)
+                          and (sender is None or name_key(sender) in p.senders)]
                 if len(found) >= count or len(page) < PAGE:
                     break
                 before = f"&before={page[-1]['id']}"

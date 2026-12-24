@@ -28,8 +28,9 @@ def post(kind, text):
     return "post_item", {"kind": kind, "text": text}
 
 
-def read(kind=None, count=None):
-    return "read_items", {**({"kind": kind} if kind else {}), **({"count": count} if count else {})}
+def read(kind=None, count=None, sender=None):
+    return "read_items", {**({"kind": kind} if kind else {}), **({"count": count} if count else {}),
+                          **({"sender": sender} if sender else {})}
 
 
 def remind(text, **when):
@@ -55,6 +56,14 @@ LOCAL = {
     "What notes do I have?": read("note"), "Read back my notes.": read("note"), "What did I just post?": read(None, 1),
     "Any messages?": read("message"), "Do I have any new messages?": read("message"), "Read recent posts.": read(),
     "Read the latest messages from Discord": read("message"), "Read my last todos": read("todo"),
+    "What are the last three to-dos from sparky2?": read("todo", 3, "sparky2"),
+    "What are the last three to-dos from Sparky two?": read("todo", 3, "sparky 2"),
+    "Read my notes from sparky-2.": read("note", None, "sparky 2"), "What's on my list from Sparky?": read("todo", 10, "sparky"),
+    "What was the last note from kitchen-pi?": read("note", 1, "kitchen pi"), "Any messages from Sam?": read("message", None, "sam"),
+    "Read the last five posts by Sparky 2.": read(None, 5, "sparky 2"), "Read the latest posts from Discord from sparky2": read(None, None, "sparky2"),
+    "Do I have any to-dos from sparky2?": read("todo", None, "sparky2"), "What notes are there from Sam?": read("note", None, "sam"),
+    "What did sparky2 last post?": read(None, 1, "sparky2"), "What did you last post?": read(None, 1, "you"),
+    "Read the last three notes from this device.": read("note", 3, "this device"),
     "Turn the light on.": ON, "Turn on the light": ON, "Can you turn the lights off, please?": OFF, "Lights off.": OFF,
     "Hey Jarvis, switch the light on.": ON, "Could you please turn off the LED?": OFF, "Stop pulsing.": OFF,
     "Flash the light three times.": ("flash_led", {"times": 3}), "Blink the light twice": ("flash_led", {"times": 2}),
@@ -154,6 +163,8 @@ GEMINI = [
     "What did you hear about the election?", "What did I say about the timer?", "Repeat after me.", "What did I last say about Google Docs?", "What was the last thing Einstein said?", "Did you hear the news?", "What did he say?",
     "Take a note.", "Take note.", "Add milk to list", "Add it to my todos.", "Add a to-do.", "Add a to-do item.", "Make a note of that.", "Add it to my list.", "Note taking is hard.", "Read my last note about Paris.", "Read me a story.", "What are notes?", "What is a message?", "Read my email.",
     "Add 5 and 6.", "How do I post to Discord?", "Send an email to Sam.", "Remind me to call Mom at 5.", "Remind me to call Sam on Friday at noon.", "Remind me at 5 PM to call Mom.",
+    "Read my notes from yesterday.", "Read my notes from last week.", "What was the last message from the Titanic?",
+    "Read my to-dos from Friday.", "Read my last note from sparky2 about Paris.", "What did he just post?",
     "Remind me.", "Remind me to do that.", "Remind me what you said about Paris.", "Remind me to feed the cat before work.",
     "Remind me to stand up every 20 minutes.", "Remind me to call Sam later.",
     "What voice does Darth Vader have?", "Again.", "", "...",

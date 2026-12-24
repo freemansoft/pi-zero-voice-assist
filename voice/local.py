@@ -12,6 +12,7 @@ import sys
 
 from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
 from gemini import SpokenError, speakable
+from tools import THIS_DEVICE
 from weather import WEEKDAYS
 
 UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
@@ -35,6 +36,8 @@ NOT_A_PLACE = re.compile(r"\b(" + "|".join([
     "spring|summer|autumn|fall|winter|christmas|easter|here|there|space|celsius|fahrenheit|degrees|kelvin",
     "how|what|why|who|when|where|like|long|real|sure|example|general|total|me|you|it|that|this",
     "english|spanish|french|german|italian"]) + r")\b")
+NOT_A_NAME = re.compile(r"^(?:the|my|our|his|her|their|a)\b"
+                        r"|\b(?:yesterday|last|ago|discord|i|he|she|they|we|people|about|with|on|in|at|to do)\b")
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
 
@@ -82,6 +85,13 @@ def place(words: str) -> str:
     return re.sub(r"(\.[a-z])$", r"\1.", words.strip(" .,"))
 
 
+def sender(words: str) -> str:
+    """The name of a device or person, for the posts "from sparky 2"."""
+    if words not in THIS_DEVICE and any(p.search(words) for p in (NOT_A_NAME, NOT_A_PLACE, HAS_TIME)):
+        raise ValueError(f"{words} is not a name")
+    return words
+
+
 def label(words: str) -> str:
     if words in NOT_A_LABEL:
         raise ValueError(f"{words} is not a label")
@@ -113,6 +123,7 @@ SLOTS = {
     "label": (r"[a-z]+", "label", label),
     "when": (WHEN, "when", day),
     "place": (PLACE, "place", place),
+    "sender": (r"[a-z][a-z0-9' ]{0,40}?", "sender", sender),
     "text": (r"\S.*?", "text", item),
     "task": (r"\S.*?", "text", task),
     "after": (rf"{SPOKEN_AMOUNT}(?:(?: and)? {SPOKEN_AMOUNT})*", "seconds", after),

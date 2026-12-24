@@ -82,14 +82,20 @@ class GeminiTest(unittest.TestCase):
         self.tools.reader.latest.return_value = [post("todo", "Milk"), post("message", "Done?")]
         self.assertEqual(self.tools.call("read_items", {}), "Your latest 2 posts, newest first. To-do: Milk. Message: Done?")
         self.tools.call("read_items", {"count": 50, "kind": "todo"})
-        self.tools.reader.latest.assert_called_with(10, "todo")
+        self.tools.reader.latest.assert_called_with(10, "todo", None)
+        self.tools.reader.latest.return_value = [post("todo", "Milk")]
+        self.assertEqual(self.tools.call("read_items", {"kind": "todo", "sender": "sparky 2"}), "The latest to-do from sparky 2: Milk.")
+        with mock.patch("discord_webhook.socket.gethostname", return_value="sparky"):
+            self.assertEqual(self.tools.call("read_items", {"sender": "this device"}), "The latest post from sparky: To-do: Milk.")
+        self.tools.reader.latest.assert_called_with(3, None, "sparky")
         self.tools.reader.latest.return_value = []
         self.assertEqual(self.tools.call("read_items", {"kind": "todo"}), "I didn't find any to-dos.")
+        self.assertEqual(self.tools.call("read_items", {"kind": "todo", "sender": "Sam"}), "I didn't find any to-dos from Sam.")
         self.tools.reader.latest.side_effect = discord_reader.Problem("It needs a bot.")
         self.assertEqual(self.tools.call("read_items", {}), "It needs a bot.")
         self.tools.reader.latest.side_effect = OSError("no network")
         self.assertEqual(self.tools.call("read_items", {}), "I can't reach Discord right now.")
-        for args in ({"kind": "email"}, {"count": 0}, {"count": "3"}):
+        for args in ({"kind": "email"}, {"count": 0}, {"count": "3"}, {"sender": ""}, {"sender": "?"}):
             self.assertRaises(ValueError, self.tools.call, "read_items", args)
 
     def ask(self, question, *replies):

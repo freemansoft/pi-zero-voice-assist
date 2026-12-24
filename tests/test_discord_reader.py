@@ -65,6 +65,15 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.requests, [("/api/webhooks/1/secret", None), ("/api/v10/channels/9/messages?limit=100", "Bot to.k-en")])
         self.assertEqual(len(self.run_with(lambda: self.reader.latest(5), self.hook, (200, page))), 3)
 
+    def test_latest_from_a_sender(self):
+        page = [message("todo: A", 4, author={"username": "sparky2"}), message("todo: B", 3, author={"username": "sparky"}),
+                message("Hi", 2, author={"username": "sam_91", "global_name": "Sam"}), message("todo: C", 1)]
+        for sender, texts in {"sparky 2": ["A"], "Sparky two": ["A"], "sparky too": ["A"], "sparky do": ["A"], "Sparky": ["B"], "sam": ["Hi"],
+                              "Sam 91": ["Hi"], "sparky 3": [], None: ["A", "B", "Hi", "C"]}.items():
+            found = self.run_with(lambda: self.reader.latest(5, None, sender), self.hook, (200, page))
+            self.assertEqual([post.text for post in found], texts, sender)
+        self.assertEqual(self.run_with(lambda: self.reader.latest(5, "note", "sparky"), self.hook, (200, page)), [])
+
     def test_older_pages(self):
         full = [message("todo: A", n) for n in range(200, 100, -1)]
         found = self.run_with(lambda: self.reader.latest(2, "note"), self.hook, (200, full), (200, [message("note: Old", 5)]))

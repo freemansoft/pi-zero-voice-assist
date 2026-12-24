@@ -28,6 +28,7 @@ PULSE_FADE_S = 1.2  # each way, so a breath takes twice this
 MAX_TIMER_S = 24 * 60 * 60
 MAX_TIMERS = 10
 MAX_READ, NORMAL_READ = 10, 3  # posts
+THIS_DEVICE = {"you", "yourself", "here", "this device", "this one", "this pi"}
 
 
 class Light:
@@ -167,7 +168,11 @@ DECLARATIONS = [
      "parameters": {"type": "object",
                     "properties": {"count": {"type": "integer", "description": f"1 to {MAX_READ}"},
                                    "kind": {"type": "string", "enum": outbox.KINDS,
-                                            "description": "Leave out for every kind"}}}},
+                                            "description": "Leave out for every kind"},
+                                   "sender": {"type": "string",
+                                              "description": "The device or person that posted them, such as sparky2, or "
+                                                             "this device. Leave out unless the user named one; 'my' "
+                                                             "means everyone's."}}}},
     {"name": "set_reminder",
      "description": "Remind the user of something. With seconds, it is said aloud then. With neither seconds nor "
                     "when, it goes on their to-do list. Work out seconds for a clock time in the next 24 hours, "
@@ -229,21 +234,29 @@ class Tools:
     def post_item(self, kind, text):
         return self.poster.post(kind, text)
 
-    def read_items(self, count=NORMAL_READ, kind=None):
+    def read_items(self, count=NORMAL_READ, kind=None, sender=None):
         count = min(whole_number(count, "count", 1, 10**6), MAX_READ)
         if kind is not None and kind not in outbox.KINDS:
             raise ValueError(f"kind must be one of {', '.join(outbox.KINDS)}")
+        if sender is not None:
+            sender = " ".join(str(sender).split())
+            if not discord_reader.name_key(sender):
+                raise ValueError("sender must be a name")
+            if sender.lower() in THIS_DEVICE:
+                sender = discord_webhook.device_name()
         try:
-            posts = self.reader.latest(count, kind)
+            posts = self.reader.latest(count, kind, sender)
         except discord_reader.Problem as problem:
             return str(problem)
         except OSError as error:
             print(f"Reading failed: {error}", file=sys.stderr, flush=True)
             return "I can't reach Discord right now."
         name = {"todo": "to-do", None: "post"}.get(kind, kind)
+        whose, by = ("The", f" from {sender}") if sender else ("Your", "")
         if not posts:
-            return f"I didn't find any {name}s."
-        intro = f"Your latest {name}:" if len(posts) == 1 else f"Your latest {len(posts)} {name}s, newest first."
+            return f"I didn't find any {name}s{by}."
+        intro = (f"{whose} latest {name}{by}:" if len(posts) == 1
+                 else f"{whose} latest {len(posts)} {name}s{by}, newest first.")
         said = [("" if kind else {"todo": "To-do: "}.get(p.kind, f"{p.kind.capitalize()}: ")) + p.text for p in posts]
         return " ".join([intro, *(s if s[-1] in ".?!" else f"{s}." for s in said)])
 

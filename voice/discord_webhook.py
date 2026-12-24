@@ -8,6 +8,7 @@ The webhook's address works like a password for the channel, so it is never prin
 """
 import http.client
 import json
+import socket
 import sys
 from pathlib import Path
 from urllib.parse import SplitResult, urlsplit
@@ -20,11 +21,17 @@ HOSTS = ("discord.com", "discordapp.com")
 TIMEOUT_S = 5
 
 
+def device_name() -> str:
+    """This Pi's hostname, which its posts appear under."""
+    return socket.gethostname().split(".")[0]
+
+
 class Discord:
     name = "Discord"
 
-    def __init__(self, url_file: Path = URL_FILE):
+    def __init__(self, url_file: Path = URL_FILE, sender: str | None = None):
         self.url_file = url_file
+        self.sender = device_name() if sender is None else sender
 
     def check(self) -> SplitResult:
         """The webhook's address. Raises OSError if there is none, or it is not one."""
@@ -36,9 +43,20 @@ class Discord:
     def send(self, item: str) -> None:
         """Post one item. Raises Refused, or OSError if it is worth trying again."""
         url = self.check()
-        connection = Connection(url.netloc, timeout=TIMEOUT_S)
         # Without allowed_mentions, saying "at everyone" could notify the whole server.
-        body = json.dumps({"content": item, "allowed_mentions": {"parse": []}}).encode()
+        post = {"content": item, "allowed_mentions": {"parse": []}}
+        if self.sender:
+            try:
+                return self._send(url, {"username": self.sender, **post})
+            except Refused:
+                # Discord refuses some names, such as any with "discord" in them. The item matters more.
+                print(f"Discord refused the post. Trying without the name {self.sender}.", file=sys.stderr, flush=True)
+        self._send(url, post)
+
+    @staticmethod
+    def _send(url: SplitResult, post: dict) -> None:
+        connection = Connection(url.netloc, timeout=TIMEOUT_S)
+        body = json.dumps(post).encode()
         try:
             connection.request("POST", url.path, body,
                                {"Content-Type": "application/json", "User-Agent": "VoiceAssistant/1.0"})

@@ -37,8 +37,10 @@ This is optional. A new server has a `#general` channel, which works too.
 2. Choose **Integrations**, then **Webhooks**.
 3. Click **New Webhook**, or **Create Webhook**.
 4. Click the new webhook to open it. Discord gives it a name, such as "Captain Hook".
-5. Rename it if you like, for example to "Sparky". Posts appear under this name.
-6. Save any changes, then click **Copy Webhook URL**.
+5. Click **Copy Webhook URL**.
+
+The webhook's own name doesn't matter. Each post appears under the
+[name of the device](#more-than-one-device) that sent it.
 
 **Keep the URL secret.** Anyone who has it can post to your channel. Don't put it in this
 repository or in a chat.
@@ -102,6 +104,7 @@ unless you copied new code.
 | "Any messages?" | The latest three `message:` posts, and posts with no tag |
 | "What did I last post?" | The latest post of any kind, by anyone |
 | "Read the last ten posts" | The latest ten of any kind |
+| "What are the last three to-dos from sparky2?" | The latest three `todo:` posts from [that device](#more-than-one-device) |
 
 - **Newest first.** You get three unless you say how many, and ten at most. A long answer
   is cut short.
@@ -113,6 +116,39 @@ unless you copied new code.
 - **Google never gets the posts.** If Gemini has to work out your wording, it only learns
   that you want to hear them.
 - **The log on the Pi** includes what was read out, until the Pi reboots.
+
+## More than one device
+
+Devices can share one webhook. Each post appears under its Pi's hostname, such
+as `sparky` or `sparky2`.
+
+- **Give each Pi its own hostname.** You choose it when you write the card.
+- **Set up each Pi** with the same webhook URL and bot token. Name the Pi at the end:
+
+  ```bash
+  scripts/setup-discord.sh zap@sparky2
+  ```
+
+  ```bash
+  scripts/setup-discord-reading.sh zap@sparky2
+  ```
+
+To hear the posts from one sender, add "from" and the name:
+
+| Say | It reads |
+|---|---|
+| "Read the last five posts from sparky2" | Only what sparky2 posted |
+| "Any messages from Sam?" | Only what Sam wrote, by username or display name |
+| "Read the last three notes from this device" | Only what this Pi posted |
+| "What did sparky2 last post?" | One post, of any kind |
+
+- **Without a name,** you hear everyone's posts. "My to-dos" means everyone's too.
+- **"Sparky two" finds `sparky2`.** Capitals, spaces and hyphens don't matter.
+- **Older posts** have the webhook's own name, so "from sparky" may not find them.
+- **The name is a label, not proof.** Anyone with the URL can post under any name. To be
+  sure, give each device its own webhook in the same channel.
+- **Discord refuses some names,** such as any with "discord" in them. Those posts appear under
+  the webhook's own name.
 
 ## What the posts look like
 
@@ -138,6 +174,7 @@ chooses the tag and may tidy the text.
 If you write a bot to read them:
 
 - **Split at the first colon only.** The item can have colons too.
+- **The sender** is in `author.username`. It is the Pi's hostname.
 - **Tags are in lower case.** The item starts with a capital letter, and has up to 1,500
   characters.
 - **All lists use `todo:`.** "My shopping list" and "my list" look the same.
@@ -200,13 +237,13 @@ sequenceDiagram
     participant Reader as discord_reader.py
     participant Discord
     You->>Tools: "What are my last three to-dos?"
-    Tools->>Reader: latest(3, "todo")
+    Tools->>Reader: latest(3, "todo", any sender)
     Reader->>Discord: GET the webhook URL, with no bot token
     Discord-->>Reader: the webhook's channel
     loop Up to 5 pages, until it has 3
         Reader->>Discord: GET 100 messages, with the bot token
         Discord-->>Reader: messages, newest first
-        Note over Reader: Keep the todo posts.<br/>Skip the ones marked done
+        Note over Reader: Keep the todo posts,<br/>from the sender if named.<br/>Skip the ones marked done
     end
     Reader-->>Tools: 3 posts
     Note over Tools: Nothing is saved
