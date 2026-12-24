@@ -314,6 +314,28 @@ class GoogleFormatTest(unittest.TestCase):
         self.assertNotIn("sekret", path + body.decode())
 
 
+class SetUpTest(unittest.TestCase):
+    def test_key_is_saved_privately_and_kept_on_return(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(gemini, "KEY_FILE", Path(folder) / "voice" / "gemini.key"), \
+                mock.patch.object(gemini.ai_setup.getpass, "getpass") as typed, mock.patch("ai_setup.print", create=True) as shown:
+            typed.return_value = ""
+            self.assertRaises(ValueError, gemini.set_up)
+            self.assertFalse(gemini.KEY_FILE.exists())
+            for typed.return_value, saved in ((" sekret\n", "sekret"), ("", "sekret"), ("new", "new")):
+                gemini.set_up()
+                self.assertEqual(gemini.read_key(), saved)
+            typed.return_value = "two words"
+            self.assertRaises(ValueError, gemini.set_up)
+            self.assertEqual((gemini.read_key(), gemini.KEY_FILE.stat().st_mode & 0o777), ("new", 0o600))
+            self.assertNotIn("sekret", str(shown.mock_calls) + str(typed.mock_calls))
+
+    def test_check_does_not_run_the_tool(self):
+        for reply, works in ((call("set_led", on=True), True), (text("Sure."), False), (assistant.SpokenError("Bad key."), False)):
+            send = mock.Mock(side_effect=[reply if isinstance(reply, Exception) else {"candidates": [{"content": reply}]}])
+            with mock.patch("ai_setup.print", create=True):
+                self.assertEqual(gemini.ai_setup.check(gemini.Gemini("k", send), "Gemini"), works)
+
+
 class PostTest(unittest.TestCase):
     MODELS = ["best", "quick", "quick", "last"]
 

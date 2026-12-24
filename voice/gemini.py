@@ -4,6 +4,9 @@
 
 The key is read from ~/.config/voice/gemini.key. On the free tier Google may use
 the text to improve its products, so nothing sensitive should be sent.
+
+    python3 voice/gemini.py --setup    asks for the key
+    python3 voice/gemini.py --check    tries it
 """
 import http.client
 import json
@@ -13,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 
+import ai_setup
 from assistant import SpokenError
 from fallback import first_answer, ready
 from net import Connection
@@ -144,3 +148,23 @@ def from_google(data: dict) -> dict:
     return {"from": "model", "raw": {"role": "model", **content},
             "text": " ".join(p["text"] for p in parts if p.get("text") and not p.get("thought")),
             "calls": [{"id": c.get("id"), "name": c.get("name", ""), "args": c.get("args") or {}} for c in calls]}
+
+
+def set_up() -> None:
+    try:
+        saved = read_key()
+    except OSError:
+        saved = ""
+    key = ai_setup.ask_key(saved)
+    if not key:
+        raise ValueError("There is no key to save")
+    ai_setup.save_privately(KEY_FILE, key)
+
+
+if __name__ == "__main__":
+    try:
+        if "--setup" in sys.argv:
+            set_up()
+        sys.exit(0 if ai_setup.check(Gemini(read_key()), "Gemini") else 1)
+    except (OSError, ValueError, EOFError) as problem:
+        sys.exit(f"{problem}. Nothing more was done.")

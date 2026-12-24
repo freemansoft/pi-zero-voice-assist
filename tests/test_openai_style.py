@@ -208,7 +208,7 @@ class OpenAIStyleTest(unittest.TestCase):
                 openai_style.tidy_address(bad)
 
     def set_up(self, address, model, key):
-        with mock.patch("builtins.input", side_effect=[address, model]), mock.patch.object(openai_style.getpass, "getpass", return_value=key):
+        with mock.patch("builtins.input", side_effect=[address, model]), mock.patch.object(openai_style.ai_setup.getpass, "getpass", return_value=key):
             openai_style.set_up()
         return openai_style.read_settings()
 

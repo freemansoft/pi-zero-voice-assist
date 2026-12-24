@@ -32,6 +32,8 @@ PHRASE = blocks(1.2)  # the wake phrase itself, kept in case the request follows
 PHRASE_TAIL = blocks(0.4)  # the detector can react before the phrase has quite ended
 WAIT_FOR_SPEECH = blocks(4)
 END_SILENCE = blocks(1.0)  # raise this if you are cut off when you pause
+SHORT_REQUEST = blocks(1.5)  # so far, such as "look up", when a pause may be for thought
+SHORT_END_SILENCE = blocks(2.0)  # so wait this long instead
 MARGIN = blocks(0.32)  # kept either side of the speech
 
 
@@ -157,6 +159,7 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
     # Positions of the first and last loud blocks.
     first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
     loud = len(spoken)
+    since = []  # the levels after the last loud block
     loudest = []  # the three loudest so far, so that a knock is not taken for the voice
     # The end of the wake phrase is not the request, nor is the click of the button.
     tail = PHRASE_TAIL if quiet is None else CLICK
@@ -165,8 +168,10 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
         position = len(recording)
         recording.append(block)
         loudness = level(block)
+        since.append(loudness)
         if loudness > threshold:
             last = position
+            since.clear()
             if position >= after + tail:
                 loudest = sorted([*loudest, loudness])[-3:]
                 if quiet is not None and len(loudest) == 3:
@@ -178,7 +183,11 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None) -> byte
             return None
         if speaking:
             start = start_of_request(first, after, recording, level, threshold)
-            if position - last >= END_SILENCE or position + 1 - start >= MAX_RECORD:
+            patience = SHORT_END_SILENCE if last + 1 - first < SHORT_REQUEST else END_SILENCE
+            if position - last >= patience or position + 1 - start >= MAX_RECORD:
+                if since:  # if this is close to the level of speech, a quiet voice was cut off
+                    print(f"Stopped after {len(since) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
+                          f"Speech is above {threshold:.0f} dB", flush=True)
                 return b"".join(recording[start:last + 1 + MARGIN][:MAX_RECORD])
 
 

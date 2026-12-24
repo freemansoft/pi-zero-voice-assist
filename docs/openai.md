@@ -137,6 +137,7 @@ sequenceDiagram
 | File | Does |
 |---|---|
 | `voice/openai_style.py` | All that is particular to this style: its format, settings and errors |
+| `voice/ai_setup.py` | Asks for a key, saves it and tries it, for any service |
 | `voice/fallback.py` | Asks the next model, for any service |
 | `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
 | `voice/destinations.py` | Chooses it, for `--destination openai` |

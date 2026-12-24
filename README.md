@@ -104,7 +104,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 Sparky works without an AI service. It handles simple requests, and says that it can't do the
 rest. Nothing goes to Google, or to any other AI service. There are two ways to use it:
 
-- **Without a key.** Press Return when the set-up asks for one. To switch to Gemini later,
+- **Without a key.** Skip step 5 of the [set-up](#set-up). To switch to Gemini later,
   [save a key](docs/gemini.md#set-it-up). Then [install the service again](#start-at-boot), and choose Gemini.
 - **By choice.** [Install the service again](#start-at-boot), and choose None.
 
@@ -272,30 +272,39 @@ You need:
 Run these on the Mac, from this folder. They assume the Pi is `zap@sparky`. For another,
 add it to each script, as in `scripts/deploy.sh pi@raspberrypi.local`.
 
-1. Prepare the Pi. This copies your SSH key and installs packages. It turns on the HAT,
-   saves the Gemini key and reboots:
+1. Prepare the Pi. This copies your SSH key and installs packages. It turns on the HAT
+   and reboots:
 
    ```bash
    scripts/setup-ssh.sh
    ```
 
-2. Build whisper.cpp for the Pi. Set `DOCKER_CONTEXT` if you have several Docker engines:
+2. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
+
+   ```bash
+   scripts/install-packages.sh
+   ```
+
+3. Build whisper.cpp for the Pi. Set `DOCKER_CONTEXT` if you have several Docker engines:
 
    ```bash
    scripts/build-whisper.sh
    ```
 
-3. Copy the program to the Pi. Repeat this after each change:
+4. Copy the program to the Pi. Repeat this after each change:
 
    ```bash
    scripts/deploy.sh
    ```
 
-4. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
+5. Save the key of an AI service. This is optional. For Gemini:
 
    ```bash
-   scripts/install-packages.sh
+   scripts/setup-gemini.sh
    ```
+
+   For an [OpenAI-style service](docs/openai.md), use `scripts/setup-openai.sh`. You can set up
+   both, and choose one when you [start it at boot](#start-at-boot).
 
 <details>
 <summary>Step 1 by hand</summary>
@@ -311,8 +320,6 @@ Install packages, turn on the HAT, turn off the default audio, and reboot:
 ```bash
 scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"
 ```
-
-Then [save the Gemini key](docs/gemini.md#set-it-up).
 
 </details>
 
@@ -411,7 +418,8 @@ other phrase needs a new microWakeWord model, trained on a computer.
 |---|---|
 | Wakes up by mistake | Raise `cutoff` in `voice/phrases.py`, for example to 0.8 |
 | Doesn't hear you | Lower `cutoff`; test distances with `voice/venv/bin/python voice/wake_trial.py --wake-phrase NAME` (on the Pi, with the service stopped) |
-| Cuts you off when you pause | Raise `END_SILENCE` in `voice/listening.py` |
+| Cuts you off when you pause | Hold the button while you speak. Or raise `END_SILENCE` or `SHORT_END_SILENCE` in `voice/listening.py` |
+| Cuts you off when you speak quietly | Look for "Stopped after" in the [log](#now-that-it-is-a-service). Its two levels are close if this is why |
 
 It ignores the phrase while it is thinking or speaking.
 
@@ -459,7 +467,7 @@ This is for Whisper. Moonshine records in the same way, but has no window.
 ```mermaid
 flowchart TB
     start{"How did you start?"}
-    quiet["Record until<br/>1 s of quiet"]
+    quiet["Record until<br/>1 or 2 s of quiet"]
     held["Record until<br/>you let go"]
     none(["Stop: nothing<br/>to transcribe"])
     trim["Trim the quiet,<br/>leaving about 0.3 s"]
@@ -486,9 +494,9 @@ flowchart TB
 
 | You | Starts | Ends |
 |---|---|---|
-| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 1 s of quiet |
-| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 1 s of quiet |
-| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet |
+| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 1 s of quiet, or 2 s if you have said little |
+| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 1 s of quiet, or 2 s if you have said little |
+| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet, or 2 s if you have said little |
 | Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
 | Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
 
@@ -632,7 +640,7 @@ This is untried too. These parts assume a Pi and the HAT:
 ## How long answers take
 
 These run from the end of the recording to the first sound of the reply. Noticing that you
-have stopped adds about 1 second. They were measured on 23 December 2026.
+have stopped adds 1 second, or 2 after a short request. They were measured on 23 December 2026.
 
 **Two things have changed since:**
 

@@ -106,7 +106,7 @@ ask_destination() {
             destination="${names[$((answer - 1))]}"
             return
         elif [ "$answer" = 1 ]; then
-            echo "Save a Gemini key first. docs/gemini.md says how." >&2
+            echo "Run scripts/setup-gemini.sh on your computer first." >&2
         else
             echo "Run scripts/setup-openai.sh on your computer first." >&2
         fi

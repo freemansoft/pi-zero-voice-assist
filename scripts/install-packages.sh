@@ -62,7 +62,8 @@ for file in "$VOICE.onnx" "$VOICE.onnx.json"; do
 done
 rsync -az build/voices/ "$PI:voice/models/"
 rsync -az --delete "$WHEELS/" "$PI:voice/wheels/"
-# The system packages stay visible, because gpiozero comes from apt.
+# The system packages stay visible, because gpiozero comes from apt. pip would warn about
+# faults among those, which don't matter here.
 ssh "$PI" "PACKAGES='${PACKAGES[*]}'; "'cd voice && python3 -m venv --system-site-packages venv &&
-    venv/bin/pip install --quiet --no-index --find-links wheels $PACKAGES &&
+    venv/bin/pip install --quiet --no-warn-conflicts --no-index --find-links wheels $PACKAGES &&
     rm -r wheels && venv/bin/python -c "import gpiozero, pymicro_wakeword, piper_tts, sherpa_onnx; print(\"Installed.\")"'

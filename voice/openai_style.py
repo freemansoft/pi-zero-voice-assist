@@ -8,20 +8,18 @@ All that is particular to that style is here.
     python3 voice/openai_style.py --check    tries them
     python3 voice/openai_style.py --show     says which are saved, without the key
 """
-import getpass
 import http.client
 import json
-import os
 import re
 import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from assistant import INSTRUCTIONS, SpokenError
+import ai_setup
+from assistant import SpokenError
 from fallback import first_answer, ready
 from net import Connection, NearbyConnection
-from tools import DECLARATIONS
 
 FILE = Path.home() / ".config" / "voice" / "openai.json"  # address, models and perhaps a key
 REPLY_TIMEOUT_S = 60  # a server at home may have to load the model first
@@ -221,17 +219,8 @@ def set_up() -> None:
     if not model:
         raise ValueError("It needs the name of a model")
     same = old["key"] and urlsplit(address).netloc == urlsplit(old["address"]).netloc  # never send a key somewhere new
-    key = getpass.getpass(f"Key, or Return {'to keep the saved one' if same else 'for none'}: ").strip()
-    key = key or (old["key"] if same else "")
-    if not re.fullmatch(r"[!-~]*", key):
-        raise ValueError("A key can't have spaces or accents in it")
-    FILE.parent.mkdir(parents=True, exist_ok=True)
-    part = FILE.with_suffix(".part")
-    part.unlink(missing_ok=True)
-    with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
-        json.dump({"address": address, "model": model, "key": key}, file)
-    part.replace(FILE)
-    print("Saved.")
+    key = ai_setup.ask_key(old["key"] if same else "")
+    ai_setup.save_privately(FILE, json.dumps({"address": address, "model": model, "key": key}))
 
 
 def show() -> None:
@@ -244,21 +233,7 @@ def check() -> bool:
     """Ask each model to use a tool, without running it."""
     settings = read_settings()
     print("Trying it. The first time can take a while...", flush=True)
-    return all([check_model(OpenAIStyle(**{**settings, "model": model})) for model in split_models(settings["model"])])
-
-
-def check_model(service: OpenAIStyle) -> bool:
-    model = service.models[0]
-    try:
-        reply = service.ask(INSTRUCTIONS, [{"from": "user", "text": "Turn the light on."}], DECLARATIONS)
-    except SpokenError as error:
-        print(f"{model}: {error}")
-        return False
-    if [call["name"] for call in reply["calls"]] == ["set_led"]:
-        print(f"{model} works, and it can use the tools.")
-        return True
-    print(f"{model} answered, but did not use the right tool. Another model may do better.")
-    return False
+    return all([ai_setup.check(OpenAIStyle(**{**settings, "model": model}), model) for model in split_models(settings["model"])])
 
 
 if __name__ == "__main__":

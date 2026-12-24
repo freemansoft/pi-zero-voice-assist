@@ -47,4 +47,4 @@ fi
 [ "${1:-}" = "--packages-only" ] || configure_audio /boot/firmware/config.txt
 apt-get update
 apt-get install -y "${PACKAGES[@]}"
-if [ "${1:-}" = "--packages-only" ]; then echo "Done."; else echo "Done. Reboot to turn on the Voice HAT: sudo reboot"; fi
+if [ "${1:-}" = "--packages-only" ]; then echo "Done."; else echo "Done. The Voice HAT works after a reboot."; fi

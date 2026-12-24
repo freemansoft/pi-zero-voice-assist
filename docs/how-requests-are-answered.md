@@ -19,7 +19,7 @@ sequenceDiagram
     participant Tools as tools.py
     participant Speech as speech.py
     You->>Voice: "What day is today?"
-    Note over Voice: 1 s of quiet: you have finished
+    Note over Voice: 2 s of quiet: you have finished
     Voice->>Whisper: WAV
     Whisper-->>Voice: text (about 3.7 s)
     Voice->>Local: text
@@ -132,7 +132,7 @@ sequenceDiagram
     participant API as Gemini API
     participant Tools as tools.py
     You->>Voice: "What time is it in Tokyo?"
-    Note over Voice: 1 s of quiet, then Whisper (2.6 s)
+    Note over Voice: 1 or 2 s of quiet, then Whisper (2.6 s)
     Voice->>Gem: text
     Gem->>API: 1st trip: text, history, tool descriptions
     API-->>Gem: functionCall get_date_time, zone = Asia/Tokyo

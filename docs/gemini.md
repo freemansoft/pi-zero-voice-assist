@@ -9,13 +9,17 @@ audio. It is optional; see [local-only mode](../README.md#local-only-mode).
 
 1. Create a key in [AI Studio](https://aistudio.google.com/apikey). Leave billing off to stay
    on the free tier.
-2. Paste it when `scripts/setup-ssh.sh` asks, during the [set-up](../README.md#set-up).
+2. Copy the program to the Pi, if you haven't yet:
 
-To save the key by itself, or replace it, run this on the Mac:
+   ```bash
+   scripts/deploy.sh
+   ```
 
-```bash
-ssh -t zap@sparky 'read -rsp "Gemini key: " k && mkdir -p ~/.config/voice && (umask 077; printf %s "$k" > ~/.config/voice/gemini.key) && echo " saved"'
-```
+3. Save the key. This also checks it, and replaces an old one:
+
+   ```bash
+   scripts/setup-gemini.sh
+   ```
 
 If you use another AI service or none, [install the service again](../README.md#start-at-boot).
 Choose Gemini. Otherwise, just restart it:
@@ -81,6 +85,8 @@ also shows [how Gemini chooses a tool](how-requests-are-answered.md#how-gemini-c
 | File | Does |
 |---|---|
 | `voice/gemini.py` | All that is particular to Google: its format, models, limits and errors |
+| `voice/ai_setup.py` | Asks for a key, saves it and tries it, for any service |
+| `scripts/setup-gemini.sh` | Asks for the key |
 | `voice/fallback.py` | Asks the next model, for any service |
 | `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
 | `voice/tools.py` | Describes the tools to Gemini, in `DECLARATIONS` |
@@ -90,6 +96,12 @@ also shows [how Gemini chooses a tool](how-requests-are-answered.md#how-gemini-c
 To replace Gemini, see [OpenAI-style services](openai.md) or [other destinations](destinations.md).
 
 ## If something goes wrong
+
+Run the check on its own to see more:
+
+```bash
+ssh -t zap@sparky "python3 voice/gemini.py --check"
+```
 
 | Sparky says | Do this |
 |---|---|

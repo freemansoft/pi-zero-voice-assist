@@ -58,7 +58,7 @@ class InstallServiceTest(unittest.TestCase):
         chosen, shown = self.ask("gemini", "1\n2\n3\n")
         self.assertEqual(chosen, "local")
         self.assertIn("1. Gemini   (not set up)   (now)", shown)
-        for hint in ("Save a Gemini key first", "Run scripts/setup-openai.sh"):
+        for hint in ("Run scripts/setup-gemini.sh", "Run scripts/setup-openai.sh"):
             self.assertIn(hint, shown)
 
     def test_no_answer_changes_nothing(self):

@@ -8,6 +8,7 @@
 set -euo pipefail
 PI="${1:-zap@sparky}"
 echo "A key works like a password, so it will not be shown."
-ssh -t "$PI" 'python3 voice/openai_style.py --setup'
+ssh -t "$PI" "if [ ! -f voice/ai_setup.py ]; then echo 'Run scripts/deploy.sh $PI first.'; exit 1; fi
+    python3 voice/openai_style.py --setup"
 echo "To use it:"
 echo "  ssh -t $PI 'sudo bash voice/install-service.sh --destination openai'"

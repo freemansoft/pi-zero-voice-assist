@@ -7,12 +7,19 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import listening  # noqa: E402
-from listening import END_SILENCE, MARGIN, MAX_RECORD, PHRASE, WAIT_FOR_SPEECH, blocks  # noqa: E402
+from listening import END_SILENCE, MARGIN, MAX_RECORD, PHRASE, SHORT_END_SILENCE, SHORT_REQUEST, WAIT_FOR_SPEECH, blocks  # noqa: E402
 
 QUIET, VOICE = -80, -45
+
+
+def setUpModule():
+    quiet = mock.patch("listening.print", create=True)
+    quiet.start()
+    unittest.addModuleCleanup(quiet.stop)
 
 
 def level(block):
@@ -67,13 +74,21 @@ class RecordUntilQuietTest(unittest.TestCase):
     def test_request_after_a_pause_leaves_out_the_phrase(self):
         self.assertEqual(self.record([QUIET] * 15 + [VOICE] * 12),
                          [QUIET] * MARGIN + [VOICE] * 12 + [QUIET] * MARGIN)
-        self.assertEqual(self.mic.reads, 15 + 12 + END_SILENCE)
+        self.assertEqual(self.mic.reads, 15 + 12 + SHORT_END_SILENCE)
 
     def test_request_in_one_breath_keeps_every_word(self):
         self.assertEqual(self.record([VOICE] * 12), [QUIET] * (PHRASE - 10) + [VOICE] * 22 + [QUIET] * MARGIN)
 
     def test_short_pause_does_not_end_the_request(self):
-        self.assertEqual(self.record([QUIET] * 15 + [VOICE] * 6 + [QUIET] * (END_SILENCE - 1) + [VOICE] * 6).count(VOICE), 12)
+        for said, pause in ((6, SHORT_END_SILENCE), (SHORT_REQUEST - 1, SHORT_END_SILENCE), (SHORT_REQUEST, END_SILENCE)):
+            for quiet, heard in ((pause - 1, said + 6), (pause, said)):
+                with self.subTest(said=said, quiet=quiet):
+                    self.assertEqual(self.record([QUIET] * 15 + [VOICE] * said + [QUIET] * quiet + [VOICE] * 6).count(VOICE), heard)
+
+    def test_levels_are_logged(self):
+        with mock.patch("listening.print") as shown:
+            self.record([QUIET] * 15 + [VOICE] * 12 + [-70] * 5)
+        self.assertEqual(shown.call_args.args[0], "Stopped after 2.0 s of quiet, at up to -70 dB. Speech is above -66 dB")
 
     def test_end_of_the_phrase_is_not_a_request(self):
         self.assertIsNone(self.record([VOICE] * 4))
@@ -90,7 +105,7 @@ class RecordUntilQuietTest(unittest.TestCase):
     def test_noisy_room_still_ends(self):
         noisy = [(b"", l) for l in [-56, -58] * 20 + [VOICE] * 10]
         self.assertIsNotNone(self.record([-57] * 15 + [VOICE] * 12 + [-56, -58] * 20, noisy))
-        self.assertLess(self.mic.reads, 15 + 12 + END_SILENCE + 1)
+        self.assertLess(self.mic.reads, 15 + 12 + SHORT_END_SILENCE + 1)
 
 
 class WaitForStartTest(unittest.TestCase):
@@ -147,7 +162,7 @@ class RecordAfterPressTest(unittest.TestCase):
         tap = [self.CLICK, QUIET, self.CLICK]
         self.assertEqual(self.record(3, tap + [QUIET] * 15 + [VOICE] * 12),
                          [QUIET] * MARGIN + [VOICE] * 12 + [QUIET] * MARGIN)
-        self.assertEqual(self.mic.reads, 3 + 15 + 12 + END_SILENCE)
+        self.assertEqual(self.mic.reads, 3 + 15 + 12 + SHORT_END_SILENCE)
 
     def test_very_quick_tap(self):
         self.assertEqual(self.record(0, [self.CLICK] + [QUIET] * 10 + [VOICE] * 12).count(VOICE), 12)
@@ -163,7 +178,7 @@ class RecordAfterPressTest(unittest.TestCase):
         held = listening.TAP - 1
         words = [self.CLICK] + [QUIET] * 2 + [VOICE] * (held - 5) + [QUIET, self.CLICK]
         self.assertEqual(self.record(held, words).count(VOICE), held - 5)
-        self.assertLess(self.mic.reads, held + END_SILENCE + 1)
+        self.assertLess(self.mic.reads, held + SHORT_END_SILENCE + 1)
 
     def test_speaking_on_past_a_short_hold(self):
         self.assertEqual(self.record(8, [self.CLICK, QUIET] + [VOICE] * 25).count(VOICE), 25)
@@ -180,7 +195,7 @@ class RecordAfterPressTest(unittest.TestCase):
         noise = [-57, -52] * 60
         self.assertIsNone(self.record(3, noise, room=-57))
         self.assertIsNotNone(self.record(3, noise[:20] + [VOICE] * 12 + noise, room=-57))
-        self.assertLess(self.mic.reads, 3 + 20 + 12 + END_SILENCE + 1)
+        self.assertLess(self.mic.reads, 3 + 20 + 12 + SHORT_END_SILENCE + 1)
 
     def test_level(self):
         block = array.array("h", [1000, 1000, 1000, 1000, -800, -800, -800, -800] * 160).tobytes()
