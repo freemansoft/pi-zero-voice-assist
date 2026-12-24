@@ -9,9 +9,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import about  # noqa: E402
+import gemini  # noqa: E402
+import openai_style  # noqa: E402
 import speech  # noqa: E402
 import voice_loop  # noqa: E402
-from gemini import speakable  # noqa: E402
+from assistant import speakable  # noqa: E402
 
 
 class AboutTest(unittest.TestCase):
@@ -61,10 +63,19 @@ class AboutTest(unittest.TestCase):
                          "Turning it into text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
 
     def test_without_google(self):
-        self.assertIn("Google's", self.setup.describe("ai_model"))
-        self.setup.uses_google = False
+        self.setup.models = gemini.Gemini.describe()
+        self.assertIn("I ask Google's Gemini 3 Flash Preview, and then", self.setup.describe("ai_model"))
+        self.setup.service = ""
         self.assertIn("don't ask Google", self.setup.describe("ai_model"))
         self.assertIn("work without Google", self.setup.describe("all"))
+
+    def test_another_service(self):
+        service = openai_style.OpenAIStyle("https://api.openai.com/v1", "openai/gpt-9:mini")
+        self.setup.service, self.setup.models = service.name, service.describe()
+        self.assertTrue(self.setup.describe("ai_model").endswith("I ask OpenAI, with the model openai gpt 9 mini."))
+        service = openai_style.OpenAIStyle("https://api.groq.com/openai/v1", "a/b-1,c")
+        self.assertEqual(service.describe(), "Groq, with the model a b 1, and then c if it can't answer")
+        self.assertIn("ask OpenAI when I need help", self.setup.describe("all"))
 
     def test_every_topic_can_be_spoken(self):
         for topic in about.TOPICS:

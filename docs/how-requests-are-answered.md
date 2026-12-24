@@ -40,7 +40,7 @@ sequenceDiagram
     actor You
     participant Voice as voice_loop.py
     participant Whisper as whisper-server
-    participant Gem as gemini.py
+    participant Gem as assistant.py, gemini.py
     participant API as Gemini API
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
@@ -120,22 +120,23 @@ It gets the values from your words too. These are real examples:
 
 ## A question that needs working out: "What time is it in Tokyo?"
 
-This takes two round trips. The tool gives the Pi's own time, and Gemini converts it.
+This takes two round trips. Gemini gives the time zone, and the Pi works out the time there. The Pi
+only speaks the time by itself for [simple requests](local-requests.md).
 
 ```mermaid
 sequenceDiagram
     actor You
     participant Voice as voice_loop.py
-    participant Gem as gemini.py
+    participant Gem as assistant.py, gemini.py
     participant API as Gemini API
     participant Tools as tools.py
     You->>Voice: "What time is it in Tokyo?"
     Note over Voice: 1 s of quiet, then Whisper (2.6 s)
     Voice->>Gem: text
     Gem->>API: 1st trip: text, history, tool descriptions
-    API-->>Gem: functionCall get_date_time, wanted = other
-    Gem->>Tools: call("get_date_time", {"wanted": "other"})
-    Tools-->>Gem: {"now": "Wednesday 23 December 2026, 09:32 EST (UTC-0500)"}
+    API-->>Gem: functionCall get_date_time, zone = Asia/Tokyo
+    Gem->>Tools: call("get_date_time", {"zone": "Asia/Tokyo"})
+    Tools-->>Gem: {"now": "Wednesday 23 December 2026, 23:32 JST (UTC+0900)"}
     Note over Gem: Data, not a sentence: ask again
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "It's 11:32 PM in Tokyo." (2.0 s for both trips)
@@ -150,7 +151,7 @@ This takes two round trips. The "and" shows that you wanted more.
 ```mermaid
 sequenceDiagram
     actor You
-    participant Gem as gemini.py
+    participant Gem as assistant.py, gemini.py
     participant API as Gemini API
     participant Tools as tools.py
     participant LED as LED (GPIO 25)

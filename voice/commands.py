@@ -17,7 +17,7 @@ You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals
 those. The whole request has to match. Anything else goes to Gemini.
 """
 
-GOES_TO_GOOGLE = "Everything else you ask goes to Google, as text."
+GOES_TO_GOOGLE = "Everything else you ask goes to Google, as text."  # or another service; see local.py
 STAYS_HERE = "Nothing goes to Google, so I can't do anything else."  # with no Gemini key
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "

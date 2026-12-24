@@ -9,8 +9,15 @@ Choose one with voice_loop.py --destination NAME.
 A destination can raise SpokenError to have a message read out to the user.
 """
 from about import setup
+from assistant import Assistant
 from gemini import Gemini, read_key
 from local import LocalFirst
+from openai_style import OpenAIStyle, read_settings
+
+
+def ask(tools, service) -> Assistant:
+    setup.service, setup.models = service.name, service.describe()
+    return Assistant(tools, service)
 
 
 def make_gemini(tools):
@@ -20,12 +27,22 @@ def make_gemini(tools):
     except OSError as error:
         print(f"No Gemini key, so only handling simple requests: {error}", flush=True)
         return make_local(tools, "I can't do that without a Gemini key.")
-    return LocalFirst(tools, Gemini(tools))
+    return LocalFirst(tools, ask(tools, Gemini()))
+
+
+def make_openai(tools):
+    """The same, but the rest go to the service that scripts/setup-openai.sh saved."""
+    try:
+        service = OpenAIStyle(**read_settings())
+    except (OSError, ValueError) as error:
+        print(f"No OpenAI-style service, so only handling simple requests: {error}", flush=True)
+        return make_local(tools, "I can't do that until you set up an A I service.")
+    return LocalFirst(tools, ask(tools, service))
 
 
 def make_local(tools, cannot="I can't do that by myself, and asking Google is turned off."):
     """Simple requests only. Nothing goes to Google. cannot is the answer to the others."""
-    setup.uses_google = False
+    setup.service = ""
     return LocalFirst(tools, None, cannot)
 
 
@@ -34,4 +51,4 @@ def make_echo(_tools):
     return lambda text: f"You said: {text}"
 
 
-DESTINATIONS = {"gemini": make_gemini, "gemini-only": Gemini, "local": make_local, "echo": make_echo}
+DESTINATIONS = {"gemini": make_gemini, "gemini-only": lambda tools: ask(tools, Gemini()), "openai": make_openai, "local": make_local, "echo": make_echo}

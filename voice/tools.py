@@ -14,6 +14,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import about as setup_facts
 import discord_reader
@@ -42,7 +43,7 @@ class Light:
         """led is a gpiozero PWMLED, which can fade as well as switch."""
         self.led = led
         self.user_state = "off"  # or "on" or "pulse"
-        self.asking = None  # the thread for asking_google(), and what stops it
+        self.asking = None  # the thread for waiting(), and what stops it
 
     def listening(self):
         self.stop_asking()
@@ -53,7 +54,7 @@ class Light:
         self.stop_asking()
         self.led.pulse(fade_in_time=0.4, fade_out_time=0.4)
 
-    def asking_google(self):
+    def waiting(self):
         """A quick double blink, for as long as a request is out."""
         self.stop_asking()
         stop = threading.Event()
@@ -139,13 +140,12 @@ DECLARATIONS = [
                     "voice, AI model, wake phrase, or how long the last request took.",
      "parameters": {"type": "object", "required": ["about"],
                     "properties": {"about": {"type": "string", "enum": setup_facts.TOPICS}}}},
-    {"name": "get_date_time", "description": "Get the current local date and time.",
-     "parameters": {"type": "object", "required": ["wanted"],
-                    "properties": {"wanted": {"type": "string", "enum": MOMENTS,
-                                              "description": "time, date (which includes the weekday) or both, only if "
-                                                             "that alone answers the user. Use other if you need it to "
-                                                             "work something out, such as the time in another place, "
-                                                             "the year, or the days until an event."}}}},
+    {"name": "get_date_time", "description": "Get the date, time and weekday now, here or in another place. Use it for "
+                                             "anything about times or dates, such as the days until an event, and work "
+                                             "out the answer from it.",
+     "parameters": {"type": "object",
+                    "properties": {"zone": {"type": "string", "description": "Only for another place: its IANA time zone, "
+                                                                             "such as Asia/Tokyo"}}}},
     {"name": "get_weather", "description": "Get the weather now, or the forecast for up to a week ahead.",
      "parameters": {"type": "object", "required": ["when"],
                     "properties": {"when": {"type": "string", "enum": weather.WHEN,
@@ -194,7 +194,7 @@ DECLARATIONS = [
     {"name": "cancel_timers", "description": "Cancel every running timer and timed reminder."},
 ]
 
-# What these say is spoken, but never sent to Google.
+# What these say is spoken, but never sent to the AI service.
 PRIVATE = {"read_items"}
 
 
@@ -374,8 +374,12 @@ class Tools:
     def get_setup(self, about="all"):
         return setup_facts.setup.describe(about)
 
-    def get_date_time(self, wanted="other"):
-        now = datetime.now().astimezone()
+    def get_date_time(self, wanted="other", zone=""):
+        """wanted is for commands.py. Models aren't told of it: they chose the time here when asked about elsewhere."""
+        try:
+            now = datetime.now(ZoneInfo(zone)) if zone else datetime.now().astimezone()
+        except (ValueError, OSError, TypeError, AttributeError, KeyError) as error:
+            raise ValueError("zone must be an IANA time zone, such as Asia/Tokyo") from error
         clock, day = f"{now:%I:%M %p}".lstrip("0"), f"{now:%A, %B} {now.day}"
         if wanted == "time":
             return f"It is {clock}."
@@ -391,7 +395,7 @@ class Tools:
         return self.forecaster.report(place, when)
 
     def look_up_topic(self, topic, brief=False):
-        """brief is for commands.py. Gemini isn't told of it, and gets more, to answer questions from."""
+        """brief is for commands.py. A model isn't told of it, and gets more, to answer questions from."""
         return wikipedia.look_up(topic, details=not brief)
 
     def set_home(self, place):

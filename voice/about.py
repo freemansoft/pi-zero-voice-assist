@@ -29,7 +29,8 @@ class Setup:
     whisper_mb: int = 0
     windows: list = field(default_factory=list)  # (longest recording, window) in seconds
     wake_phrase: str = ""  # empty if only the button is used
-    uses_google: bool = True
+    service: str = "Google"  # what is asked when the Pi can't answer, or "" for nothing
+    models: str = ""  # its models, in words
     current: Request = field(default_factory=Request)
     last: Request | None = None  # the last one that was answered aloud
 
@@ -61,12 +62,9 @@ class Setup:
         return f"I am speaking with {'R H Voice' if speech.rhvoice else 'Flite'}, using the voice {VOICE_NAMES.get(name, name)}."
 
     def ai_model(self) -> str:
-        if not self.uses_google:
+        if not self.service:
             return "I answer simple requests myself, and don't ask Google for the rest."
-        from gemini import MODELS  # here, because gemini.py needs tools.py, which needs this file
-        names = [m.replace("-", " ").title() for m in dict.fromkeys(MODELS)]
-        others = f", and then {' or '.join(names[1:])} if it is slow or busy" if names[1:] else ""
-        return f"I answer simple requests myself. For the rest I ask Google's {names[0]}{others}."
+        return f"I answer simple requests myself. For the rest I ask {self.models}."
 
     def waking(self) -> str:
         if not self.wake_phrase:
@@ -87,9 +85,9 @@ class Setup:
         """A summary, because all the details would take half a minute to say."""
         engine = "Piper" if speech.piper else "R H Voice" if speech.rhvoice else "Flite"
         hearing = f"hear you with {self.engine}'s {self.whisper} model, " if self.whisper else ""
-        helper = "ask Google's Gemini when I need help" if self.uses_google else "work without Google"
+        helper = f"ask {self.service} when I need help" if self.service else "work without Google"
         return (f"I {hearing}speak with {engine}, and {helper}. "
-                f"For more, ask about my {self.engine} model, voice, Gemini model, wake word or timing.")
+                f"For more, ask about my {self.engine} model, voice, AI model, wake word or timing.")
 
 
 setup = Setup()

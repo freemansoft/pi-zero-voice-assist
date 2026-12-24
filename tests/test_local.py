@@ -246,7 +246,8 @@ class LocalTest(unittest.TestCase):
         for name, args, pattern in local.PATTERNS:
             if name not in ("say", "recall", "dismiss"):
                 used = {local.SLOTS[group.rsplit("_", 1)[0]][1] for group in pattern.groupindex}
-                known = set(declared[name]) | ({"brief"} if name == "look_up_topic" else set())  # which Gemini isn't told of
+                untold = {"look_up_topic": {"brief"}, "get_date_time": {"wanted"}}  # which models aren't told of
+                known = set(declared[name]) | untold.get(name, set())
                 self.assertLessEqual(used | set(args), known, pattern.pattern)
 
     def test_weather_follow_ups(self):
@@ -295,6 +296,12 @@ class LocalTest(unittest.TestCase):
         self.ask("What's the weather in Nowhere?")  # which fails here first
         self.assertIn("I sent it to Google.", self.ask("What did you hear?"))
         self.assertEqual(len(self.passed_on), 2)
+
+    def test_another_service_is_named(self):
+        with mock.patch.object(local.setup, "service", "OpenAI"):
+            self.assertIn("goes to OpenAI, as text", self.ask("What can you do locally?"))
+            self.ask("Tell me a joke.")
+            self.assertIn("I sent it to OpenAI.", self.ask("What did you hear?"))
 
     def test_last_answer_is_said_without_doing_it_again(self):
         self.ask("Flash the light twice.")

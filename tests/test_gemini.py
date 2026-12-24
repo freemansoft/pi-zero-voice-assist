@@ -11,7 +11,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+import assistant  # noqa: E402
 import discord_reader  # noqa: E402
+import fallback  # noqa: E402
 import gemini  # noqa: E402
 import net  # noqa: E402
 import outbox  # noqa: E402
@@ -107,10 +109,10 @@ class GeminiTest(unittest.TestCase):
             if isinstance(reply, Exception):
                 raise reply
             return {"candidates": [{"content": reply}]}
-        if not hasattr(self, "gemini"):
-            self.gemini = gemini.Gemini(self.tools, key="k")
-        self.gemini.send = send
-        answer = self.gemini(question)
+        if not hasattr(self, "assistant"):
+            self.assistant = assistant.Assistant(self.tools, gemini.Gemini(key="k"))
+        self.assistant.service.send = send
+        answer = self.assistant(question)
         self.assertEqual(replies, [], "expected more requests")
         return answer
 
@@ -170,15 +172,23 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual(model["parts"][0]["thoughtSignature"], "sig")
         self.assertEqual(result["parts"][0]["functionResponse"]["id"], "abc")
 
-    def test_simple_lookups_need_one_request(self):
-        for question, wanted, start in (("What time is it?", "time", "It is "), ("What day is today?", "date", "Today is "),
-                                        ("Can you tell me what day it is?", "date", "Today is ")):
-            self.assertTrue(self.ask(question, call("get_date_time", wanted=wanted)).startswith(start))
+    def test_simple_requests_need_one_request(self):
+        for question in ("What is the volume?", "Can you tell me what the volume is?"):
+            self.assertEqual(self.ask(question, call("get_volume")), "The volume is 40 percent.")
         self.assertEqual(self.ask("Could you turn the light on?", call("set_led", on=True)), "The light is on.")
 
+    def test_times_go_back_to_the_model(self):
+        declared = next(d for d in tools.DECLARATIONS if d["name"] == "get_date_time")
+        self.assertNotIn("wanted", str(declared))  # or it can ask for only the time here, which would be spoken
+        self.assertEqual(self.ask("What time is it in Tokyo?", call("get_date_time", zone="Asia/Tokyo"), text("It is 3 AM.")), "It is 3 AM.")
+        self.assertIn("JST (UTC+0900)", str(self.sent[-1]["contents"][-1]))
+        for bad in ("Tokyo", "../etc/passwd", "Asia", 9):
+            with self.subTest(bad), self.assertRaisesRegex(ValueError, "IANA"):
+                self.tools.call("get_date_time", {"zone": bad})
+
     def test_lookup_with_another_question_goes_back(self):
-        for question in ("What time is it, and who wrote Hamlet?", "What day is it? Why is the sky blue?"):
-            self.assertEqual(self.ask(question, call("get_date_time", wanted="time"), text("Both.")), "Both.")
+        for question in ("What is the volume, and who wrote Hamlet?", "What is the volume? Why is the sky blue?"):
+            self.assertEqual(self.ask(question, call("get_volume"), text("Both.")), "Both.")
         self.assertEqual(self.ask("Turn the light on. What is two plus two?", call("set_led", on=True), text("Both.")), "Both.")
 
     def test_bad_arguments_never_reach_the_hardware(self):
@@ -193,29 +203,29 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual((set(self.led.log), self.said, self.light.user_state), ({"pulse None"}, [], "off"))
 
     def test_endless_tool_calls_stop(self):
-        with self.assertRaises(gemini.SpokenError):
-            self.ask("x", *[call("get_date_time", wanted="other")] * gemini.MAX_ROUNDS)
+        with self.assertRaises(assistant.SpokenError):
+            self.ask("x", *[call("get_date_time", wanted="other")] * assistant.MAX_ROUNDS)
 
     def test_history_is_kept_limited_and_expires(self):
-        for i in range(gemini.HISTORY_TURNS + 2):
+        for i in range(assistant.HISTORY_TURNS + 2):
             self.ask(f"q{i}", text("ok"))
         self.assertEqual(self.sent[-1]["contents"][0]["parts"][0]["text"], "q1")
-        self.gemini.last_used = time.monotonic() - gemini.HISTORY_EXPIRES_S - 1
+        self.assistant.last_used = time.monotonic() - assistant.HISTORY_EXPIRES_S - 1
         self.ask("new", text("ok"))
         self.assertEqual(len(self.sent[-1]["contents"]), 1)
 
     def test_failed_turn_is_forgotten(self):
-        with self.assertRaises(gemini.SpokenError):
-            self.ask("a", call("get_date_time", wanted="other"), gemini.SpokenError("down"))
+        with self.assertRaises(assistant.SpokenError):
+            self.ask("a", call("get_date_time", wanted="other"), assistant.SpokenError("down"))
         self.ask("b", text("ok"))
         self.assertEqual(len(self.sent[-1]["contents"]), 1)
 
     def test_what_was_done_is_said_when_a_later_request_fails(self):
-        for problem in (gemini.SpokenError("Google is busy."), text("")):
+        for problem in (assistant.SpokenError("Google is busy."), text("")):
             self.assertIn("Timer set for 5 minutes.",
                           self.ask("Set a timer for 5 minutes and tell me a joke.", call("set_timer", seconds=300), problem))
             self.addCleanup(self.tools.cancel_timers)
-        self.assertEqual([m["role"] for m in self.gemini.turns[0]], ["user", "model", "user", "model"])
+        self.assertEqual([m["from"] for m in self.assistant.turns[0]], ["user", "model", "tools", "model"])
 
     def test_symbols_are_put_into_words(self):
         for symbols, words in {
@@ -224,9 +234,10 @@ class GeminiTest(unittest.TestCase):
             "£20 or €2.5 million.": "20 pounds or 2.5 million euros.",
             "50 m² and 10⁶, or 10⁻³": "50 m squared and 10 to the power of 6, or 10 to the power of minus 3",
             "3 × 4, π ≈ 3.14": "3 times 4, pi about 3.14",
+            "It is 03\u202f:\u202f47, a 3 : 1 mix.": "It is 03:47, a 3 : 1 mix.",
             "Plain café, 5-6 - fine.": "Plain cafe, 5-6 - fine.",
         }.items():
-            self.assertEqual(gemini.speakable(symbols), words)
+            self.assertEqual(assistant.speakable(symbols), words)
 
     def test_a_fault_in_a_tool_is_not_blamed_on_the_arguments(self):
         with mock.patch.object(self.tools, "get_volume", lambda: None + 1), self.assertRaises(TypeError):
@@ -270,14 +281,14 @@ class GeminiTest(unittest.TestCase):
                 seen.append(self.led.value)
                 REAL_SLEEP(0.01)
             return {"candidates": [{"content": text("ok")}]}
-        gemini.Gemini(self.tools, key="k", send=send)("hello")
+        assistant.Assistant(self.tools, gemini.Gemini(key="k", send=send))("hello")
         self.assertEqual(sum(b > a for a, b in zip(seen, seen[1:])) + (seen[0] == 1), 2)  # a double blink
         self.assertIsNone(self.light.asking)
         self.assertEqual(self.led.log[-1], "pulse None")
 
     def test_light_stops_asking_when_google_fails(self):
-        with self.assertRaises(gemini.SpokenError):
-            self.ask("a", gemini.SpokenError("down"))
+        with self.assertRaises(assistant.SpokenError):
+            self.ask("a", assistant.SpokenError("down"))
         self.assertIsNone(self.light.asking)
 
     def test_every_declared_tool_exists(self):
@@ -309,7 +320,7 @@ class PostTest(unittest.TestCase):
         with mock.patch("gemini.send_once", send):
             try:
                 return gemini.post("secret", {}), asked
-            except gemini.SpokenError as error:
+            except assistant.SpokenError as error:
                 return str(error), asked
 
     def test_next_model_is_asked_when_one_cannot_answer(self):
@@ -350,7 +361,7 @@ class PostTest(unittest.TestCase):
             REAL_SLEEP(delay)
             return result
         start = time.monotonic()
-        result = gemini.first_answer([lambda d=d, r=r: attempt(d, r) for d, r in delays_and_results], wait=0.05)
+        result = fallback.first_answer([lambda d=d, r=r: attempt(d, r) for d, r in delays_and_results], gemini.hopeless, wait=0.05)
         return result, len(made), time.monotonic() - start
 
     def test_next_wins_when_the_first_is_slow(self):

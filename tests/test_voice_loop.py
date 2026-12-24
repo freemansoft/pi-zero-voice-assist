@@ -75,16 +75,16 @@ class DestinationTest(unittest.TestCase):
             for content in (None, " \n"):
                 if content:
                     (Path(folder) / "key").write_text(content)
-                setup.uses_google = True
+                setup.service = "Google"
                 ask = voice_loop.DESTINATIONS["gemini"](mock.Mock())
                 self.assertIn("without a Gemini key", ask("Why is the sky blue?"))
-                self.assertFalse(setup.uses_google)
+                self.assertEqual(setup.service, "")
                 with self.assertRaises(SystemExit):
                     voice_loop.DESTINATIONS["gemini-only"](mock.Mock())
             (Path(folder) / "key").write_text("k")
-            setup.uses_google = True
+            setup.service = "Google"
             self.assertIsNotNone(voice_loop.DESTINATIONS["gemini"](mock.Mock()).other)
-            self.assertTrue(setup.uses_google)
+            self.assertEqual(setup.service, "Google")
             self.assertIn("turned off", voice_loop.DESTINATIONS["local"](mock.Mock())("Why is the sky blue?"))
 
 

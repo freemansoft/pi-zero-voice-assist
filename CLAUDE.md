@@ -4,8 +4,8 @@
 
 - **Every integration has its own page in `docs/`.** An integration talks to a
   service outside the Pi. Discord, the weather and Gemini are examples.
-- **Each AI service has its own page too.** Gemini has `docs/gemini.md`. An OpenAI-style
-  connector gets one when it is added. `docs/destinations.md` only says how to choose.
+- **Each AI service has its own page too.** Gemini has `docs/gemini.md`, and OpenAI-style
+  services have `docs/openai.md`. `docs/destinations.md` only says how to choose.
 - **The README only gets a short comment or a few examples.** It links to that page.
 - **A change to the program includes its docs,** in the same commit.
 
@@ -49,5 +49,7 @@ They need no Pi. `tests/test_docs.py` fails if:
 ## Code
 
 - **Only the standard library,** plus the packages in `scripts/install-packages.sh`.
+- **Each AI service has its own file,** such as `voice/gemini.py`. All that is particular to it
+  goes there. `voice/assistant.py` has what they share, and knows no service's format.
 - **Connect with `Connection` in `voice/net.py`.** The docs test uses that to find integrations.
 - **Never print or commit** a key, token or webhook address. This repository is public.

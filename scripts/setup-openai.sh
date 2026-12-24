@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+# Use an AI service with an OpenAI-style address in place of Gemini: save its address,
+# models and key on the Pi, and check them. docs/openai.md has examples.
+# Run scripts/deploy.sh first. Safe to run again.
+# Usage: scripts/setup-openai.sh [user@host]
+set -euo pipefail
+PI="${1:-zap@sparky}"
+echo "A key works like a password, so it will not be shown."
+ssh -t "$PI" 'python3 voice/openai_style.py --setup'
+echo "To use it:"
+echo "  ssh -t $PI 'sudo bash voice/install-service.sh --destination openai'"

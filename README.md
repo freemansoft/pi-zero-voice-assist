@@ -32,7 +32,8 @@ from the text only.
 **More detail:** [How requests are answered](docs/how-requests-are-answered.md) ·
 [Fitting Piper into memory](docs/piper-memory.md) ·
 [Example tools for hardware you add](docs/hardware-tools.md) ·
-[Gemini](docs/gemini.md) · [Use something other than Gemini](docs/destinations.md) ·
+[Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
+[Other destinations](docs/destinations.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Set up Discord](docs/setup-discord.md) ·
 [What you can say without Google](docs/local-requests.md)
 
@@ -56,7 +57,7 @@ You don't need exact words. Gemini works out what you mean if the Pi can't.
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Look up Ada Lovelace" |
-| `get_date_time` | Gets the local date, time and weekday | `wanted`: time, date, both, or other to work something out | "What time is it?", "What time is it in Tokyo?" |
+| `get_date_time` | Gets the date, time and weekday, here or in another place | `zone`: the time zone of another place | "What time is it?", "What time is it in Tokyo?" |
 | `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message<br>`text`: the item | "Add milk to my list" |
 | `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3<br>`kind`: todo, note, message, or none for all<br>`sender`: a device or person, or none for all | "What are my last three to-dos?" |
 
@@ -89,6 +90,7 @@ busy. Ask "What can you do locally?" for a summary. These are examples, and
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to Google** |
 
 - **Your voice** is never sent, only text.
+- **With an [OpenAI-style service](docs/openai.md),** the text goes there, and not to Google.
 - **The microphone** is always on for the wake phrase. That audio is never saved.
 - **The log** stays on the Pi. It includes the text of your requests.
 - **Google** may use text from the free tier to improve its products. People may review it.
@@ -183,7 +185,7 @@ flowchart TB
     ears["Listen<br/>listening.py, wake.py"]
     whisper["Speech to text<br/>whisper-server"]
     local{"Simple request?<br/>local.py, commands.py"}
-    gem["Ask Google<br/>gemini.py"]
+    gem["Ask Google<br/>assistant.py, gemini.py"]
     api["Gemini API"]
     tools["Do it<br/>tools.py, weather.py"]
     discord["Discord"]
@@ -333,6 +335,7 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to Google |
+| `--destination openai` | Asks an [OpenAI-style service](docs/openai.md) in place of Gemini, such as Ollama on your Mac |
 | `--destination NAME` | Uses [something else](docs/destinations.md), such as `echo` |
 
 ## Start at boot

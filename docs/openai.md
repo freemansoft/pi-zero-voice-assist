@@ -1,0 +1,161 @@
+# OpenAI-style services
+
+[Back to the README](../README.md)
+
+Many AI services and programs use the same kind of address as OpenAI. Sparky can ask one of
+them in place of [Gemini](gemini.md). It can be a model on your own network, or in the cloud.
+
+The Pi still handles [simple requests](local-requests.md) itself. The same
+[tools](../README.md#tools) work.
+
+## Set it up
+
+You need an address, the name of one or more models, and perhaps a key:
+
+| Service | Address | Key |
+|---|---|---|
+| Ollama on your Mac | `http://your-mac.local:11434/v1` | None |
+| LM Studio on your Mac | `http://your-mac.local:1234/v1` | None |
+| OpenAI | `https://api.openai.com/v1` | Yes |
+| Groq | `https://api.groq.com/openai/v1` | Yes |
+| OpenRouter | `https://openrouter.ai/api/v1` | Yes |
+| Gemini, in this style | `https://generativelanguage.googleapis.com/v1beta/openai` | Your Gemini key |
+
+Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and limits first.
+
+1. Copy the program to the Pi:
+
+   ```bash
+   scripts/deploy.sh
+   ```
+
+2. Save the address, models and key. This also checks each model:
+
+   ```bash
+   scripts/setup-openai.sh
+   ```
+
+3. Use it from now on. **Add any other options you use,** because old ones are not kept:
+
+   ```bash
+   ssh -t zap@sparky "sudo bash voice/install-service.sh --destination openai"
+   ```
+
+To go back to Gemini, run step 3 without `--destination openai`.
+
+### Use more than one model
+
+Give several models in step 2, best first, with commas between them. For Groq, that could be:
+
+```text
+openai/gpt-oss-120b,openai/gpt-oss-20b
+```
+
+Use each name exactly as the service lists it, including the part before the `/`. They all have to be on the same service. See [when a model can't answer](#when-a-model-cant-answer).
+
+### A model on your Mac
+
+Ollama and LM Studio only answer the Mac itself at first. Turn on network access in their
+settings. **Anyone on your network can then use them.** The Mac has to be awake too.
+
+### Choose a model
+
+The model has to be able to use tools. These were tried in Ollama on one Mac, on 24 December
+2026:
+
+| Model | Time for each answer | First answer | Notes |
+|---|---|---|---|
+| `granite4.1:3b` | 1.1 to 2.2 s | 6.8 s | Used the right tools. It also tried to post a joke that it was only asked to tell |
+| `qwen3.5:9b` | 4.5 to 11.6 s | 21.5 s | It thinks first. It also changed the home town without being asked |
+| `llama3-chatqa:8b` | | | Can't use tools, so it doesn't work |
+
+On Groq, `openai/gpt-oss-120b` and `openai/gpt-oss-20b` took 0.5 to 1.4 s for each answer. Each
+was asked only a few questions.
+
+**Small models make more mistakes with tools.** They can do things that you didn't ask for.
+
+## What to say
+
+Ask as usual. These tell you what is in use:
+
+- "What AI model are you using?"
+- "What did you hear?" says where your last request went.
+
+## What is sent
+
+This all goes to the service that you choose, and not to Google:
+
+- **The text** of your request. The last few go too, if they were within 5 minutes.
+- **Instructions,** and a description of each tool.
+- **What a tool says,** if the model has to use it.
+- **The key,** if you gave one.
+- **Never** the audio, or [your Discord posts](setup-discord.md#reading).
+
+An address that starts with `http` only works on your own network. Others could read what is
+sent, so sparky refuses to use one on the internet.
+
+## When a model can't answer
+
+If you gave several models, sparky asks the next one when a model:
+
+- **Refuses,** such as when it is over its limit, too busy, or missing.
+- **Takes over 20 s,** for a service in the cloud. A server at home gets 60 s, to load the model.
+
+What to know:
+
+- **They are asked one at a time.** [Gemini's backups](gemini.md#when-google-is-slow-or-busy) also start when an answer is slow.
+- **A model over its limit** is skipped until the service says it is ready. That is a minute if it doesn't say.
+- **A bad key,** or no connection, stops the search. No other model could help.
+- **Tools don't run twice.** Only the answer that is used can run them.
+- **No other service is asked,** so nothing goes to Google.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant Local as local.py
+    participant Main as assistant.py
+    participant Open as openai_style.py
+    participant AI as The service
+    participant Tools as tools.py
+    Local->>Main: a request that isn't simple
+    Main->>Open: history, instructions, tools
+    Open->>AI: the same, in OpenAI's format
+    AI-->>Open: an answer, or a tool to use
+    Open-->>Main: the same, in the program's own format
+    opt A tool to use
+        Main->>Tools: run it
+        Tools-->>Main: result
+        Note over Main,AI: Ask again if the result needs explaining
+    end
+    Main-->>Local: words to speak
+```
+
+## Where the code is
+
+| File | Does |
+|---|---|
+| `voice/openai_style.py` | All that is particular to this style: its format, settings and errors |
+| `voice/fallback.py` | Asks the next model, for any service |
+| `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
+| `voice/destinations.py` | Chooses it, for `--destination openai` |
+| `scripts/setup-openai.sh` | Asks for the settings |
+| `~/.config/voice/openai.json` on the Pi | Holds the address, models and key |
+
+## If something goes wrong
+
+Run the check on its own to see more:
+
+```bash
+ssh -t zap@sparky "python3 voice/openai_style.py --check"
+```
+
+| Sparky says | Do this |
+|---|---|
+| "I can't do that until you set up an AI service" | Do step 2 above, then restart the service |
+| "I can't reach the AI server on your network" | Check that the Mac is awake, and allows network access |
+| "… didn't accept my key" | Do step 2 again |
+| "I've reached the usage limit" | Wait, or [add another model](#use-more-than-one-model) |
+| "I can't find that AI model" | Check its name, such as with `ollama list` |
+| "That AI model can't use my tools" | Choose another model |
+| Slow answers | Choose a smaller model, or one that doesn't think first |

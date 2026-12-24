@@ -79,11 +79,13 @@ also shows [how Gemini chooses a tool](how-requests-are-answered.md#how-gemini-c
 
 | File | Does |
 |---|---|
-| `voice/gemini.py` | Asks the models, runs the tools they choose, and tidies the answer |
+| `voice/gemini.py` | All that is particular to Google: its format, models, limits and errors |
+| `voice/fallback.py` | Asks the next model, for any service |
+| `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
 | `voice/tools.py` | Describes the tools to Gemini, in `DECLARATIONS` |
 | `~/.config/voice/gemini.key` on the Pi | Holds the key |
 
-To replace Gemini, see [Use something other than Gemini](destinations.md).
+To replace Gemini, see [OpenAI-style services](openai.md) or [other destinations](destinations.md).
 
 ## If something goes wrong
 

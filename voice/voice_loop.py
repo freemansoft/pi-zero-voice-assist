@@ -29,7 +29,7 @@ from pathlib import Path
 import speech
 from about import Request, setup
 from destinations import DESTINATIONS
-from gemini import SpokenError
+from assistant import SpokenError
 from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
 from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase

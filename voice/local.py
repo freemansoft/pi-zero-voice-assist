@@ -10,8 +10,9 @@ import json
 import re
 import sys
 
+from about import setup
 from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
-from gemini import SpokenError, speakable
+from assistant import SpokenError, speakable
 from tools import THIS_DEVICE
 from weather import WEEKDAYS
 
@@ -306,11 +307,11 @@ class LocalFirst:
         if not self.other:
             self.handled_by = "I couldn't handle it myself."
             return self.cannot
-        self.handled_by = "I sent it to Google."
+        self.handled_by = f"I sent it to {setup.service}."
         return self.other(text)
 
     def summary(self, text: str) -> str:
-        return text if self.other else text.replace(GOES_TO_GOOGLE, STAYS_HERE)
+        return text.replace(GOES_TO_GOOGLE, GOES_TO_GOOGLE.replace("Google", setup.service) if self.other else STAYS_HERE)
 
     def follow_up(self, text: str) -> list | None:
         """Such as "and tomorrow?", which the other could not know the start of."""
