@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""setup-pi.sh looks for the Voice HAT when it edits config.txt. Nothing is installed."""
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "setup-pi.sh"
+
+
+class SetupPiTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.product = Path(folder.name) / "product"
+        self.config = Path(folder.name) / "config.txt"
+        self.config.write_text("dtparam=audio=on\n")
+
+    def run_script(self):
+        done = subprocess.run(["bash", str(SCRIPT), "--config-only", str(self.config)], capture_output=True, text=True,
+                              timeout=30, env={**os.environ, "HAT_PRODUCT": str(self.product)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # The settings are the same, with or without a HAT.
+        settings = self.config.read_text()
+        self.assertTrue(settings.startswith("#dtparam=audio=on\n"))
+        self.assertEqual(settings.count("dtoverlay=googlevoicehat-soundcard"), 1)
+        return done
+
+    def test_no_warning_with_the_hat(self):
+        self.product.write_bytes(b"Google AIY audioHAT Board v1\0")  # Linux ends it with a zero
+        for _ in range(2):
+            done = self.run_script()
+            self.assertEqual(done.stderr, "")
+            self.assertIn("Found the Voice HAT", done.stdout)
+
+    def test_warns_without_a_hat(self):
+        self.assertIn("WARNING: no Voice HAT was found", self.run_script().stderr)
+
+    def test_warns_about_another_board(self):
+        self.product.write_bytes(b"Some Other HAT\0")
+        self.assertIn("WARNING: this is not the Voice HAT v1. The board says: Some Other HAT", self.run_script().stderr)
+
+    def everything(self, apt):
+        """The whole script, with pretend versions of what needs a Pi. Its real config.txt is swapped for ours."""
+        script = SCRIPT.read_text()
+        self.assertEqual(script.count("/boot/firmware/config.txt"), 1)
+        script = script.replace("/boot/firmware/config.txt", str(self.config))
+        pretend = f"id() {{ echo 0; }}; apt-get() {{ {apt}; }}; "
+        return subprocess.run(["bash", "-c", pretend + script], capture_output=True, text=True, timeout=30,
+                              env={**os.environ, "HAT_PRODUCT": str(self.product)})
+
+    def test_settings_come_after_the_packages(self):
+        done = self.everything(f'grep -q "^dtparam=audio=on" "{self.config}" && echo "apt $1"')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertLess(done.stdout.index("apt install"), done.stdout.index("Audio settings in"))
+        self.assertEqual(done.stderr.count("WARNING"), 1)
+
+    def test_a_failed_install_changes_no_settings(self):
+        self.assertNotEqual(self.everything("return 1").returncode, 0)
+        self.assertEqual(self.config.read_text(), "dtparam=audio=on\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

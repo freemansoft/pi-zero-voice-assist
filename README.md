@@ -288,6 +288,8 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
    scripts/setup-ssh.sh zap@sparky
    ```
 
+   It warns you if it can't find the Voice HAT, and carries on.
+
 2. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
 
    ```bash

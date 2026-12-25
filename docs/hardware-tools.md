@@ -37,6 +37,58 @@ To add one:
 
 This is Google's first Voice HAT. The later Voice Bonnet is a different board.
 
+### What connects to what
+
+The numbers are GPIOs. Everything on the left reaches the Pi through the HAT.
+
+```mermaid
+flowchart LR
+    speaker(["Speaker"])
+    subgraph i2s["I2S sound"]
+        mics["2 microphones<br/>ICS-43432<br/>on their own board"]
+        clocks["Clocks, shared by<br/>the microphones<br/>and amplifier"]
+        amp["Amplifier<br/>MAX98357A<br/>on the HAT"]
+    end
+    subgraph assembly["Button assembly"]
+        button["Arcade button"]
+        led["Light"]
+    end
+    cpu["Raspberry Pi<br/>CPU"]
+    subgraph hat["Voice HAT"]
+        id["ID chip"]
+        subgraph headers["Headers"]
+            i2c["I2C"]
+            spi["SPI"]
+            uart["UART (serial)"]
+            servo["Servo"]
+            driver["Driver"]
+        end
+    end
+    speaker --- amp
+    mics -->|"sound in: 20"| cpu
+    clocks ---|"clocks out: 18, 19"| cpu
+    amp ---|"sound out: 21<br/>on or off: 16"| cpu
+    button -->|"presses in: 23"| cpu
+    led ---|"on or off: 25"| cpu
+    cpu <-->|"0, 1"| id
+    cpu <-->|"2, 3"| i2c
+    cpu <-->|"7, 8, 9, 10, 11"| spi
+    cpu <-->|"14, 15"| uart
+    cpu <-->|"5, 6, 12, 13, 24, 26"| servo
+    cpu <-->|"4, 17, 22, 27"| driver
+```
+
+- **The I2C, SPI, UART, servo and driver headers** are free for parts that you add.
+- **The HAT sits on the Pi's 40-pin header.** The microphone board, button assembly and speaker each
+  plug into the HAT.
+- **I2S** is how digital sound travels to and from the Pi. The microphones and amplifier share the
+  clocks, which the Pi makes. Each has its own pin for sound.
+- **The amplifier is a chip on the HAT.** It turns digital sound into a signal for the speaker.
+- **The ID chip** is a small memory that says which board this is. The Pi reads it at boot.
+  `scripts/setup-pi.sh` checks it, and warns you if the HAT is missing. The assistant doesn't use it.
+- **The sound pins** are from [pinout.xyz](https://pinout.xyz/pinout/voice_hat). The chip names are from
+  [Google's documentation](https://aiyprojects.readthedocs.io/en/latest/voice.html).
+
 ### Pins
 
 | GPIO | Use |
@@ -48,7 +100,13 @@ This is Google's first Voice HAT. The later Voice Bonnet is a different board.
 | 4, 17, 27, 22 | Free: [driver headers](#servo-and-driver-headers) 0 to 3 |
 | 2, 3 | Free: I2C |
 | 7, 8, 9, 10, 11 | Free: SPI |
-| 14, 15 | Free: serial port |
+| 14, 15 | Free: serial port (UART) |
+
+To see what the ID chip says, run this on the Pi. The answer is "Google AIY audioHAT Board v1":
+
+```bash
+cat /proc/device-tree/hat/product
+```
 
 ### Servo and driver headers
 
@@ -61,10 +119,68 @@ These details are from [Google's guide to the HAT](https://aiyprojects.withgoogl
 | Limit | 25 mA on the GPIO | 1 A at most. A fuse on the 5 V pin holds 0.5 A |
 | Suits | A servo's signal wire, or an LED | A small 5 V fan, motor or relay |
 
-- **There is no servo chip.** The Pi makes the signal, and gpiozero does that in software. A
-  servo may jitter.
+- **There is no servo chip.** The Pi makes the signal, in software or with
+  [hardware PWM](#servos-and-hardware-pwm).
 - **On a driver header,** connect the part to 5 V and the switched ground. Turning the
   GPIO on runs the part.
+
+### Servos and hardware PWM
+
+None of this has been tried here. PWM is a stream of pulses. Their length sets a servo's angle or an
+LED's brightness.
+
+| You want | Use |
+|---|---|
+| To move something now and then | gpiozero's `AngularServo`. Call `detach()` once it has moved, so that it can't twitch |
+| One or two servos that hold their place | Hardware PWM on GPIO 12 and 13 |
+| Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals |
+
+**gpiozero times its pulses in software,** on every pin. A busy processor can make a servo twitch.
+Hardware PWM stays steady, but gpiozero can't use it.
+
+The Pi has two channels. Each can use one of two pins:
+
+| Channel | Free pin | HAT header | Other pin |
+|---|---|---|---|
+| PWM0 | 12 | Servo 4 | 18, taken by the sound clocks |
+| PWM1 | 13 | Servo 2 | 19, taken by the sound clocks |
+
+1. Add this line to `/boot/firmware/config.txt`, and reboot. Without the pins, it stops the HAT's sound:
+
+   ```text
+   dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
+   ```
+
+2. On the Pi, turn on channel 0. Channel 1 is the same, with `1` and `pwm1`:
+
+   ```bash
+   echo 0 > /sys/class/pwm/pwmchip0/export
+   ```
+
+3. Set the time between pulses and their length, in nanoseconds. This is the middle of a servo's range:
+
+   ```bash
+   cd /sys/class/pwm/pwmchip0/pwm0 && echo 20000000 > period && echo 1500000 > duty_cycle && echo 1 > enable
+   ```
+
+**The Pi's own analogue sound uses PWM too.** `scripts/setup-pi.sh` turns that sound off, so both channels are
+free.
+
+### NeoPixels
+
+This has not been tried here either. NeoPixels need exact timing, which the Pi can make in three ways:
+
+| Way | GPIO | Conflicts with |
+|---|---|---|
+| SPI | 10 | Other SPI parts, such as a screen |
+| PWM | 12 or 13 | Hardware PWM for servos, on both channels |
+| PCM | 21 | The HAT's sound |
+
+- **Use SPI,** unless you have another SPI part. The hardware sends its bits at a steady speed.
+  Three of them make the long or short pulse for each NeoPixel bit.
+- **NeoPixels can't tell whose data it is.** They would show a screen's data as random colors.
+- **Many need a 5 V signal.** A level shifter turns the Pi's 3.3 V into that.
+- **A long strip** needs its own 5 V supply.
 
 ### Power
 
@@ -86,6 +202,7 @@ These details are from [Google's guide to the HAT](https://aiyprojects.withgoogl
 |---|---|---|
 | Digital input and output | None | |
 | PWM with gpiozero | None: it is done in software | |
+| Hardware PWM | [Choose the pins](#servos-and-hardware-pwm) | `dtoverlay=pwm-2chan,…` |
 | I2C | `sudo raspi-config nonint do_i2c 0` | `dtparam=i2c_arm=on` |
 | SPI | `sudo raspi-config nonint do_spi 0` | `dtparam=spi=on` |
 
