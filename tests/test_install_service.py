@@ -91,6 +91,11 @@ class InstallServiceTest(unittest.TestCase):
         for bad in ("--destination 'x; reboot'", "--destination", "--oops", "--stt", "--stt whisper-huge", "--moonshine", "--tts", "--tts whisper", "--piper"):
             self.assertNotEqual(self.bash(f"check_options {bad}").returncode, 0, bad)
 
+    def test_someone_has_to_answer(self):
+        self.assertNotEqual(self.bash("check_someone_answers --no-local --destination local").returncode, 0)
+        for options in ("--no-local --destination openai", "--destination local", ""):
+            self.assertEqual(self.bash(f"check_someone_answers {options}").returncode, 0, options)
+
     def test_every_speech_choice_is_accepted(self):
         import voice_loop
         for option, names in (("--stt", voice_loop.SPEECH_TO_TEXT), ("--tts", voice_loop.VOICES)):

@@ -39,6 +39,7 @@ class FakeLed:
 
     def pulse(self, fade_in_time, fade_out_time, n=None, background=True):
         self.log.append(f"pulse {n}")
+        self.fades = fade_in_time, fade_out_time
 
 
 def text(words):
@@ -55,6 +56,7 @@ class GeminiTest(unittest.TestCase):
         self.led = FakeLed()
         self.said = []
         self.light = tools.Light(self.led)
+        self.addCleanup(self.light.stop_signal)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.volume_file = Path(folder.name) / "voice" / "volume"
@@ -88,7 +90,7 @@ class GeminiTest(unittest.TestCase):
         self.tools.reader.latest.assert_called_with(10, "todo", None)
         self.tools.reader.latest.return_value = [post("todo", "Milk")]
         self.assertEqual(self.tools.call("read_items", {"kind": "todo", "sender": "sparky 2"}), "The latest to-do from sparky 2: Milk.")
-        with mock.patch("discord_webhook.socket.gethostname", return_value="sparky"):
+        with mock.patch("whoami.socket.gethostname", return_value="sparky"):
             self.assertEqual(self.tools.call("read_items", {"sender": "this device"}), "The latest post from sparky: To-do: Milk.")
         self.tools.reader.latest.assert_called_with(3, None, "sparky")
         self.tools.reader.latest.return_value = []
@@ -161,6 +163,18 @@ class GeminiTest(unittest.TestCase):
         self.light.idle()
         self.assertEqual(self.led.log[-1], "off")
 
+    def test_breathing_is_slower_than_pulsing(self):
+        fades = {}
+        for breathe in (False, True):
+            for times in (None, 2):
+                said = self.tools.pulse_led(times, breathe)
+                self.assertIn("breath" if breathe else "puls", said)
+                if times is None:
+                    self.light.idle()
+                fades[breathe, times] = self.led.fades
+        self.assertEqual((fades[False, None], fades[True, None]), (fades[False, 2], fades[True, 2]))
+        self.assertGreater(fades[True, 2], fades[False, 2])
+
     def test_counted_pulses_leave_the_light_as_it_was(self):
         self.assertEqual(self.ask("pulse twice", call("pulse_led", times=2)), "I pulsed the light 2 times.")
         self.assertIn("pulse 2", self.led.log)
@@ -193,14 +207,13 @@ class GeminiTest(unittest.TestCase):
 
     def test_bad_arguments_never_reach_the_hardware(self):
         for bad in (call("flash_led", times=5000), call("flash_led", times="3"), call("flash_led", times=2.5),
-                    call("flash_led", times=True), call("pulse_led", times=99), call("flash_led"), call("flash_led", times=1, x=1),
+                    call("flash_led", times=True), call("pulse_led", times=99), call("pulse_led", breathe="yes"), call("flash_led"), call("flash_led", times=1, x=1),
                     call("set_led", on="yes"), call("set_timer", seconds=-5),
                     call("get_date_time", wanted="x"), call("_finish", timer=1), call("announce", text="x"), call("rm")):
             self.ask("x", bad, text("I can't."))
             response = self.sent[-1]["contents"][-1]["parts"][0]["functionResponse"]["response"]
             self.assertIn("error", response)
-        # "pulse None" is only the working light, between requests to Google.
-        self.assertEqual((set(self.led.log), self.said, self.light.user_state), ({"pulse None"}, [], "off"))
+        self.assertEqual((set(self.led.log), self.said, self.light.user_state), (set(), [], "off"))
 
     def test_endless_tool_calls_stop(self):
         with self.assertRaises(assistant.SpokenError):
@@ -277,23 +290,39 @@ class GeminiTest(unittest.TestCase):
         for bad in ({"text": " "}, {"text": "x", "seconds": 0}, {"text": "x", "seconds": "soon"}):
             self.assertRaises(ValueError, self.tools.set_reminder, **bad)
 
+    def test_blinks_are_soft(self):
+        for blinks in (1, 2, 3):
+            values = [value for value, _ in tools.blink_group(blinks)]
+            self.assertEqual((values.count(1), values[-1]), (blinks, 0))
+            self.assertLess(max(abs(b - a) for a, b in zip([0, *values], values)), 0.4)  # no sudden jump
+
+    def test_each_signal_has_its_own_number_of_blinks(self):
+        for signal, blinks in ((self.light.listening, 1), (self.light.working, 2), (self.light.waiting, 3)):
+            with mock.patch("tools.blink_group", return_value=[(blinks, 0.001)]) as group:
+                signal()
+                for _ in range(200):
+                    if self.led.value == blinks:
+                        break
+                    REAL_SLEEP(0.005)
+                group.assert_called_once_with(blinks)
+            self.assertEqual(self.led.value, blinks)
+            thread = self.light.signalling[0]
+            self.light.idle()
+            self.assertFalse(thread.is_alive())
+            self.assertIsNone(self.light.signalling)
+        self.assertEqual(self.led.log, ["off"] * 3)
+
     def test_light_shows_when_google_is_asked(self):
-        seen = []
+        order = []
+        with mock.patch.object(self.light, "signal", side_effect=order.append):
+            assistant.Assistant(self.tools, gemini.Gemini(key="k", send=lambda *_: order.append("asked") or {
+                "candidates": [{"content": text("ok")}]}))("hello")
+        self.assertEqual(order, [3, "asked", 2])
 
-        def send(_key, _body):
-            for _ in range(50):
-                seen.append(self.led.value)
-                REAL_SLEEP(0.01)
-            return {"candidates": [{"content": text("ok")}]}
-        assistant.Assistant(self.tools, gemini.Gemini(key="k", send=send))("hello")
-        self.assertEqual(sum(b > a for a, b in zip(seen, seen[1:])) + (seen[0] == 1), 2)  # a double blink
-        self.assertIsNone(self.light.asking)
-        self.assertEqual(self.led.log[-1], "pulse None")
-
-    def test_light_stops_asking_when_google_fails(self):
-        with self.assertRaises(assistant.SpokenError):
+    def test_light_stops_waiting_when_google_fails(self):
+        with mock.patch.object(self.light, "working") as working, self.assertRaises(assistant.SpokenError):
             self.ask("a", assistant.SpokenError("down"))
-        self.assertIsNone(self.light.asking)
+        working.assert_called_once()
 
     def test_every_declared_tool_exists(self):
         for declared in tools.DECLARATIONS:

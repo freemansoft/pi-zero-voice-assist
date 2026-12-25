@@ -18,6 +18,7 @@ from pathlib import Path
 import discord_webhook
 from net import Connection
 from outbox import FOLDER, KINDS
+from whoami import NUMBERS
 
 TOKEN_FILE = FOLDER / "discord-bot"
 HOST = "discord.com"
@@ -30,8 +31,6 @@ WRITTEN = (0, 19)  # posts and replies, not notices such as "Sam joined"
 DONE = {"✅", "☑", "✔"}
 READ_CONTENT = 1 << 18 | 1 << 19  # the bot has the Message Content Intent
 VIEW_AND_READ_HISTORY = 1 << 10 | 1 << 16
-# How the number at the end of a name such as sparky2 can be heard.
-NUMBERS = {"one": "1", "two": "2", "to": "2", "too": "2", "do": "2", "three": "3", "four": "4", "for": "4", "five": "5"}
 
 
 class Problem(Exception):

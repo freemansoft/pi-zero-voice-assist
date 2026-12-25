@@ -22,6 +22,7 @@ import sys
 import time
 import unicodedata
 
+import whoami
 from tools import DECLARATIONS, PRIVATE
 
 MAX_ROUNDS = 4  # requests per question, so that a confused model cannot loop
@@ -38,7 +39,7 @@ MORE_THAN_A_COMMAND = re.compile(
 # "Can you turn the light on?" is a plain command, not a question.
 POLITE = re.compile(r"^\W*(?:can|could|will|would) you\b(.*?)\??\s*$", re.IGNORECASE)
 
-INSTRUCTIONS = """You are Sparky, a voice assistant on a small device with one light.
+INSTRUCTIONS = f"""You are {whoami.SPOKEN}, a voice assistant on a small device with one light.
 Your reply is spoken aloud, so use one or two short, plain sentences with no
 markdown, lists, symbols or emoji. Answer only what was asked.
 The user's words come from speech recognition and may contain mistakes. Work out

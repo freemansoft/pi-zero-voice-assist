@@ -22,15 +22,27 @@ import discord_webhook
 import outbox
 import volume
 import weather
+import whoami
 import wikipedia
 
 MAX_FLASHES = 10
 MAX_PULSES = 5
-PULSE_FADE_S = 1.2  # each way, so a breath takes twice this
+PULSE_FADE_S, BREATHE_FADE_S = 1.2, 2.5  # each way, so a whole pulse or breath takes twice this
+# The signals: the fade each way, the time off after a blink, and the time off after a group.
+BLINK_FADE_S, BLINK_GAP_S, BLINK_PAUSE_S = 0.12, 0.1, 0.6
+FADE_STEPS = 6
 MAX_TIMER_S = 24 * 60 * 60
 MAX_TIMERS = 10
 MAX_READ, NORMAL_READ = 10, 3  # posts
 THIS_DEVICE = {"you", "yourself", "here", "this device", "this one", "this pi"}
+
+
+def blink_group(blinks: int) -> list[tuple[float, float]]:
+    """Soft blinks and the pause after them, as (brightness, seconds) steps."""
+    # Squared, because eyes notice a change more when the light is dim.
+    up = [(step / FADE_STEPS) ** 2 for step in range(1, FADE_STEPS + 1)]
+    blink = [(value, BLINK_FADE_S / FADE_STEPS) for value in up + up[-2::-1]]
+    return [*(blink + [(0, BLINK_GAP_S)]) * (blinks - 1), *blink, (0, BLINK_PAUSE_S)]
 
 
 class Light:
@@ -42,61 +54,65 @@ class Light:
     def __init__(self, led):
         """led is a gpiozero PWMLED, which can fade as well as switch."""
         self.led = led
-        self.user_state = "off"  # or "on" or "pulse"
-        self.asking = None  # the thread for waiting(), and what stops it
+        self.user_state = "off"  # or "on", "pulse" or "breathe"
+        self.signalling = None  # the thread for signal(), and what stops it
 
     def listening(self):
-        self.stop_asking()
-        self.led.on()
+        self.signal(1)
 
     def working(self):
-        """A quicker breath than the one the user can ask for."""
-        self.stop_asking()
-        self.led.pulse(fade_in_time=0.4, fade_out_time=0.4)
+        self.signal(2)
 
     def waiting(self):
-        """A quick double blink, for as long as a request is out."""
-        self.stop_asking()
+        """For as long as a request to a service is out."""
+        self.signal(3)
+
+    def signal(self, blinks: int):
+        """Groups of quick, soft blinks, until the next signal. The user can't ask for those."""
+        self.stop_signal()
         stop = threading.Event()
+        group = blink_group(blinks)
 
         def run():
             while True:
-                for value, wait in ((1, 0.08), (0, 0.12), (1, 0.08), (0, 0.5)):
+                for value, wait in group:
                     self.led.value = value
                     if stop.wait(wait):
                         return
         thread = threading.Thread(target=run, daemon=True)
-        self.asking = thread, stop
+        self.signalling = thread, stop
         thread.start()
 
-    def stop_asking(self):
-        if self.asking:
-            thread, stop = self.asking
-            self.asking = None
+    def stop_signal(self):
+        if self.signalling:
+            thread, stop = self.signalling
+            self.signalling = None
             stop.set()
             thread.join()
 
     def idle(self):
-        self.stop_asking()
+        self.stop_signal()
         if self.user_state == "on":
             self.led.on()
-        elif self.user_state == "pulse":
-            self.led.pulse(fade_in_time=PULSE_FADE_S, fade_out_time=PULSE_FADE_S)
+        elif self.user_state in ("pulse", "breathe"):
+            fade = BREATHE_FADE_S if self.user_state == "breathe" else PULSE_FADE_S
+            self.led.pulse(fade_in_time=fade, fade_out_time=fade)
         else:
             self.led.off()
 
     def flash(self, times: int):
-        """Sharp on and off, with a pause first, to look different from working()."""
-        self.stop_asking()
+        """Sharp on and off, with a pause first, to look different from the signals."""
+        self.stop_signal()
         self.led.off()
         time.sleep(0.5)
         self.led.blink(on_time=0.35, off_time=0.35, n=times, background=False)
 
-    def pulse(self, times: int):
-        self.stop_asking()
+    def pulse(self, times: int, breathe=False):
+        fade = BREATHE_FADE_S if breathe else PULSE_FADE_S
+        self.stop_signal()
         self.led.off()
         time.sleep(0.3)
-        self.led.pulse(fade_in_time=PULSE_FADE_S, fade_out_time=PULSE_FADE_S, n=times, background=False)
+        self.led.pulse(fade_in_time=fade, fade_out_time=fade, n=times, background=False)
 
 
 STATUS = ["temperature", "memory", "storage", "uptime", "all"]
@@ -112,11 +128,12 @@ DECLARATIONS = [
                     "properties": {"times": {"type": "integer",
                                              "description": f"1 to {MAX_FLASHES}"}}}},
     {"name": "pulse_led",
-     "description": "Make the light on this device breathe: fade smoothly up and down. "
+     "description": "Make the light on this device pulse, or breathe, which is slower: fade smoothly up and down. "
                     "Leave out times to keep it going until the light is turned on or off.",
      "parameters": {"type": "object",
                     "properties": {"times": {"type": "integer",
-                                             "description": f"1 to {MAX_PULSES} breaths"}}}},
+                                             "description": f"1 to {MAX_PULSES}"},
+                                   "breathe": {"type": "boolean", "description": "True to breathe, not pulse"}}}},
     {"name": "set_volume",
      "description": "Change how loud this device speaks. Give either percent or change, not both.",
      "parameters": {"type": "object",
@@ -179,7 +196,7 @@ DECLARATIONS = [
                                    "kind": {"type": "string", "enum": outbox.KINDS,
                                             "description": "Leave out for every kind"},
                                    "sender": {"type": "string",
-                                              "description": "The device or person that posted them, such as sparky2, or "
+                                              "description": "The device or person that posted them, such as kitchen, or "
                                                              "this device. Leave out unless the user named one; 'my' "
                                                              "means everyone's."}}}},
     {"name": "set_reminder",
@@ -252,7 +269,7 @@ class Tools:
             if not discord_reader.name_key(sender):
                 raise ValueError("sender must be a name")
             if sender.lower() in THIS_DEVICE:
-                sender = discord_webhook.device_name()
+                sender = whoami.device_name()
         try:
             posts = self.reader.latest(count, kind, sender)
         except discord_reader.Problem as problem:
@@ -280,13 +297,15 @@ class Tools:
         self.light.flash(times)
         return f"I flashed the light {times} time{'' if times == 1 else 's'}."
 
-    def pulse_led(self, times=None):
+    def pulse_led(self, times=None, breathe=False):
+        if not isinstance(breathe, bool):
+            raise ValueError("breathe must be true or false")
         if times is None:
-            self.light.user_state = "pulse"  # starts when the loop calls idle()
-            return "The light is pulsing."
+            self.light.user_state = "breathe" if breathe else "pulse"  # starts when the loop calls idle()
+            return f"The light is {'breathing' if breathe else 'pulsing'}."
         times = whole_number(times, "times", 1, MAX_PULSES)
-        self.light.pulse(times)
-        return f"I pulsed the light {times} time{'' if times == 1 else 's'}."
+        self.light.pulse(times, breathe)
+        return f"I {'breathed' if breathe else 'pulsed'} the light {times} time{'' if times == 1 else 's'}."
 
     def set_volume(self, percent=None, change=None):
         if (percent is None) == (change is None):

@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md)
 
-These four requests show what costs time. The [timings](../README.md#how-long-answers-take)
-come from the same tests. The examples use Gemini. An [OpenAI-style service](openai.md) takes
+These four requests show what costs time. Each was timed once, so expect small differences from
+[the README's timings](../README.md#how-long-answers-take). The examples use Gemini. An [OpenAI-style service](openai.md) takes
 the same steps, in its own format.
 
 ## A simple request: "What day is today?"
@@ -46,16 +46,18 @@ sequenceDiagram
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", or press the button
-    Voice->>LED: on (listening)
+    Voice->>LED: single blinks (listening)
     You->>Voice: Speak, then stop or release
-    Voice->>LED: quick breathing (working)
+    Voice->>LED: double blinks (working)
     Voice->>Voice: boost() the quiet recording
     Voice->>Whisper: POST /inference (WAV)
     Whisper-->>Voice: "Give me three flashes."
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
+    Gem->>LED: triple blinks (waiting)
     Gem->>API: POST generateContent: text, history,<br/>instructions, tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
+    Gem->>LED: double blinks (working)
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)
     Tools->>LED: Light.flash(3): off, then blink 3 times
@@ -63,7 +65,7 @@ sequenceDiagram
     Note over Gem,API: This sentence can be spoken as it is,<br/>so no second request is needed
     Gem-->>Voice: "I flashed the light 3 times."
     Voice->>LED: back to how you left it
-    Voice->>You: RHVoice and aplay speak the reply
+    Voice->>You: speech.py speaks the reply
 ```
 
 This is sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
@@ -160,12 +162,13 @@ sequenceDiagram
     Gem->>API: 1st trip: text, history, tool descriptions
     API-->>Gem: functionCall set_led, on = false
     Gem->>Tools: call("set_led", {"on": false})
-    Tools->>LED: off, once the reply is ready
+    Note over Tools: Only remembers "off" for now
     Tools-->>Gem: "The light is off."
     Note over Gem: needs_more() finds "and" and "tell": ask again
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
+    Gem->>LED: off, now that the reply is ready
     Gem->>You: The reply is spoken (after 1.2 s)
 ```
 
-[Gemini](gemini.md#when-google-is-slow-or-busy) shows what happens when Google is slow.
+[Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.

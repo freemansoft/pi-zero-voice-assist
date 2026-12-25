@@ -12,6 +12,8 @@ import sys
 
 from about import setup
 from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
+import whoami
+from phrases import PHRASES
 from assistant import SpokenError, speakable
 from tools import THIS_DEVICE
 from weather import WEEKDAYS
@@ -159,7 +161,10 @@ def tidy_words(text: str) -> str:
 
 
 def without_politeness(text: str) -> str:
-    text = re.sub(r"^\W*(?:(?:hey |hi |he )?(?:jarvis|sparky)\b\W*)?", "", text, flags=re.IGNORECASE)
+    # With the button, people may still say a wake phrase.
+    for phrase in PHRASES.values():
+        text = phrase.remove_from(text)
+    text = re.sub(rf"^\W*(?:(?:hey |hi |he )?(?:{whoami.PATTERN})\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^tell me (?=what|how)", "", text, flags=re.IGNORECASE)
@@ -177,7 +182,9 @@ def compile_phrase(phrase: str) -> re.Pattern:
     count = 0
     result = ""
     for token in re.findall(r"\{\w+\}|[\[\]()|]|[^\s\[\]()|{}]+", phrase):
-        if token[0] == "{":
+        if token == "{name}":
+            result += f"(?:{whoami.PATTERN}){space}"
+        elif token[0] == "{":
             count += 1  # a slot can be used twice, but a group name cannot
             result += f"(?P<{token[1:-1]}_{count}>{SLOTS[token[1:-1]][0]}){space}"
         else:

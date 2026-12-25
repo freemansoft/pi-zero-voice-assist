@@ -7,7 +7,8 @@ Say the wake phrase ("Hey Jarvis" unless you choose another) or tap the button, 
 then your request. Or hold the button while you speak. The speech is transcribed on
 the Pi, sent to a destination, and the reply is spoken.
 
-LED: on = listening, breathing = working. Otherwise it is as the user asked, or off.
+LED: single blinks = listening, double = working, triple = waiting for the AI service.
+Otherwise it is as the user asked, or off.
 """
 import argparse
 import array
@@ -28,7 +29,7 @@ from pathlib import Path
 
 import speech
 from about import Request, setup
-from destinations import DESTINATIONS
+from destinations import DESTINATIONS, without_local
 from assistant import SpokenError
 from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
 from moonshine import Moonshine, size_mb
@@ -339,6 +340,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--destination", choices=sorted(DESTINATIONS), default="gemini",
                         help="where to send what the Pi can't answer; local is nowhere")
+    parser.add_argument("--no-local", action="store_true",
+                        help="send everything to the AI service, even what the Pi can answer by itself")
     parser.add_argument("--wav", nargs="+", metavar="FILE",
                         help="answer these 16 kHz mono files instead of using the button")
     parser.add_argument("--text", nargs="+", metavar="WORDS",
@@ -354,6 +357,8 @@ def main() -> int:
                         help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
     waking.add_argument("--no-wake-word", action="store_true", help="only listen after a tap, or while the button is held")
     args = parser.parse_args()
+    if args.no_local and args.destination == "local":
+        parser.error("--no-local needs an AI service, so it can't be used with --destination local")
 
     # Turn a service stop or a dropped SSH session into a normal exit, so that
     # whisper-server is stopped too.
@@ -364,6 +369,8 @@ def main() -> int:
     light = Light(PWMLED(LED_PIN))
     tools = Tools(light, announce, speech.volume)
     destination = DESTINATIONS[args.destination](tools)
+    if args.no_local:
+        destination = without_local(destination)
     if args.text:
         for text in args.text:
             print(f"\nAsked: {text}", flush=True)

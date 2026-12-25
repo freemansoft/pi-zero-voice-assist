@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md#what-stays-on-the-pi)
 
-The Pi handles these requests itself. **Anything else goes to the AI service,** which often
-understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
+The Pi handles these requests itself. **Anything else goes to the AI service,** if you use one. It
+often understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
 
 ## How to read it
@@ -17,7 +17,7 @@ understands other wordings. This page is made from `voice/commands.py`, so chang
 
 These work everywhere, so they are not listed:
 
-- **"Hey Jarvis", "please", "can you", "thanks"** and similar words are ignored.
+- **A wake phrase, "please", "can you", "thanks"** and similar words are ignored.
 - **"What's"** is the same as "what is", and **"ten"** is the same as "10".
 - **Two requests** can go together: "Turn the light on and set the volume to 50".
 
@@ -26,10 +26,13 @@ After some answers, a short follow-up works too:
 | After | Say |
 |---|---|
 | The weather | "And tomorrow?" or "What about in Paris?" |
-| Any of these | "Again", "Do it again" or "Once more" |
+| Any request on this page | "Again", "Do it again" or "Once more" |
 | A reminder with a date | "Yes" or "Add it", to put it on your list |
 
-## Light
+## Button light
+
+**The assistant uses this light too.** During each request, it [blinks to show what it is
+doing](../README.md). Afterwards, the light goes back to how you left it.
 
 | For example | Every way |
 |---|---|
@@ -39,10 +42,12 @@ After some answers, a short follow-up works too:
 | Turn the light off | `(turn / switch / put) {light} off` |
 | Turn off the light | `(turn / switch / put) off {light}` |
 | The light off | `{light} off` |
-| Stop pulsing | `stop (pulsing / flashing) [{light}]` |
+| Stop pulsing | `stop (pulsing / breathing / flashing) [{light}]` |
 | Flash the light 3 times | `(flash / blink) {light} <times>` |
 | Pulse the light | `pulse {light} [<times>]` |
-| Make the light pulse | `make {light} (pulse / breathe)` |
+| Make the light pulse | `make {light} pulse [<times>]` |
+| Breathe the light | `breathe {light} [<times>]` |
+| Make the light breathe | `make {light} breathe [<times>]` |
 
 ## Volume
 
@@ -124,8 +129,8 @@ After some answers, a short follow-up works too:
 | What is your voice? | `what is your [current] voice [called]` |
 | Describe your voice | `(describe / tell me about) your [current] voice` |
 | What voice model are you using? | `(what / which) (voice / speaking / text to speech) (model / engine / software) ({using} / do you use)` |
-| What Gemini model are you using? | `(what / which) (gemini / google / ai / language / cloud) (model / models) ({using} / do you use)` |
-| What is your Gemini model? | `{about} (gemini / google / ai / language / cloud) (model / models)` |
+| What AI model are you using? | `(what / which) (ai / language / cloud / {service}) (model / models) ({using} / do you use)` |
+| What is your AI model? | `{about} (ai / language / cloud / {service}) (model / models)` |
 | What is your wake word? | `{about} wake (word / phrase)` |
 | What wake word are you using? | `(what / which) wake (word / phrase) ({using} / do you use)` |
 | What do I say to wake you? | `what do i say to wake you [up]` |
@@ -226,7 +231,7 @@ After some answers, a short follow-up works too:
 | Read my list | `read [me / out] [me] {list} {by}` |
 | Read the last 3 items on my list | `{read} [the / my] {latest} <count> (items / things) (on / in / from) {list} {by}` |
 | What did I last post? | `what did i ({latest} / just) post [on / in / to] [discord]` |
-| What did sparky2 last post? | `what did <sender> ({latest} / just) post [on / in / to] [discord]` |
+| What did Sam last post? | `what did <sender> ({latest} / just) post [on / in / to] [discord]` |
 | Any messages? | `any [new] messages {by}` |
 
 ## What it heard and said
@@ -272,10 +277,10 @@ After some answers, a short follow-up works too:
 | How does Wikipedia work here? | `how does {wikipedia} work (here / on this device)` |
 | What can I look up on Wikipedia? | `what can (i / you) (look up / ask) (on / in / from) {wikipedia}` |
 | Can I use Wikipedia? | `can (i / you) (use / search / look things up on / look up things on / look stuff up on) {wikipedia}` |
-| What commands stay local? | `(what / which) (commands / requests / questions / things) (stay / are / are kept) (local / private / on sparky / on the device / here)` |
-| What stays local? | `what stays (local / private / on sparky / on the device / here)` |
-| What commands do not go to Google? | `(what / which) (commands / requests / questions / things) (do not / never) (go to / leave / use) (google / gemini / sparky / the device)` |
-| What can you do without Google? | `what can you do without (google / gemini / the internet)` |
+| What commands stay local? | `(what / which) (commands / requests / questions / things) (stay / are / are kept) (local / private / on <name> / on the device / here)` |
+| What stays local? | `what stays (local / private / on <name> / on the device / here)` |
+| What commands do not go to Gemini? | `(what / which) (commands / requests / questions / things) (do not / never) (go to / leave / use) ({service} / <name> / the device)` |
+| What can you do without the internet? | `what can you do without (the internet / {service})` |
 | What can you do locally? | `what can you (do / handle) (locally / privately / yourself / by yourself)` |
 | What commands can you do locally? | `(what / which) (commands / requests / questions / things) can you (do / handle) (locally / privately / yourself)` |
 
@@ -283,10 +288,10 @@ After some answers, a short follow-up works too:
 
 | Name | Stands for |
 |---|---|
-| `{light}` | `[the / your / my] [button] (light / lights / led)` |
+| `{light}` | `[the / your / my] [button / button's / buttons] (light / lights / led)` |
 | `{volume}` | `[the / your] volume` |
 | `{timer}` | `[all] [of] [the / my] (timer / timers)` |
-| `{using}` | `(are you / is sparky) (using / running)` |
+| `{using}` | `(are you / is <name>) (using / running)` |
 | `{about}` | `(what (is / are) / describe / tell me about / tell me) (your / the) [current]` |
 | `{where}` | `(outside / here / at home / at my (home / house) / in <place>)` |
 | `{day}` | `[for] <when>` |
@@ -300,6 +305,7 @@ After some answers, a short follow-up works too:
 | `{look_up}` | `(look up / lookup / look-up)` |
 | `{facts}` | `([some / the / any / more] (information / info / facts / details / article / page / entry) (about / on / for / of) / about)` |
 | `{wikipedia}` | `(wikipedia / wiki pedia / wikipedia's)` |
+| `{service}` | `(gemini / google / groq / grok / grock)` |
 | `{asked}` | `(say / say to you / ask / ask you / ask for / tell you / request)` |
 | `{request}` | `(request / requests / question / questions / command / thing i said)` |
 | `{repeat}` | `(repeat / read back / play back / playback / say / tell me)` |
@@ -315,8 +321,9 @@ After some answers, a short follow-up works too:
 | `<label>` | One word | pasta |
 | `<when>` | "Now", "today", "tomorrow" or a weekday | tomorrow |
 | `<place>` | A town | Paris |
-| `<sender>` | A device or person | sparky2 |
+| `<sender>` | A device or person | Sam |
 | `<text>` | Your own words | call Sam |
+| `<name>` | The Pi's hostname, which is the assistant's name | kitchen |
 | `<topic>` | The name of a person, place or thing | Ada Lovelace |
 | `<task>` | Your own words, with no time in them | check the oven |
 | `<after>` | A length of time | 20 minutes |

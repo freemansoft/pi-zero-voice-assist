@@ -3,24 +3,26 @@
 A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1.
 
 1. Say **"Hey Jarvis"**, or **tap the button**.
-2. Wait for the light, then ask. It notices when you stop.
+2. Wait for the button's light to blink, then ask. It notices when you stop.
 
 You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
 
-**To stop sparky,** tap the button while it is listening, thinking or speaking. Tap again to
+**To stop the assistant,** tap the button while it is listening, thinking or speaking. Tap again to
 ask something else.
 
 The Pi turns your speech into text with Whisper. It answers
 [simple requests](#what-stays-on-the-pi) itself. An AI service answers the rest, from the text
 only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs/openai.md).
 
-| Light | Means |
+| Button light | Means |
 |---|---|
-| On | Listening to your request |
-| Breathing | Working, on the Pi |
-| Quick double blinks | **Waiting for the AI service**, so the text of your request has been sent |
-| On, off or slowly pulsing | Idle, as you last asked |
+| Single blinks | Listening to your request |
+| Double blinks | Working, on the Pi |
+| Triple blinks | **Waiting for the AI service**, so the text of your request has been sent |
+| On, off, pulsing or breathing | Idle, as you last asked |
+
+You can [control this light too](docs/local-requests.md#button-light). The assistant takes it over during each request.
 
 **Contents:** [Tools](#tools) · [What stays on the Pi](#what-stays-on-the-pi) ·
 [How it fits together](#how-it-fits-together) · [Set up](#set-up) · [Run](#run) ·
@@ -33,19 +35,19 @@ only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs
 [Fitting Piper into memory](docs/piper-memory.md) ·
 [Example tools for hardware you add](docs/hardware-tools.md) ·
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
-[Other destinations](docs/destinations.md) ·
-[Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Set up Discord](docs/setup-discord.md) ·
+[Destinations](docs/destinations.md) ·
+[Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
 [What you can say without an AI service](docs/local-requests.md)
 
 ## Tools
 
-You don't need exact words. The AI service works out what you mean if the Pi can't.
+A tool is one thing that the Pi can do. You don't need exact words. The AI service works out what you mean if the Pi can't.
 
 | Tool | Does | Arguments | Say, for example |
 |---|---|---|---|
-| `set_led` | Turns the light on or off, and leaves it that way | `on`: true or false | "Turn the light on" |
-| `flash_led` | Flashes the light sharply | `times`: 1 to 10 | "Flash the light three times" |
-| `pulse_led` | Fades the light up and down | `times`: 1 to 5, or none to keep going. Turning the light on or off stops it | "Pulse the light" |
+| `set_led` | Turns the button light on or off, and leaves it that way | `on`: true or false | "Turn the light on" |
+| `flash_led` | Flashes the button light sharply | `times`: 1 to 10 | "Flash the light three times" |
+| `pulse_led` | Fades the button light up and down | `times`: 1 to 5, or none to keep going. Turning the light on or off stops it<br>`breathe`: true for a slower fade | "Pulse the light", "Make the light breathe" |
 | `set_volume` | Changes how loud it speaks, and remembers it | `percent`: 10 to 100 (40 is normal)<br>or `change`: up or down, by 15 | "Turn the volume up" |
 | `get_volume` | Says how loud it is set to speak | None | "What's the volume?" |
 | `set_timer` | Starts a timer, announced aloud when it ends | `seconds`: 1 to 86400 (a day)<br>`label`: optional name | "Set a pasta timer for ten minutes" |
@@ -74,7 +76,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 
 | Request | For example | What is sent |
 |---|---|---|
-| Light | "Turn the light on", "Flash the light twice" | Nothing |
+| Button light | "Turn the light on", "Flash the light twice" | Nothing |
 | Volume | "Louder", "Set the volume to 50" | Nothing |
 | Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
 | Time and date | "What time is it?", "What day is today?" | Nothing |
@@ -90,10 +92,10 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to the AI service** |
 
 - **Your voice** is never sent, only text.
-- **With an [OpenAI-style service](docs/openai.md),** the text goes there, and not to Google.
+- **The text goes to one AI service,** the one that you [chose](docs/destinations.md).
 - **The microphone** is always on for the wake phrase. That audio is never saved.
 - **The log** stays on the Pi. It includes the text of your requests.
-- **Google** may use text from the free tier to improve its products. People may review it.
+- **With Gemini,** Google may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
 - **Follow-ups** work too, such as "And tomorrow?" after the weather.
 - **The AI service doesn't know** about requests that the Pi handled.
@@ -101,11 +103,12 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 
 ### Local-only mode
 
-Sparky works without an AI service. It handles simple requests, and says that it can't do the
-rest. Nothing goes to Google, or to any other AI service. There are two ways to use it:
+The assistant works without an AI service. It handles simple requests, and says that it can't do the
+rest. Nothing goes to an AI service. There are two ways to use it:
 
-- **Without a key.** Skip step 5 of the [set-up](#set-up). To switch to Gemini later,
-  [save a key](docs/gemini.md#set-it-up). Then [install the service again](#start-at-boot), and choose Gemini.
+- **Without a key.** Skip step 5 of the [set-up](#set-up). To add an AI service later,
+  set up [Gemini](docs/gemini.md#set-it-up) or [another](docs/openai.md#set-it-up). Then
+  [install the service again](#start-at-boot), and choose it.
 - **By choice.** [Install the service again](#start-at-boot), and choose None.
 
 Some things need an AI service, such as the time in Tokyo. So do "Remind me at 5 PM" and most
@@ -124,22 +127,21 @@ Use this to tell a mishearing from a poor answer:
 
 It only remembers the last request, and forgets it at a restart. The
 [log](#now-that-it-is-a-service) has older ones. This doesn't work with
-`--destination gemini-only`.
+`--no-local`.
 
 ### Never mind
 
-If you wake sparky by mistake, say "Never mind" or "Cancel that". The light goes out, and
-sparky says nothing. "Forget it" and "Stop" work too.
+If you wake the assistant by mistake, say "Never mind" or "Cancel that". The light stops blinking,
+and the assistant says nothing. "Forget it" and "Stop" work too.
 
 - **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
 - **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
-- **Saying nothing** works too. Sparky gives up after 4 seconds.
-- **A tap of the button** cancels at any time. While sparky listens, nothing you said is used.
-- **Once sparky is thinking or speaking,** it can't hear you, so tap the button. It may already
+- **Saying nothing** works too. The assistant gives up after 4 seconds.
+- **A tap of the button** cancels at any time. While the assistant listens, nothing you said is used.
+- **Once the assistant is thinking or speaking,** it can't hear you, so tap the button. It may already
   have done what you asked.
 - **A reminder** that you cut off in its first moments is said once more.
-- **This is handled on the Pi,** so it doesn't work with `--destination gemini-only`. The
-  button still does.
+- **This is handled on the Pi,** so it doesn't work with `--no-local`. The button still does.
 
 ### Ask about its setup
 
@@ -172,13 +174,13 @@ The wording is in `voice/commands.py`. The top of the file explains the brackets
 4. Run `python3 -m unittest discover tests`.
 5. Run `scripts/deploy.sh --restart zap@sparky`.
 
-Use `--destination gemini-only` to send everything to Gemini instead.
+Use [`--no-local`](docs/destinations.md#skip-the-pi) to send everything to the AI service instead.
 
 ## How it fits together
 
 ### Answering a request
 
-Everything is on the Pi except the two shaded boxes. The Mac is not needed, unless your AI
+Everything is on the Pi except the three shaded boxes. The Mac is not needed, unless your AI
 model runs on it.
 
 ```mermaid
@@ -189,8 +191,9 @@ flowchart TB
     local{"Simple request?<br/>local.py, commands.py"}
     gem["Ask the AI service<br/>assistant.py, with gemini.py<br/>or openai_style.py"]
     api["Gemini, or an<br/>OpenAI-style service"]
-    tools["Do it<br/>tools.py, weather.py"]
+    tools["Do it<br/>tools.py, weather.py,<br/>wikipedia.py"]
     discord["Discord"]
+    lookups["Open-Meteo<br/>and Wikipedia"]
     speech["Text to speech<br/>speech.py"]
     out(["Speaker"])
     you -->|"a press or the wake phrase, then your voice"| ears
@@ -203,10 +206,11 @@ flowchart TB
     gem -->|"tool to use"| tools
     gem -->|"answer"| speech
     tools <-->|"items to post,<br/>posts to read"| discord
+    tools <-->|"place or topic,<br/>forecast or article"| lookups
     tools -->|"result in words"| speech
-    speech -->|"sparky's voice"| out
+    speech -->|"the reply"| out
     classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
-    class api,discord cloud
+    class api,discord,lookups cloud
 ```
 
 The diagram leaves out a few things:
@@ -214,8 +218,6 @@ The diagram leaves out a few things:
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
   [Moonshine](#moonshine) runs inside it instead.
 - **Some results** go back to the AI service to be put into words.
-- **The weather tool** sends the place to Open-Meteo.
-- **The Wikipedia tool** sends the topic to Wikipedia.
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
 
@@ -231,17 +233,20 @@ flowchart TB
     subgraph web["Downloads"]
         github["GitHub<br/>whisper.cpp source"]
         files["PyPI, Hugging Face and GitHub<br/>Python packages, Whisper and<br/>Moonshine models, Piper voice"]
+        debian["Debian<br/>apt packages and<br/>container image"]
     end
     subgraph mac["Mac"]
         repo["This repository"]
-        subgraph colima["Colima: arm64 Linux VM with Docker"]
+        subgraph colima["Colima (Docker, arm64)"]
             container["debian:trixie container<br/>git, cmake, g++"]
         end
         build["build/pi<br/>whisper-server, whisper-cli,<br/>whisper-bench"]
         deploy["scripts/deploy.sh"]
         packages["scripts/install-packages.sh"]
     end
-    subgraph pi["sparky: Raspberry Pi Zero 2 W"]
+    subgraph pi["The Pi"]
+        setup["setup-pi.sh<br/>sound card, apt packages"]
+        service["install-service.sh"]
         folder["~/voice<br/>programs, binaries, models<br/>and Python environment"]
         systemd["systemd<br/>voice.service"]
         running["voice_loop.py"]
@@ -254,7 +259,10 @@ flowchart TB
     deploy -->|"rsync over SSH, after each change"| folder
     files -->|"downloads"| packages
     packages -->|"rsync over SSH, once"| folder
-    folder -->|"code to run"| systemd
+    folder -->|"run once, with sudo"| service
+    service -->|"writes voice.service"| systemd
+    debian --> setup
+    debian --> container
     systemd -->|"starts at boot, and after a crash"| running
 ```
 
@@ -263,7 +271,7 @@ flowchart TB
 You need:
 
 - **A card** with 64-bit Raspberry Pi OS Lite (trixie). In Raspberry Pi Imager, set the
-  host name, user, Wi-Fi and time zone. Turn on SSH too.
+  host name, user, Wi-Fi and time zone. Turn on SSH too. The assistant goes by the host name.
 - **A Mac** or similar, with `ssh`, `rsync`, `curl` and Python 3 with `pip`.
 - **Docker** for arm64 on that computer, such as Colima on Apple silicon.
 - **A Gemini key** from [AI Studio](https://aistudio.google.com/apikey). Leave billing off
@@ -316,7 +324,7 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 ssh-copy-id zap@sparky
 ```
 
-Install packages, turn on the HAT, turn off the default audio, and reboot:
+Install the packages and turn on the HAT. Then turn off the default audio, and reboot:
 
 ```bash
 scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"
@@ -330,7 +338,8 @@ scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh 
 ssh -t zap@sparky "voice/venv/bin/python voice/voice_loop.py"
 ```
 
-It says "Ready." when it can listen. A request can last 10 seconds.
+It says "Ready." when it can listen. A request can last 10 seconds. This uses Gemini. For an
+OpenAI-style service, add `--destination openai`.
 
 ### Options
 
@@ -347,7 +356,8 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to an AI service |
 | `--destination openai` | Asks an [OpenAI-style service](docs/openai.md) in place of Gemini, such as Ollama on your Mac |
-| `--destination NAME` | Uses [something else](docs/destinations.md), such as `echo` |
+| `--no-local` | Sends everything to the AI service, even [what the Pi can answer](#what-stays-on-the-pi) |
+| `--destination NAME` | Uses another [destination](docs/destinations.md), such as `echo` |
 
 ## Start at boot
 
@@ -475,13 +485,14 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 
 ### From recording to window
 
-This is for Whisper. Moonshine records in the same way, but has no window.
+This is for Whisper `base`. `tiny` always gets the 10.2 s window. Moonshine records in the same
+way, but has no window.
 
 ```mermaid
 flowchart TB
     start{"How did you start?"}
-    quiet["Record until<br/>1 or 2 s of quiet"]
-    held["Record until<br/>you let go"]
+    quiet["Record until<br/>1 or 2 s of quiet,<br/>or for 10 s"]
+    held["Record until<br/>you let go,<br/>or for 10 s"]
     none(["Stop: nothing<br/>to transcribe"])
     trim["Trim the quiet,<br/>leaving about 0.3 s"]
     length{"How long is<br/>the recording?"}
@@ -491,7 +502,7 @@ flowchart TB
     whisper(["Whisper"])
     start -->|"wake phrase, or a tap under 1 s"| quiet
     start -->|"button held for 1 s or more"| held
-    quiet -->|"nobody spoke for 4 s"| none
+    quiet -->|"nobody spoke for 4 s,<br/>or you tap the button"| none
     quiet -->|"speech"| trim
     trim --> length
     held --> length
@@ -691,18 +702,18 @@ have stopped adds 1 second, or 2 after a short request. They were measured on 23
 What keeps it quick:
 
 - **No round trip** for simple requests, and one for most others.
-- **Another model** is asked when Google is slow or busy.
+- **Another model** is asked when one is busy. With Gemini, that also happens when one is slow.
 - **Speech starts early,** because long first sentences are split at a comma.
 - **Piper works ahead,** making the next phrase while one plays. Long phrases are split so that
   it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech.
 - **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.
 
-Google can still be slow or busy. [Gemini](docs/gemini.md#when-google-is-slow-or-busy) has the
+Google can still be slow or busy. [Gemini](docs/gemini.md#model-failure-and-fallback) has the
 order of the models that it asks.
 
 ## Post to Discord
 
-This is optional. [Set up Discord](docs/setup-discord.md) has the steps, the wordings, and
+This is optional. [The Discord page](docs/setup-discord.md) has the steps, the wordings, and
 what a bot needs to know.
 
 - "Add milk to my list" posts `todo: Milk`.
@@ -715,8 +726,8 @@ what a bot needs to know.
 | Say | What happens |
 |---|---|
 | "Remind me to file my taxes" | It has no time, so it goes to [Discord](#post-to-discord) as `todo: File my taxes` |
-| "Remind me in 20 minutes to check the oven" | Sparky says "Reminder: check the oven" then |
-| "Remind me on April 10 to file my taxes" | Sparky can't do dates yet, and says so. Say "Hey Jarvis", then "Yes", to make it a to-do |
+| "Remind me in 20 minutes to check the oven" | The assistant says "Reminder: check the oven" then |
+| "Remind me on April 10 to file my taxes" | The assistant can't do dates yet, and says so. Say "Hey Jarvis", then "Yes", to make it a to-do |
 | "Remind me to call Mom at 5 PM" | The AI service works out how long that is. It has to be within 24 hours |
 
 - **A restart loses timed reminders,** like timers.

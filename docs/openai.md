@@ -2,11 +2,124 @@
 
 [Back to the README](../README.md)
 
-Many AI services and programs use the same kind of address as OpenAI. Sparky can ask one of
-them in place of [Gemini](gemini.md). It can be a model on your own network, or in the cloud.
+Many AI services, also called large language model (LLM) services, support the OpenAI API. A
+variety of vendors accept requests in that format. They include OpenAI itself, Groq and OpenRouter.
+Programs such as Ollama and LM Studio accept them too, on your own computer.
 
-The Pi still handles [simple requests](local-requests.md) itself. The same
-[tools](../README.md#tools) work.
+LLM services are fallbacks for requests that the Pi can't handle. The Pi first compares your words
+with [patterns that it knows](local-requests.md). If none match, it sends the text to the service.
+The service works out what you meant, and replies.
+
+**Tool integration** lets the service act, not just reply. It can have the Pi use a
+[tool](../README.md#tools), such as a timer or the weather. Not every model supports this, so
+[choose one that does](#choose-a-model).
+
+The assistant uses one service at a time, so this takes the place of [Gemini](gemini.md).
+[Setting it up](#set-it-up) is at the end.
+
+## What to say
+
+Ask as usual. There are also local-only commands that tell you the configuration. The Pi answers
+these itself, so nothing is sent:
+
+| Say | You hear |
+|---|---|
+| "What AI model are you using?" | The models it asks, in order |
+| "What is your setup?" | The speech model, the speaking program and the AI service |
+| "What did you hear?" | Your last request, and whether the Pi or the service handled it |
+
+[This page has every wording](local-requests.md#its-setup).
+
+## What is sent
+
+This all goes to the service that you choose:
+
+- **The text** of your request. The last few go too, with their answers, if within 5 minutes.
+- **Instructions,** and a description of each tool.
+- **What a tool says,** if the model has to use it.
+- **The key,** if you gave one.
+- **Never** the audio, or [your Discord posts](setup-discord.md#reading).
+
+An address that starts with `http` only works on your own network. Others could read what is
+sent. So the assistant refuses to use one on the internet.
+
+## Model failure and fallback
+
+If you gave several models, the assistant asks the next one when a model:
+
+- **Refuses,** such as when it is over its limit, too busy, or missing.
+- **Takes over 20 s,** for a service in the cloud. A server at home gets 60 s, to load the model. So does the last model.
+
+What to know:
+
+- **They are asked one at a time.** Gemini differs: [its backups](gemini.md#model-failure-and-fallback) start while a slow model still works.
+- **A model over its limit** is skipped until the service says it is ready. That is a minute if it doesn't say.
+- **A bad key,** or no connection, stops the search. No other model could help.
+- **Tools don't run twice.** Only the answer that is used can run them.
+- **No other service is asked,** only the other models on this one.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant Local as local.py
+    participant Main as assistant.py
+    participant Open as openai_style.py
+    participant AI as The service
+    participant Tools as tools.py
+    Local->>Main: a request that isn't simple
+    Main->>Open: history, instructions, tools
+    Open->>AI: the same, in OpenAI's format
+    Note over Open,AI: If a model refuses or is too slow,<br/>the next one is asked
+    AI-->>Open: an answer, or a tool to use
+    Open-->>Main: the same, in the program's own format
+    opt A tool to use
+        Main->>Tools: run it
+        Tools-->>Main: result
+        Note over Main,AI: Ask again, unless the result<br/>can be spoken as it is
+    end
+    Main-->>Local: words to speak
+```
+
+## Where the code is
+
+| File | Does |
+|---|---|
+| `voice/openai_style.py` | All that is particular to this style: its format, settings and errors |
+| `voice/ai_setup.py` | Asks for a key, saves it and tries it, for any service |
+| `voice/fallback.py` | Asks the next model, for any service |
+| `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
+| `voice/destinations.py` | Chooses it, for `--destination openai` |
+| `scripts/setup-openai.sh` | Asks for the settings |
+| `~/.config/voice/openai.json` on the Pi | Holds the address, models and key |
+
+## Manage a Groq account
+
+| In Groq's console | For |
+|---|---|
+| [API keys](https://console.groq.com/keys) | Creating and deleting keys |
+| [Limits](https://console.groq.com/settings/limits) | How much each model allows |
+| [Usage](https://console.groq.com/dashboard/usage) | What you have used |
+| [Models](https://console.groq.com/docs/models) | The exact names to give in [the set-up](#set-it-up) |
+
+## If something goes wrong
+
+Run the check on its own to see more:
+
+```bash
+ssh -t zap@sparky "python3 voice/openai_style.py --check"
+```
+
+| The assistant says | Do this |
+|---|---|
+| "I can't do that until you set up an AI service" | Do step 2 of [the set-up](#set-it-up), then restart the service |
+| "I can't reach the AI server on your network" | Check that the Mac is awake, and allows network access |
+| "I can't reach …", and the name of a cloud service | Check the Pi's network. An address on the internet has to start with `https` |
+| "… didn't accept my key" | Do step 2 of [the set-up](#set-it-up) again |
+| "I've reached the usage limit" | Wait, or [add another model](#use-more-than-one-model) |
+| "I can't find that AI model" | Check its name, such as with `ollama list` |
+| "That AI model can't use my tools" | Choose another model |
+| Slow answers | Choose a smaller model, or one that doesn't think first |
 
 ## Set it up
 
@@ -44,15 +157,6 @@ Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and
 To go back to Gemini, run step 3 with `--destination gemini`. Without `--destination`, it asks you
 which to use.
 
-### Manage a Groq account
-
-| In Groq's console | For |
-|---|---|
-| [API keys](https://console.groq.com/keys) | Creating and deleting keys |
-| [Limits](https://console.groq.com/settings/limits) | How much each model allows |
-| [Usage](https://console.groq.com/dashboard/usage) | What you have used |
-| [Models](https://console.groq.com/docs/models) | The exact names to give in step 2 |
-
 ### Use more than one model
 
 Give several models in step 2, best first, with commas between them. For Groq, that could be:
@@ -61,7 +165,7 @@ Give several models in step 2, best first, with commas between them. For Groq, t
 openai/gpt-oss-120b,openai/gpt-oss-20b
 ```
 
-Use each name exactly as the service lists it, including the part before the `/`. They all have to be on the same service. See [when a model can't answer](#when-a-model-cant-answer).
+Use each name exactly as the service lists it, including the part before the `/`. They all have to be on the same service. See [model failure and fallback](#model-failure-and-fallback).
 
 ### A model on your Mac
 
@@ -83,90 +187,3 @@ On Groq, `openai/gpt-oss-120b` and `openai/gpt-oss-20b` took 0.5 to 1.4 s for ea
 was asked only a few questions.
 
 **Small models make more mistakes with tools.** They can do things that you didn't ask for.
-
-## What to say
-
-Ask as usual. These tell you what is in use:
-
-- "What AI model are you using?"
-- "What did you hear?" says where your last request went.
-
-## What is sent
-
-This all goes to the service that you choose, and not to Google:
-
-- **The text** of your request. The last few go too, if they were within 5 minutes.
-- **Instructions,** and a description of each tool.
-- **What a tool says,** if the model has to use it.
-- **The key,** if you gave one.
-- **Never** the audio, or [your Discord posts](setup-discord.md#reading).
-
-An address that starts with `http` only works on your own network. Others could read what is
-sent, so sparky refuses to use one on the internet.
-
-## When a model can't answer
-
-If you gave several models, sparky asks the next one when a model:
-
-- **Refuses,** such as when it is over its limit, too busy, or missing.
-- **Takes over 20 s,** for a service in the cloud. A server at home gets 60 s, to load the model.
-
-What to know:
-
-- **They are asked one at a time.** [Gemini's backups](gemini.md#when-google-is-slow-or-busy) also start when an answer is slow.
-- **A model over its limit** is skipped until the service says it is ready. That is a minute if it doesn't say.
-- **A bad key,** or no connection, stops the search. No other model could help.
-- **Tools don't run twice.** Only the answer that is used can run them.
-- **No other service is asked,** so nothing goes to Google.
-
-## How it works
-
-```mermaid
-sequenceDiagram
-    participant Local as local.py
-    participant Main as assistant.py
-    participant Open as openai_style.py
-    participant AI as The service
-    participant Tools as tools.py
-    Local->>Main: a request that isn't simple
-    Main->>Open: history, instructions, tools
-    Open->>AI: the same, in OpenAI's format
-    AI-->>Open: an answer, or a tool to use
-    Open-->>Main: the same, in the program's own format
-    opt A tool to use
-        Main->>Tools: run it
-        Tools-->>Main: result
-        Note over Main,AI: Ask again if the result needs explaining
-    end
-    Main-->>Local: words to speak
-```
-
-## Where the code is
-
-| File | Does |
-|---|---|
-| `voice/openai_style.py` | All that is particular to this style: its format, settings and errors |
-| `voice/ai_setup.py` | Asks for a key, saves it and tries it, for any service |
-| `voice/fallback.py` | Asks the next model, for any service |
-| `voice/assistant.py` | Keeps the history, runs the tools and tidies the answer, for any service |
-| `voice/destinations.py` | Chooses it, for `--destination openai` |
-| `scripts/setup-openai.sh` | Asks for the settings |
-| `~/.config/voice/openai.json` on the Pi | Holds the address, models and key |
-
-## If something goes wrong
-
-Run the check on its own to see more:
-
-```bash
-ssh -t zap@sparky "python3 voice/openai_style.py --check"
-```
-
-| Sparky says | Do this |
-|---|---|
-| "I can't do that until you set up an AI service" | Do step 2 above, then restart the service |
-| "I can't reach the AI server on your network" | Check that the Mac is awake, and allows network access |
-| "… didn't accept my key" | Do step 2 again |
-| "I've reached the usage limit" | Wait, or [add another model](#use-more-than-one-model) |
-| "I can't find that AI model" | Check its name, such as with `ollama list` |
-| "That AI model can't use my tools" | Choose another model |
-| Slow answers | Choose a smaller model, or one that doesn't think first |

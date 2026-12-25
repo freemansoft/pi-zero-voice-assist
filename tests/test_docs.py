@@ -52,6 +52,14 @@ def sentences(page: Path):
 
 
 class DocsTest(unittest.TestCase):
+    def test_no_machine_names_in_descriptions(self):
+        """Such as sparky. They can be in commands, and in quoted examples."""
+        for page in PAGES:
+            if page.name != "CLAUDE.md":  # which has this rule
+                for line in prose(page).splitlines():
+                    with self.subTest(page=page.name, line=line):
+                        self.assertNotRegex(re.sub(r'`[^`]*`|"[^"]*"', "", line), r"(?i)\bsparky")
+
     def test_sentences_are_short(self):
         for page in PAGES:
             for sentence in sentences(page):

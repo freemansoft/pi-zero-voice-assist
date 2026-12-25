@@ -15,19 +15,26 @@ from commands import COMMANDS, WORDS  # noqa: E402
 
 PAGE = ROOT / "docs" / "local-requests.md"
 TITLES = {
-    "set_led": "Light", "flash_led": "Light", "pulse_led": "Light", "set_volume": "Volume", "get_volume": "Volume",
+    "set_led": "Button light", "flash_led": "Button light", "pulse_led": "Button light", "set_volume": "Volume", "get_volume": "Volume",
     "set_timer": "Timers", "cancel_timers": "Timers", "list_timers": "Timers", "get_date_time": "Time and date",
     "get_device_status": "This device", "get_setup": "Its setup", "get_weather": "Weather and home", "set_home": "Weather and home",
     "set_reminder": "Reminders", "post_item": "Post to Discord", "read_items": "Read from Discord",
     "recall": "What it heard and said", "dismiss": "Never mind", "say": "What it can do by itself",
     "look_up_topic": "Wikipedia",
 }
+# What to know about a section, above its table.
+NOTES = {
+    "Button light": """**The assistant uses this light too.** During each request, it [blinks to show what it is
+doing](../README.md). Afterwards, the light goes back to how you left it.
+""",
+}
 # What a {slot} stands for, and one that suits the examples.
 SLOTS = {
     "percent": ("A number, with or without \"percent\"", "50 percent"), "times": ("\"Once\", \"twice\" or \"3 times\"", "3 times"),
     "count": ("A number", "3"), "duration": ("A length of time", "10 minutes"), "label": ("One word", "pasta"),
     "when": ("\"Now\", \"today\", \"tomorrow\" or a weekday", "tomorrow"), "place": ("A town", "Paris"),
-    "sender": ("A device or person", "sparky2"), "text": ("Your own words", "call Sam"),
+    "sender": ("A device or person", "Sam"), "text": ("Your own words", "call Sam"),
+    "name": ("The Pi's hostname, which is the assistant's name", "kitchen"),
     "topic": ("The name of a person, place or thing", "Ada Lovelace"),
     "task": ("Your own words, with no time in them", "check the oven"), "after": ("A length of time", "20 minutes"),
     "date": ("A day, date or month, such as \"on Friday\"", "on Friday"),
@@ -36,14 +43,14 @@ SLOTS = {
 KEEP = {"the", "my", "your", "a", "is", "it", "for", "to", "like", "set", "turn", "again"}
 # Shared words and phrases whose first choice makes a clumsy example.
 BETTER = {"timer": "my timers", "todos": "todos", "{read} (on|in) {list} {by}": "What's on my list"}
-NAMES = {"i": "I", "discord": "Discord", "google": "Google", "gemini": "Gemini", "whisper": "Whisper", "wikipedia": "Wikipedia"}
+NAMES = {"i": "I", "discord": "Discord", "google": "Google", "gemini": "Gemini", "ai": "AI", "whisper": "Whisper", "wikipedia": "Wikipedia"}
 
 INTRO = """# What you can say without an AI service
 
 [Back to the README](../README.md#what-stays-on-the-pi)
 
-The Pi handles these requests itself. **Anything else goes to the AI service,** which often
-understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
+The Pi handles these requests itself. **Anything else goes to the AI service,** if you use one. It
+often understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
 
 ## How to read it
@@ -57,7 +64,7 @@ understands other wordings. This page is made from `voice/commands.py`, so chang
 
 These work everywhere, so they are not listed:
 
-- **"Hey Jarvis", "please", "can you", "thanks"** and similar words are ignored.
+- **A wake phrase, "please", "can you", "thanks"** and similar words are ignored.
 - **"What's"** is the same as "what is", and **"ten"** is the same as "10".
 - **Two requests** can go together: "Turn the light on and set the volume to 50".
 
@@ -66,7 +73,7 @@ After some answers, a short follow-up works too:
 | After | Say |
 |---|---|
 | The weather | "And tomorrow?" or "What about in Paris?" |
-| Any of these | "Again", "Do it again" or "Once more" |
+| Any request on this page | "Again", "Do it again" or "Once more" |
 | A reminder with a date | "Yes" or "Add it", to put it on your list |
 """
 
@@ -125,7 +132,7 @@ def page() -> str:
         sections.setdefault(TITLES[tool], []).extend(phrases)
     lines = [INTRO]
     for title, phrases in sections.items():
-        lines += [f"## {title}\n", "| For example | Every way |", "|---|---|"]
+        lines += [f"## {title}\n", *([NOTES[title]] if title in NOTES else []), "| For example | Every way |", "|---|---|"]
         lines += [f"| {sentence(phrase)} | {pattern(phrase)} |" for phrase in dict.fromkeys(phrases)]
         lines.append("")
     lines += ["## Shared words\n", "| Name | Stands for |", "|---|---|"]

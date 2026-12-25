@@ -44,7 +44,7 @@ class DiscordTest(unittest.TestCase):
         self.assertEqual(sent[1]["content"], "todo: Milk")
 
     def test_the_name_is_the_hostname(self):
-        with mock.patch("discord_webhook.socket.gethostname", return_value="kitchen-pi.local"):
+        with mock.patch("whoami.socket.gethostname", return_value="kitchen-pi.local"):
             self.assertEqual(Discord(self.file).sender, "kitchen-pi")
 
     def test_problems(self):

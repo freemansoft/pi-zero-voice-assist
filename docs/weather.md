@@ -2,13 +2,8 @@
 
 [Back to the README](../README.md#tools)
 
-Sparky gets the weather from [Open-Meteo](https://open-meteo.com). It needs no key and no
-set-up, apart from telling sparky where you live.
-
-## Set your home
-
-Say "Hey Jarvis", then "Set my home to Portland, Maine". The state or country helps to find
-the right place. Sparky keeps it in `~/.config/voice/home` on the Pi.
+The assistant gets the weather from [Open-Meteo](https://open-meteo.com). It needs no key and no
+set-up, apart from [telling the assistant where you live](#set-your-home).
 
 ## What you can ask
 
@@ -17,7 +12,7 @@ the right place. Sparky keeps it in `~/.config/voice/home` on the Pi.
 | "What's the weather?" | The temperature and sky now. Strong wind too, or a different "feels like" |
 | "Will it rain tomorrow?" | The sky, high, low, and chance of rain or snow |
 | "What's the forecast for Friday?" | The same for that day, up to a week ahead |
-| "What's the weather in Paris?" | The same for another place |
+| "What's the weather in Paris?" | The weather now, in another place |
 | "And tomorrow?" | A follow-up, straight after another weather request |
 | "What's the nicest day this week?" | The AI service's answer, from the forecast for the week |
 
@@ -38,6 +33,7 @@ sequenceDiagram
     participant Tools as tools.py
     participant Weather as weather.py
     participant Meteo as Open-Meteo
+    participant Gem as AI service
     You->>Tools: "Will it rain tomorrow in Paris?"
     Tools->>Weather: report("paris", "tomorrow")
     opt A place that is new since the start
@@ -47,7 +43,12 @@ sequenceDiagram
     Weather->>Meteo: the position
     Meteo-->>Weather: the weather now, and for 7 days
     Weather-->>Tools: a sentence, or data for a whole week
-    Tools->>You: The Pi speaks the sentence
+    alt A sentence
+        Tools->>You: The Pi speaks it
+    else Data for a week
+        Tools->>Gem: the data
+        Gem->>You: an answer in words
+    end
 ```
 
 For a whole week, the AI service gets the data and words the answer.
@@ -73,3 +74,8 @@ For a whole week, the AI service gets the data and words the answer.
 ## Terms
 
 Open-Meteo is free for non-commercial use. Its data is licensed CC BY 4.0.
+
+## Set your home
+
+Say "Hey Jarvis", then "Set my home to Portland, Maine". The state or country helps to find
+the right place. The assistant keeps it in `~/.config/voice/home` on the Pi.

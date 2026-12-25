@@ -93,13 +93,36 @@ class DestinationTest(unittest.TestCase):
                 ask = voice_loop.DESTINATIONS["gemini"](mock.Mock())
                 self.assertIn("without a Gemini key", ask("Why is the sky blue?"))
                 self.assertEqual(setup.service, "")
-                with self.assertRaises(SystemExit):
-                    voice_loop.DESTINATIONS["gemini-only"](mock.Mock())
             (Path(folder) / "key").write_text("k")
             setup.service = "Google"
             self.assertIsNotNone(voice_loop.DESTINATIONS["gemini"](mock.Mock()).other)
             self.assertEqual(setup.service, "Google")
             self.assertIn("no A I service", voice_loop.DESTINATIONS["local"](mock.Mock())("Why is the sky blue?"))
+
+
+    def test_no_local_sends_everything_to_the_service(self):
+        local, service = voice_loop.DESTINATIONS["local"](mock.Mock()), mock.Mock(return_value="Hi.")
+        first = type(local)(mock.Mock(), service)
+        self.assertEqual(voice_loop.without_local(first)("Never mind."), "Hi.")
+        self.assertEqual(first("Never mind."), "")
+        with mock.patch("destinations.print", create=True) as shown:
+            self.assertIs(voice_loop.without_local(local), local)  # or nothing would answer
+        shown.assert_called_once()
+        echo = voice_loop.DESTINATIONS["echo"](None)
+        self.assertIs(voice_loop.without_local(echo), echo)
+
+    def test_no_local_option(self):
+        local_first = type(voice_loop.DESTINATIONS["local"](mock.Mock()))
+        for options, asked in (([], 0), (["--no-local"], 1)):
+            service = mock.Mock(return_value="Hi.")
+            with mock.patch.dict(voice_loop.DESTINATIONS, openai=lambda tools: local_first(tools, service)), \
+                    mock.patch("sys.argv", ["voice_loop.py", "--destination", "openai", *options, "--text", "Never mind."]), \
+                    mock.patch.dict(sys.modules, gpiozero=mock.Mock()), mock.patch("voice_loop.signal.signal"), mock.patch("sys.stdout"):
+                voice_loop.main()
+            self.assertEqual(service.call_count, asked)
+        with mock.patch("sys.argv", ["voice_loop.py", "--destination", "local", "--no-local"]), \
+                mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            voice_loop.main()
 
 
 class FailureTest(unittest.TestCase):

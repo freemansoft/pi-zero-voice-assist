@@ -1,97 +1,15 @@
-# Set up Discord
+# Discord
 
 [Back to the README](../README.md#post-to-discord)
 
-Sparky can post to-dos, notes and messages to a Discord channel, and read them back.
+The assistant can post to-dos, notes and messages to a Discord channel. It can read them back.
 
 - **To post,** it uses a **webhook**: a secret web address for one channel. Steps 1 to 4 set
   that up.
-- **To read,** it needs a **bot** of yours in the channel. That is [step 5](#5-let-sparky-read-the-channel),
+- **To read,** it needs a **bot** of yours in the channel. That is [step 5](#5-let-the-pi-read-the-channel),
   and is optional.
 
-Discord may change its menus, so names can differ a little.
-
-## 1. Create a server, only if you don't have one
-
-**Already have a server that you own or manage? Go to
-[step 2](#2-create-a-channel).** Otherwise, make one. It's free.
-
-1. Open the Discord desktop app, or log in at <https://discord.com> in a browser.
-2. Click **+** (Add a Server) in the bar on the far left.
-3. Choose **Create My Own**, then **For me and my friends**.
-4. Enter a name, such as "Sparky", and click **Create**.
-
-## 2. Create a channel
-
-This is optional. A new server has a `#general` channel, which works too.
-
-1. Click **+** next to **Text Channels**.
-2. Choose **Text**.
-3. Enter a name, such as `sparky-inbox`.
-4. If other people use the server, turn on **Private Channel**.
-5. Click **Create Channel**.
-
-## 3. Copy the webhook URL
-
-1. Hover over the channel, and click the gear (**Edit Channel**).
-2. Choose **Integrations**, then **Webhooks**.
-3. Click **New Webhook**, or **Create Webhook**.
-4. Click the new webhook to open it. Discord gives it a name, such as "Captain Hook".
-5. Click **Copy Webhook URL**.
-
-The webhook's own name doesn't matter. Each post appears under the
-[name of the device](#more-than-one-device) that sent it.
-
-**Keep the URL secret.** Anyone who has it can post to your channel. Don't put it in this
-repository or in a chat.
-
-## 4. Give it to sparky
-
-Run these on the Mac, from the project folder. The first copies the program to the Pi:
-
-```bash
-scripts/deploy.sh zap@sparky
-```
-
-This asks for the URL, and doesn't show it as you paste. Then it posts a test message:
-
-```bash
-scripts/setup-discord.sh zap@sparky
-```
-
-Restart the service if you copied new code. This clears any timers:
-
-```bash
-ssh -t zap@sparky "sudo systemctl restart voice"
-```
-
-Now say "Hey Jarvis", then "Add milk to my list". `todo: Milk` should appear in the channel.
-Sparky reads the item back, so that you can catch a mishearing.
-
-To change the URL, run `scripts/setup-discord.sh` again. That needs no restart.
-
-## 5. Let sparky read the channel
-
-This is optional. A webhook can only post, so reading needs a bot. It's free.
-
-1. Open <https://discord.com/developers/applications>, and click **New Application**. Enter
-   a name, such as "Sparky reader".
-2. Choose **Bot** on the left.
-3. Turn on **Message Content Intent**, and save. Without it, Discord hides the words.
-4. Click **Reset Token**, and copy the token. **Keep it secret,** like a password.
-5. Run this on the Mac, and paste the token when asked:
-
-   ```bash
-   scripts/setup-discord-reading.sh zap@sparky
-   ```
-
-6. Open the link that it prints, and add the bot to your server. It only asks to see
-   channels and read their history.
-7. If the channel is private, add the bot under **Edit Channel**, then **Permissions**.
-8. Press Return in the script. It checks that the bot can read.
-
-Now say "Hey Jarvis", then "What are my last three to-dos?" The service needs no restart,
-unless you copied new code.
+[Setting it up](#set-it-up) is at the end.
 
 ## Ask for your posts
 
@@ -108,11 +26,11 @@ unless you copied new code.
 
 - **Newest first.** You get three unless you say how many, and ten at most. A long answer
   is cut short.
-- **To finish an item,** react to it with ✅ in Discord, or delete it. Sparky then skips it.
+- **To finish an item,** react to it with ✅ in Discord, or delete it. The assistant then skips it.
   It also skips posts that are crossed out with `~~`.
 - **What you or a bot write** in the channel counts too. Without a tag, it is a message.
 - **It looks back** through the latest 500 posts.
-- **Nothing is saved.** Sparky asks Discord each time, so this needs the network.
+- **Nothing is saved.** The assistant asks Discord each time, so this needs the network.
 - **No AI service gets the posts.** One may have to work out your wording. Then it only
   learns that you want to hear them.
 - **The log on the Pi** includes what was read out, until the Pi reboots.
@@ -137,7 +55,7 @@ To hear the posts from one sender, add "from" and the name:
 
 | Say | It reads |
 |---|---|
-| "Read the last five posts from sparky2" | Only what sparky2 posted |
+| "Read the last five posts from sparky2" | Only what `sparky2` posted |
 | "Any messages from Sam?" | Only what Sam wrote, by username or display name |
 | "Read the last three notes from this device" | Only what this Pi posted |
 | "What did sparky2 last post?" | One post, of any kind |
@@ -187,7 +105,7 @@ If you write a bot to read them:
 
 ## If Discord can't be reached
 
-Items wait on the Pi, in `~/.config/voice/waiting-discord`. Sparky tries again within 15
+Items wait on the Pi, in `~/.config/voice/waiting-discord`. The assistant tries again within 15
 minutes, in the same order. A restart doesn't lose them.
 
 ## How it works
@@ -207,6 +125,7 @@ flowchart TB
     posted(["Posted: removed<br/>from the file"])
     dropped(["Dropped: removed<br/>from the file"])
     wait["Keep it, and wait"]
+    boot(["The service starts"])
     ask --> check
     check -->|"no"| none
     check -->|"yes"| save
@@ -216,6 +135,9 @@ flowchart TB
     discord -->|"HTTP 400:<br/>refused"| dropped
     discord -->|"no answer, or<br/>another error"| wait
     wait -->|"1 s, then 60 s,<br/>doubling up to 15 min"| send
+    boot -->|"items are waiting"| send
+    posted -->|"more are waiting: 1 s"| send
+    dropped -->|"more are waiting"| send
     classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
     class discord cloud
 ```
@@ -274,11 +196,97 @@ place of `Discord()` in `voice/tools.py`. The outbox does the rest.
 |---|---|
 | "That is not a Discord webhook URL" | Copy it again. It starts with `https://discord.com/api/webhooks/` |
 | "Discord answered 404" or "401" | The webhook was deleted, or part of the URL is missing. Copy it again, or make a new one |
-| Sparky says that Discord isn't set up | Run `scripts/setup-discord.sh` |
-| Sparky says that it will post later | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
-| "It needs a bot" | Do [step 5](#5-let-sparky-read-the-channel) |
+| The assistant says that Discord isn't set up | Run `scripts/setup-discord.sh` |
+| The assistant says that it will post later | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
+| "It needs a bot" | Do [step 5](#5-let-the-pi-read-the-channel) |
 | "Discord is hiding the words" | Turn on **Message Content Intent**, on the bot's page |
 | "The bot isn't allowed to read that channel" | Add the bot to the server, and to the channel if it is private |
 | "Discord didn't accept the bot's token" | Click **Reset Token**, and run the script again |
 | Someone else has the token | Click **Reset Token**. The old one stops working. Then run the script again |
 | Someone else has the URL | Delete the webhook in Discord, make a new one, and run the script again |
+
+## Set it up
+
+Discord may change its menus, so names can differ a little.
+
+### 1. Create a server, only if you don't have one
+
+**Already have a server that you own or manage? Go to
+[step 2](#2-create-a-channel).** Otherwise, make one. It's free.
+
+1. Open the Discord desktop app, or log in at <https://discord.com> in a browser.
+2. Click **+** (Add a Server) in the bar on the far left.
+3. Choose **Create My Own**, then **For me and my friends**.
+4. Enter a name, such as "Home", and click **Create**.
+
+### 2. Create a channel
+
+This is optional. A new server has a `#general` channel, which works too.
+
+1. Click **+** next to **Text Channels**.
+2. Choose **Text**.
+3. Enter a name, such as `voice-inbox`.
+4. If other people use the server, turn on **Private Channel**.
+5. Click **Create Channel**.
+
+### 3. Copy the webhook URL
+
+1. Hover over the channel, and click the gear (**Edit Channel**).
+2. Choose **Integrations**, then **Webhooks**.
+3. Click **New Webhook**, or **Create Webhook**.
+4. Click the new webhook to open it. Discord gives it a name, such as "Captain Hook".
+5. Click **Copy Webhook URL**.
+
+The webhook's own name doesn't matter. Each post appears under the
+[name of the device](#more-than-one-device) that sent it.
+
+**Keep the URL secret.** Anyone who has it can post to your channel. Don't put it in this
+repository or in a chat.
+
+### 4. Give it to the Pi
+
+Run these on the Mac, from the project folder. The first copies the program to the Pi:
+
+```bash
+scripts/deploy.sh zap@sparky
+```
+
+This asks for the URL, and doesn't show it as you paste. Then it posts a test message:
+
+```bash
+scripts/setup-discord.sh zap@sparky
+```
+
+Restart the service if you copied new code. This clears any timers:
+
+```bash
+ssh -t zap@sparky "sudo systemctl restart voice"
+```
+
+Now say "Hey Jarvis", then "Add milk to my list". `todo: Milk` should appear in the channel.
+The assistant reads the item back, so that you can catch a mishearing.
+
+To change the URL, run `scripts/setup-discord.sh` again. That needs no restart.
+
+### 5. Let the Pi read the channel
+
+This is optional. A webhook can only post, so reading needs a bot. It's free.
+
+1. Open <https://discord.com/developers/applications>, and click **New Application**. Enter
+   a name, such as "Voice reader".
+2. Choose **Bot** on the left.
+3. Turn on **Message Content Intent**, and save. Without it, Discord hides the words.
+4. Click **Reset Token**, and copy the token. **Keep it secret,** like a password.
+5. Run this on the Mac, and paste the token when asked:
+
+   ```bash
+   scripts/setup-discord-reading.sh zap@sparky
+   ```
+
+6. Open the link that it prints, and add the bot to your server. It only asks to see
+   channels and read their history.
+7. If the channel is private, add the bot under **Edit Channel**, then **Permissions**.
+8. Press Return in the script. It checks that the bot can read.
+
+Now say "Hey Jarvis", then "What are my last three to-dos?" The service needs no restart,
+unless you copied new code.

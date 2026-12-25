@@ -46,9 +46,18 @@ def make_local(tools, cannot="I can't do that by myself, and no A I service is i
     return LocalFirst(tools, None, cannot)
 
 
+def without_local(destination):
+    """The same, but the AI service gets the simple requests too."""
+    if isinstance(destination, LocalFirst):
+        if destination.other:
+            return destination.other
+        print("There is no AI service, so --no-local does nothing.", flush=True)
+    return destination
+
+
 def make_echo(_tools):
     """Repeat the user's words. Useful for testing without a network."""
     return lambda text: f"You said: {text}"
 
 
-DESTINATIONS = {"gemini": make_gemini, "gemini-only": lambda tools: ask(tools, Gemini()), "openai": make_openai, "local": make_local, "echo": make_echo}
+DESTINATIONS = {"gemini": make_gemini, "openai": make_openai, "local": make_local, "echo": make_echo}

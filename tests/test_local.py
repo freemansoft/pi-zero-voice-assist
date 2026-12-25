@@ -11,6 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import commands  # noqa: E402
 import local  # noqa: E402
+import whoami  # noqa: E402
 import tools  # noqa: E402
 
 ON, OFF = ("set_led", {"on": True}), ("set_led", {"on": False})
@@ -72,9 +73,12 @@ LOCAL = {
     "What did sparky2 last post?": read(None, 1, "sparky2"), "What did you last post?": read(None, 1, "you"),
     "Read the last three notes from this device.": read("note", 3, "this device"),
     "Turn the light on.": ON, "Turn on the light": ON, "Can you turn the lights off, please?": OFF, "Lights off.": OFF,
+    "Turn on the button's light.": ON, "Turn the button’s light off.": OFF, "Turn on the buttons light.": ON, "Turn on the button light.": ON,
+    "Okay Nabu, turn the light on.": ON, "Okay, Naboo. Please turn the light off.": OFF, "Alexa, turn the light on.": ON,
     "Hey Jarvis, switch the light on.": ON, "Could you please turn off the LED?": OFF, "Stop pulsing.": OFF,
     "Flash the light three times.": ("flash_led", {"times": 3}), "Blink the light twice": ("flash_led", {"times": 2}),
-    "Pulse the light.": ("pulse_led", {}), "Pulse the light 2 times.": ("pulse_led", {"times": 2}),
+    "Pulse the light.": ("pulse_led", {}), "Make the light pulse.": ("pulse_led", {}), "Stop breathing.": OFF,
+    "Make the light breathe.": ("pulse_led", {"breathe": True}), "Breathe the light twice.": ("pulse_led", {"breathe": True, "times": 2}), "Pulse the light 2 times.": ("pulse_led", {"times": 2}),
     "Turn the volume up.": ("set_volume", {"change": "up"}), "Turn down the volume": ("set_volume", {"change": "down"}),
     "Louder.": ("set_volume", {"change": "up"}), "Set the volume to 70%.": ("set_volume", {"percent": 70}),
     "Turn the volume up to twenty-five percent": ("set_volume", {"percent": 25}),
@@ -109,13 +113,14 @@ LOCAL = {
     "How cold is it outside?": forecast("now"), "How warm is it in Paris right now?": forecast("now", "paris"),
     "What's the forecast for tomorrow?": forecast("tomorrow"), "Do I need an umbrella today?": forecast("today"),
     "What Whisper model are you using?": SETUP("speech_to_text"), "How big is your Moonshine model?": SETUP("speech_to_text"),
-    "He Sparky, what is your current configuration?": SETUP("all"), "What's the current setup?": SETUP("all"),
+    f"He {whoami.SPOKEN}, what is your current configuration?": SETUP("all"), "What's the current setup?": SETUP("all"),
     "Tell me about your configuration.": SETUP("all"), "What are your current settings?": SETUP("all"),
     "Tell me about your Whisper model.": SETUP("speech_to_text"), "Tell me about your voice.": SETUP("voice"),
     "Tell me about your Gemini model.": SETUP("ai_model"), "Tell me about your wake word.": SETUP("wake_phrase"),
     "Tell me about your timing.": SETUP("timing"), "Which speech-to-text model do you use?": SETUP("speech_to_text"),
     "How big is your window?": SETUP("speech_to_text"), "How long can I talk?": SETUP("speech_to_text"),
     "What voice are you using?": SETUP("voice"), "What's your voice?": SETUP("voice"),
+    "What Groq model are you using?": SETUP("ai_model"), "Tell me about your Grok model.": SETUP("ai_model"),
     "Which Gemini model are you using?": SETUP("ai_model"), "What's your wake word?": SETUP("wake_phrase"),
     "How long did that take?": SETUP("timing"), "What was the response time?": SETUP("timing"),
     "How are you set up?": SETUP("all"), "Tell me about your setup.": SETUP("all"), "What models are you running?": SETUP("all"),
@@ -128,7 +133,7 @@ LOCAL = {
     "What was the last thing you said?": ANSWER, "What did you last say?": ANSWER, "Repeat what you just said.": ANSWER,
     "What was your answer?": ANSWER,
     "Say that again.": ANSWER, "Repeat that.": ANSWER, "What did you say?": ANSWER, "Could you say that again, please?": ANSWER,
-    "What can you do locally?": SAY, "What can you do without Google?": SAY, "What stays on Sparky?": SAY,
+    "What can you do locally?": SAY, "What can you do without Google?": SAY, "What can you do without Groq?": SAY, "What commands never go to Grock?": SAY, f"What stays on {whoami.SPOKEN}?": SAY, f"What Whisper model is {whoami.SPOKEN} using?": SETUP("speech_to_text"),
     "What's the weather for tomorrow?": forecast("tomorrow"), "How's the weather for Saturday?": forecast("saturday"),
     "What's the weather in Paris for tomorrow?": forecast("tomorrow", "paris"), "What's the weather for Boston?": forecast("now", "boston"),
     "Turn up the volume to 20": ("set_volume", {"percent": 20}),

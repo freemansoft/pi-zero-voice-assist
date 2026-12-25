@@ -1,20 +1,84 @@
-# Use something other than Gemini
+# Destinations
 
 [Back to the README](../README.md)
 
-Your words go to a **destination** once Whisper has turned them into text. It sends back the
-reply to speak. The rest stays the same.
+A destination decides what answers your requests. It can be an AI service, such as Gemini or
+Groq. It can also be the Pi alone, or code that you write.
 
-| Destination | Does |
+You choose one destination for each Pi. Most of them work in two steps:
+
+1. **The Pi tries first.** It handles [simple requests](../README.md#what-stays-on-the-pi) itself, such as
+   "Set a timer for ten minutes".
+2. **The AI service gets the rest.** It answers, or asks the Pi to use a [tool](../README.md#tools). A tool
+   can turn on the light or get the weather. The Pi uses it, not the AI service.
+
+```mermaid
+flowchart TB
+    you(["Your words, as text"])
+    pi{"Can the Pi<br/>handle it?"}
+    ai["Ask the AI service<br/>you chose"]
+    needs{"Does it want<br/>a tool?"}
+    tool["The Pi uses the tool,<br/>such as the light"]
+    enough{"Can the Pi speak<br/>the result as it is?"}
+    write["Ask the AI service again,<br/>with the result"]
+    reply(["The reply is spoken"])
+    you --> pi
+    pi -->|"yes"| reply
+    pi -->|"no"| ai
+    ai --> needs
+    needs -->|"no"| reply
+    needs -->|"yes"| tool
+    tool --> enough
+    enough -->|"yes"| reply
+    enough -->|"no"| write
+    write --> needs
+```
+
+Some results can be spoken as they are, such as "The light is on". Others need a second
+request. For example, you say "Look up how tall the Eiffel Tower is":
+
+1. **First request:** the AI service asks for the Wikipedia article.
+2. **The Pi gets the start of the article.** That is too long to read out.
+3. **Second request:** the AI service gets that text, finds the height and writes the reply.
+
+Sometimes it needs another tool before it can answer. That takes one more request.
+
+Two AI services never work together. If Gemini fails, the request doesn't go to Groq. Each
+service can have backup models of its own.
+
+## Choose one
+
+| Destination | Requests that the Pi can't handle go to |
 |---|---|
-| `gemini` (normal) | Handles [simple requests](../README.md#what-stays-on-the-pi) on the Pi. Sends the rest to Gemini, which can use the [tools](../README.md#tools). Without a key, it works like `local` |
-| `gemini-only` | Sends everything to Gemini, which can use the tools |
-| `openai` | Handles simple requests on the Pi. Sends the rest to an [OpenAI-style service](openai.md), which can use the tools |
-| `local` | Handles simple requests on the Pi, and [nothing else](../README.md#local-only-mode) |
-| `echo` | Says "You said: ..." back to you, for testing without a network or a key |
+| `gemini` (default) | [Google's Gemini](gemini.md) |
+| `openai` | [An OpenAI-style service](openai.md), such as Groq, OpenAI, or Ollama on your Mac |
+| `local` | Nowhere. The assistant says that it [can't do them](../README.md#local-only-mode) |
+| `echo` | Nowhere. The assistant says all your words back, which is a test without a network |
 
-For another AI service, or a model on your Mac, try [the OpenAI-style one](openai.md) first. A
-destination is a function that takes your text and returns the reply. For example, to write
+Without a key, `gemini` works like `local`. So does `openai` before you set it up.
+
+To change it, [set up the service again](../README.md#start-at-boot). It asks which to use, or you can name
+one:
+
+```bash
+ssh -t zap@sparky "sudo bash voice/install-service.sh --destination openai"
+```
+
+**Add any other options you use,** because they are not kept.
+
+## Skip the Pi
+
+Add `--no-local` to send every request to the AI service, even "Turn the light on". This is
+useful for testing how well a service uses the tools. It works with `gemini` and `openai`.
+
+- **Simple requests take longer,** and no longer stay on the Pi.
+- **Some requests stop working,** such as "Never mind" and "Say that again". A tap still cancels.
+
+## Write your own
+
+For another AI service, try [the OpenAI-style one](openai.md) first. Many services work with it.
+
+A destination is a function that takes your text and returns the reply. For example, to write
 down what you say:
 
 1. **Write it,** in `voice/destinations.py`. The import goes at the top, and the function
@@ -35,7 +99,7 @@ down what you say:
 2. **Give it a name.** Add it to `DESTINATIONS`:
 
    ```python
-   DESTINATIONS = {"gemini": make_gemini, "gemini-only": lambda tools: ask(tools, Gemini()), "openai": make_openai, "local": make_local, "echo": make_echo, "notes": make_notes}
+   DESTINATIONS = {"gemini": make_gemini, "openai": make_openai, "local": make_local, "echo": make_echo, "notes": make_notes}
    ```
 
 3. **Try it with typed text.** Copy it to the Pi and stop the service first. To talk to it
@@ -55,6 +119,6 @@ down what you say:
 
    Or go back to what you had with `sudo systemctl start voice`, on the Pi.
 
-Only the Gemini and OpenAI-style destinations use the tools. A new one is given them, as `_tools` above.
+Every destination but `echo` uses the tools. A new one is given them, as `_tools` above.
 To use them with another kind of AI service, copy how `voice/gemini.py` works with
 `voice/assistant.py`. The top of `assistant.py` says what a service needs.

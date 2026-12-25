@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md#tools)
 
-Sparky can read you the start of a [Wikipedia](https://en.wikipedia.org) article. It needs no
+The assistant can read you the start of a [Wikipedia](https://en.wikipedia.org) article. It needs no
 key and no set-up.
 
 ## What you can say
@@ -12,7 +12,7 @@ key and no set-up.
 | "Look up Ada Lovelace" | It reads the first sentence or two |
 | "Look up information about Tokyo" | The same |
 | "What does Wikipedia say about black holes?" | The same |
-| "Look up Mercury" | It has several meanings, so sparky names up to three |
+| "Look up Mercury" | It has several meanings, so the assistant names up to three |
 | "Look up Mercury planet" | It reads about the planet |
 | "How do I look something up on Wikipedia?" | It explains how |
 | "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
@@ -47,7 +47,13 @@ sequenceDiagram
     alt An article has a name like the topic
         Wiki-->>Local: its first sentence or two
         Local->>You: The Pi speaks them
-    else None does, perhaps from a mishearing
+    else The name has several meanings
+        Wiki-->>Local: up to three articles to choose from
+        Local->>You: The Pi speaks them
+    else Wikipedia can't be reached
+        Wiki-->>Local: a sentence that says so
+        Local->>You: The Pi speaks it
+    else No article fits, perhaps from a mishearing
         Local->>Gem: your request
         Gem-->>You: an answer, or another look-up
     end
@@ -57,7 +63,7 @@ sequenceDiagram
 - **Parts in brackets** are left out, such as dates and how to say a name.
 - **If the AI service can't find it either,** it is told to say so. Anything it adds is from memory,
   so it can be wrong.
-- **Without an AI service,** sparky says that it couldn't find the topic.
+- **Without an AI service,** the assistant says that it couldn't find the topic.
 
 ## Where the code is
 
@@ -81,7 +87,7 @@ the voices speak English.
 ## Terms
 
 Wikipedia's text is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en).
-Sparky says "From Wikipedia" first. The log has the address of each article it reads.
+When the Pi reads an article, it says "From Wikipedia" first. An AI service may not. The log has the address of each article it reads.
 
 Wikipedia allowed 200 requests a minute in December 2026. A program that gives no contact
 gets 10.

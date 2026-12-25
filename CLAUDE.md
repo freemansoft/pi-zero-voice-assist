@@ -11,12 +11,12 @@
 
 An integration's page has these sections, where they apply:
 
-- How to set it up
 - What to say
 - What is sent, and where
 - How it works, with a diagram
 - Where the code is
 - If something goes wrong
+- How to set it up. This goes last, because it is only used once
 
 ### Sentences
 
@@ -25,6 +25,8 @@ These apply to every page, and to the text in tables:
 - **At most 15 words** in a sentence.
 - **At most 3 clauses** in a sentence.
 - **Only state measured** timings and results. Say what is untested.
+- **No machine names,** such as sparky. Write "the assistant" or "the Pi". Commands and examples
+  of hostnames can have them.
 
 | After changing | Update |
 |---|---|
@@ -44,6 +46,7 @@ They need no Pi. `tests/test_docs.py` fails if:
 - A link is broken.
 - An integration has no page.
 - The README lacks a tool or an option.
+- A description has a machine name, outside quotes and code.
 - A sentence has more than 15 words. It can't count clauses, so check those yourself.
 
 ## Code

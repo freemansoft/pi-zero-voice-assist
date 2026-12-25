@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Start the voice loop at boot. Run on the Pi: sudo bash voice/install-service.sh
 # Options, which replace the ones from last time:
+#   --no-local                      send the AI service everything, even what the Pi can answer by itself
 #   --tts NAME                      speak with piper, rhvoice or flite. Without this, the memory size decides
 #   --destination NAME              send what the Pi can't answer to gemini, openai or another, or local for nowhere.
 #                                   Without this it asks you, or keeps the one from last time if there is no terminal
@@ -26,7 +27,7 @@ find_program() {
 check_options() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --no-wake-word) shift ;;
+            --no-wake-word|--no-local) shift ;;
             --tts)
                 case "${2:-}" in
                     piper|rhvoice|flite) shift 2 ;;
@@ -71,6 +72,14 @@ UNIT
 }
 
 as_user() { sudo -u "$SUDO_USER" "$@"; }
+
+# Nothing would answer with both of these. The program refuses them too, but only once it starts.
+check_someone_answers() {
+    if [[ " $* " == *" --no-local "* && " $* " == *" --destination local "* ]]; then
+        echo "--no-local needs an AI service. Nothing was changed." >&2
+        exit 1
+    fi
+}
 
 # The options in use now, if it is installed.
 old_options() {
@@ -156,6 +165,7 @@ find_program "$SUDO_USER"
 before="$(old_options)"
 choose_destination "$@"
 if [ -n "$destination" ]; then set -- "$@" --destination "$destination"; fi
+check_someone_answers "$@"
 # Let the program check them too, so that a wrong name doesn't stop the service.
 as_user "$python" "$home/voice/voice_loop.py" "$@" --help > /dev/null
 if [ -f "$SERVICE" ] && [ "$before" != "$*" ]; then

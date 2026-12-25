@@ -29,7 +29,8 @@ The voice is then loaded with these settings:
 | `use_ort_model_bytes_for_initializers` | Uses the weights where they are, without copying them |
 | `disable_prepacking` | Stops ONNX Runtime making a second copy, rearranged for speed |
 
-These were measured on the Pi, with Piper alone:
+These were measured on the Pi, with Piper alone. The [README's figures](../README.md#voices) are from
+another test:
 
 | | Copied | Mapped |
 |---|---|---|

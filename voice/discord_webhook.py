@@ -8,22 +8,17 @@ The webhook's address works like a password for the channel, so it is never prin
 """
 import http.client
 import json
-import socket
 import sys
 from pathlib import Path
 from urllib.parse import SplitResult, urlsplit
 
 from net import Connection
 from outbox import FOLDER, Refused
+from whoami import device_name
 
 URL_FILE = FOLDER / "discord"
 HOSTS = ("discord.com", "discordapp.com")
 TIMEOUT_S = 5
-
-
-def device_name() -> str:
-    """This Pi's hostname, which its posts appear under."""
-    return socket.gethostname().split(".")[0]
 
 
 class Discord:

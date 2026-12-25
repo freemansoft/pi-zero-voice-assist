@@ -12,6 +12,7 @@ many ways as you like, in lower case and without punctuation:
     {text}                  any words, kept as they were said
     {task}                  the same, but not if they hold a time
     {topic}                 the same, but only the name of something, not a question
+    {name}                  the assistant's own name, from whoami.py
 
 You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals with
 those. The whole request has to match. Anything else goes to the AI service.
@@ -30,10 +31,10 @@ HOW_TO_LOOK_UP = ("Say look up, and then a name or topic. For example: look up A
 
 # Shorthand for wording that is used more than once.
 WORDS = {
-    "light": "[the|your|my] [button] (light|lights|led)",
+    "light": "[the|your|my] [button|button's|buttons] (light|lights|led)",
     "volume": "[the|your] volume",
     "timer": "[all] [of] [the|my] (timer|timers)",
-    "using": "(are you|is sparky) (using|running)",
+    "using": "(are you|is {name}) (using|running)",
     "about": "(what (is|are)|describe|tell me about|tell me) (your|the) [current]",
     "where": "(outside|here|at home|at my (home|house)|in {place})",
     "day": "[for] {when}",
@@ -48,6 +49,8 @@ WORDS = {
     "look_up": "(look up|lookup|look-up)",
     "facts": "([some|the|any|more] (information|info|facts|details|article|page|entry) (about|on|for|of)|about)",
     "wikipedia": "(wikipedia|wiki pedia|wikipedia's)",
+    # Whisper may write Groq as one of the other two.
+    "service": "(gemini|google|groq|grok|grock)",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -64,10 +67,11 @@ COMMANDS = [
         "(turn|switch|put) {light} off",
         "(turn|switch|put) off {light}",
         "{light} off",
-        "stop (pulsing|flashing) [{light}]",
+        "stop (pulsing|breathing|flashing) [{light}]",
     ]),
     ("flash_led", {}, ["(flash|blink) {light} {times}"]),
-    ("pulse_led", {}, ["pulse {light} [{times}]", "make {light} (pulse|breathe)"]),
+    ("pulse_led", {}, ["pulse {light} [{times}]", "make {light} pulse [{times}]"]),
+    ("pulse_led", {"breathe": True}, ["breathe {light} [{times}]", "make {light} breathe [{times}]"]),
 
     # The volume
     ("set_volume", {}, [
@@ -159,8 +163,8 @@ COMMANDS = [
         "(what|which) (voice|speaking|text to speech) (model|engine|software) ({using}|do you use)",
     ]),
     ("get_setup", {"about": "ai_model"}, [
-        "(what|which) (gemini|google|ai|language|cloud) (model|models) ({using}|do you use)",
-        "{about} (gemini|google|ai|language|cloud) (model|models)",
+        "(what|which) (ai|language|cloud|{service}) (model|models) ({using}|do you use)",
+        "{about} (ai|language|cloud|{service}) (model|models)",
     ]),
     ("get_setup", {"about": "wake_phrase"}, [
         "{about} wake (word|phrase)",
@@ -290,10 +294,10 @@ COMMANDS = [
         "can (i|you) (use|search|look things up on|look up things on|look stuff up on) {wikipedia}",
     ]),
     ("say", {"text": SUMMARY}, [
-        "(what|which) (commands|requests|questions|things) (stay|are|are kept) (local|private|on sparky|on the device|here)",
-        "what stays (local|private|on sparky|on the device|here)",
-        "(what|which) (commands|requests|questions|things) (do not|never) (go to|leave|use) (google|gemini|sparky|the device)",
-        "what can you do without (google|gemini|the internet)",
+        "(what|which) (commands|requests|questions|things) (stay|are|are kept) (local|private|on {name}|on the device|here)",
+        "what stays (local|private|on {name}|on the device|here)",
+        "(what|which) (commands|requests|questions|things) (do not|never) (go to|leave|use) ({service}|{name}|the device)",
+        "what can you do without (the internet|{service})",
         "what can you (do|handle) (locally|privately|yourself|by yourself)",
         "(what|which) (commands|requests|questions|things) can you (do|handle) (locally|privately|yourself)",
     ]),
