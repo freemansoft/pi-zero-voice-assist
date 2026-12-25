@@ -5,6 +5,9 @@
 The assistant can read you the start of a [Wikipedia](https://en.wikipedia.org) article. It needs no
 key and no set-up.
 
+**Many look-ups need no AI service.** If you name a topic, the Pi asks Wikipedia itself and reads the
+answer. The AI service only gets questions, and topics with no article that fits.
+
 ## What you can say
 
 | Say | What happens |
@@ -17,7 +20,7 @@ key and no set-up.
 | "How do I look something up on Wikipedia?" | It explains how |
 | "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
 
-**A name is quickest,** because the Pi handles it alone. Questions go to the AI service.
+**A name is quickest,** because the Pi handles it alone.
 [This page has every wording](local-requests.md#wikipedia).
 
 ## What is sent

@@ -5,6 +5,9 @@
 The assistant gets the weather from [Open-Meteo](https://open-meteo.com). It needs no key and no
 set-up, apart from [telling the assistant where you live](#set-your-home).
 
+**Most weather requests need no AI service.** The Pi asks Open-Meteo itself and words the answer. The
+AI service only gets questions about a whole week, or in unfamiliar words.
+
 ## What you can ask
 
 | Say | You hear |

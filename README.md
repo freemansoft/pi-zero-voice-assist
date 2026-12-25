@@ -27,12 +27,12 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 **Contents:** [Tools](#tools) · [What stays on the Pi](#what-stays-on-the-pi) ·
 [How it fits together](#how-it-fits-together) · [Set up](#set-up) · [Run](#run) ·
 [Start at boot](#start-at-boot) · [Wake phrase](#wake-phrase) ·
-[Speech to text](#speech-to-text) · [Voices](#voices) ·
+[Speech to text](#speech-to-text) · [Text to speech](#text-to-speech) ·
 [Memory, and 1 GB boards](#memory) · [Speed](#how-long-answers-take) ·
 [Post to Discord](#post-to-discord) · [Reminders](#reminders) · [Add a tool](#add-a-tool) · [Check things](#check-things)
 
 **More detail:** [How requests are answered](docs/how-requests-are-answered.md) ·
-[Fitting Piper into memory](docs/piper-memory.md) ·
+[Speech to text](docs/speech-to-text.md) · [Text to speech](docs/text-to-speech.md) ·
 [Example tools for hardware you add](docs/hardware-tools.md) ·
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
 [Destinations](docs/destinations.md) ·
@@ -150,7 +150,7 @@ The answers come from the running program, so they match your options.
 | Ask | It says |
 |---|---|
 | "How are you set up?" | A summary, and what else you can ask |
-| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model and its size. Then the [windows](#from-recording-to-window), and the longest request |
+| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model and its size. Then the [windows](docs/speech-to-text.md#from-recording-to-window), and the longest request |
 | "What voice are you using?" | The speaking program and voice |
 | "What AI model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
@@ -216,7 +216,7 @@ flowchart TB
 The diagram leaves out a few things:
 
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
-  [Moonshine](#moonshine) runs inside it instead.
+  [Moonshine](docs/speech-to-text.md#moonshine) runs inside it instead.
 - **Some results** go back to the AI service to be put into words.
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
@@ -348,10 +348,10 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | Option | Does |
 |---|---|
 | None | Listens for "Hey Jarvis", uses Gemini, and chooses models by [memory](#memory) |
-| `--tts piper`, `rhvoice` or `flite` | Speaks with that [voice](#voices). Otherwise, [memory](#memory) decides |
+| `--tts piper`, `rhvoice` or `flite` | Speaks with that [voice](#text-to-speech). Otherwise, [memory](#memory) decides |
 | `--stt whisper` | Turns [speech into text](#speech-to-text) with Whisper. This is the default |
 | `--stt whisper-base` or `whisper-tiny` | The same, accurately or quickly |
-| `--stt moonshine` | Uses [Moonshine](#moonshine) instead. It needs more than 512 MB |
+| `--stt moonshine` | Uses [Moonshine](docs/speech-to-text.md#moonshine) instead. It needs more than 512 MB |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to an AI service |
@@ -447,153 +447,26 @@ It ignores the phrase while it is thinking or speaking.
 
 ## Speech to text
 
-Whisper runs on the Pi. Choose a model with `--stt whisper-NAME`:
+Whisper runs on the Pi, so no recording leaves it. Choose a model with `--stt`:
 
-| Name | Whisper model | Fully right, near | Fully right, far | Time for 2 to 4 s of speech |
-|---|---|---|---|---|
-| `base` (normal) | `ggml-base.en-q5_1` | 79% | 70% | 3.7 s |
-| `tiny` | `ggml-tiny.en-q5_1` | 62% | 58% | 2.5 s |
-
-- **The test,** on 23 December 2026, was 25 requests in 8 computer voices. They were as
-  quiet as the HAT hears people.
-- **One wrong word** counts as a miss. Many of the rest are still understood.
-- **`base`** needs about 40 MB more [memory](#memory).
-- **`tiny`** sometimes gets stuck and repeats itself.
-- **A hint** of words to expect is not used. It made `tiny` worse, and barely helped `base`.
-
-### Moonshine
-
-Moonshine is another model that runs on the Pi. Choose it with `--stt moonshine`. **It needs more
-than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
-
-| | Whisper `base` | Moonshine base |
+| Option | Fully right, near | Time for a short request |
 |---|---|---|
-| Time for 2.5 s of speech | 3.5 s | 1.3 s |
-| Time for 4 s of speech | 3.8 s | 2.0 s |
-| Time for 6 s of speech | 6.2 s | 3.3 s |
-| Fully right, near | 79% | 73% |
-| Fully right, far | 70% | 64% |
-| Fully right, in requests of about 4 to 10 s | 60% | 68% |
-| Memory at its peak | 140 MB | 285 MB |
+| `whisper-base` (normal) | 79% | 3.7 s |
+| `whisper-tiny` | 62% | 2.5 s |
+| `moonshine`, with more than 512 MB | 73% | 1.3 to 2.0 s |
 
-- **Times and memory** are from the Zero 2 W, on 24 December 2026. Nothing else was running.
-- **The rest** is the same test as above, plus 64 longer recordings.
-- **With a real voice, it did worse.** One person made 10 requests on a Pi 3. It got 4 right and
-  3 wrong, and heard no words in 3. Whisper is the better choice so far.
-- **Moonshine tiny** was tried too. It took 0.9 s, but only got 66% right near and 53% far.
-- **The code** is in `voice/moonshine.py`. It uses sherpa-onnx.
+With a real voice, Moonshine did worse. [Speech to text](docs/speech-to-text.md) has the tests
+and the settings to tune. It also shows how a recording starts and ends.
 
-### From recording to window
-
-This is for Whisper `base`. `tiny` always gets the 10.2 s window. Moonshine records in the same
-way, but has no window.
-
-```mermaid
-flowchart TB
-    start{"How did you start?"}
-    quiet["Record until<br/>1 or 2 s of quiet,<br/>or for 10 s"]
-    held["Record until<br/>you let go,<br/>or for 10 s"]
-    none(["Stop: nothing<br/>to transcribe"])
-    trim["Trim the quiet,<br/>leaving about 0.3 s"]
-    length{"How long is<br/>the recording?"}
-    small["6.4 s window"]
-    middle["7.7 s window"]
-    full["10.2 s window"]
-    whisper(["Whisper"])
-    start -->|"wake phrase, or a tap under 1 s"| quiet
-    start -->|"button held for 1 s or more"| held
-    quiet -->|"nobody spoke for 4 s,<br/>or you tap the button"| none
-    quiet -->|"speech"| trim
-    trim --> length
-    held --> length
-    length -->|"up to 4 s"| small
-    length -->|"4 to 6 s"| middle
-    length -->|"6 to 10 s"| full
-    small --> whisper
-    middle --> whisper
-    full --> whisper
-```
-
-`voice/listening.py` decides when a recording starts and ends:
-
-| You | Starts | Ends |
-|---|---|---|
-| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 1 s of quiet, or 2 s if you have said little |
-| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 1 s of quiet, or 2 s if you have said little |
-| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet, or 2 s if you have said little |
-| Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
-| Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
-| Tap the button while it listens | | At once, and Whisper is not used |
-
-Every recording stops at 10 seconds, even if you are still talking.
-
-Whisper takes as long over silence as over speech. So the program matches its window to
-the recording. The sizes are `WINDOWS`, in `voice/voice_loop.py`:
-
-| Recording | Window | Time with `base` |
-|---|---|---|
-| Up to 4 s | 6.4 s | 3.7 to 4.0 s |
-| 4 to 6 s | 7.7 s | 4.4 to 4.9 s |
-| 6 to 10 s | 10.2 s | 5.9 s |
-
-The window needs room to spare. The 6.4 s window got 42% of words wrong in 5 to 6 s
-recordings. The next size up got 1% wrong. `tiny` always uses the largest, because it
-repeats itself more in a smaller one.
-
-## Voices
+## Text to speech
 
 RHVoice, Flite and Piper are all installed. [Memory](#memory) decides which one speaks:
 
-- **512 MB or less:** RHVoice `slt`, which needs about 20 MB a phrase.
-- **More than 512 MB:** Piper `en_US-lessac-low`. It sounds more natural, but needs about
-  200 MB.
+- **512 MB or less:** RHVoice, which needs about 20 MB a phrase.
+- **More than 512 MB:** Piper. It sounds more natural, but needs about 200 MB.
 
-If Piper fails, RHVoice speaks. If that fails, Flite does.
-
-These were tried on the Pi Zero 2 W, on 23 December 2026. None uses the cloud.
-
-| Voice | Sounds like | File | Peak memory | Load | Short reply | Long reply |
-|---|---|---|---|---|---|---|
-| Flite `slt` (fallback) | US woman, mechanical | Built in | 15 MB | None | 0.7 to 1.0 s | 0.7 s |
-| Flite `eey` | US woman | 12 MB | 34 MB | None | 0.7 to 1.3 s | 1.2 s |
-| Flite `ljm` | US woman | 12 MB | 32 MB | None | 0.6 to 1.1 s | 1.1 s |
-| Flite `clb` | US woman | 27 MB | 54 MB | None | 2.0 to 2.1 s | 2.6 s |
-| Flite `bdl` | US man | 22 MB | 46 MB | None | 0.9 to 1.7 s | 1.3 s |
-| Flite `aew` | US man | 27 MB | 54 MB | None | 1.0 to 2.1 s | 1.7 s |
-| RHVoice `slt` (in use) | US woman | 8 MB | 20 MB | None | 1.1 to 1.5 s | 1.7 s |
-| RHVoice `clb` | US woman | 10 MB | 21 MB | None | 1.2 to 1.3 s | 1.8 s |
-| RHVoice `bdl` | US man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
-| RHVoice `alan` | Scottish man | 9 MB | 20 MB | None | 1.1 to 1.2 s | 1.7 s |
-| Piper `en_US-lessac-low` (with `--tts piper`) | US woman | 63 MB | 194 MB | 7.1 s | 0.9 s | 2.8 s |
-| Piper `en_US-ryan-low` | US man | 63 MB | 184 MB | 6.8 s | 0.9 s | 2.4 s |
-| Piper `en_US-amy-low` | US woman | 63 MB | 202 MB | 12.3 s | 1.3 s | 3.3 s |
-| Piper `en_GB-alan-low` | British man | 63 MB | 202 MB | 6.8 s | 1.2 s | 3.3 s |
-| Piper `en_US-lessac-medium` | US woman, higher quality | 63 MB | 207 MB | 6.8 s | 1.3 s | 3.4 s |
-| Kitten TTS 2 Pico, `eleanor` | Woman | 8 MB | 111 MB | 5.5 s | 2.0 s | 3.8 s |
-| Kitten TTS 2 Pico int4, `eleanor` | Woman | 4 MB | 96 MB | 3.7 s | 1.9 s | 3.7 s |
-| Kitten TTS 2 Nano, `grace` | Woman | 17 MB | 197 MB | 4.9 s | 5.0 s | 8.6 s |
-| Silero | Not tried | 57 MB | | | | |
-
-- **Reply times** are for making all of the speech. The short reply is "Timer set for ten
-  minutes." The long one gives the temperature and uptime, in 15 words.
-- **Peak memory** is for the voice alone, on the long reply.
-- **Flite and RHVoice** start afresh each time, so the times include loading. The first run
-  is the slower one.
-- **RHVoice** makes two phrases at once, so that the next is ready in time. It comes from
-  Debian's `rhvoice` and `rhvoice-english`.
-- **Flite's extra voices** are at <http://www.festvox.org/flite/packed/flite-2.0/voices/>.
-- **Kitten** normally needs PyTorch and spaCy, which are far too big here. These figures
-  use Piper's eSpeak instead, so it may pronounce words worse than it should.
-- **Silero** has no English voice without PyTorch, a 468 MB download.
-
-### Change the voice
-
-- **RHVoice:** set `RHVOICE_VOICE` in `voice/speech.py` to `clb`, `bdl` or `alan`.
-  `RHVOICE_LOUDNESS` evens out how loud they are. Then deploy and restart.
-- **Piper, RHVoice or Flite:** [set up the service again](#start-at-boot) with
-  `--tts piper`, `--tts rhvoice` or `--tts flite`.
-- **Another Piper voice:** set `VOICE` and `VOICE_URL` in `scripts/install-packages.sh`.
-  Set `PIPER_VOICE` in `voice/speech.py` too.
+Choose one yourself with `--tts`. [Text to speech](docs/text-to-speech.md) compares 18 voices,
+and explains how to change to another.
 
 ## Memory
 
@@ -624,7 +497,7 @@ little. These were measured, except the first:
 | Whisper and voice | Does it fit? |
 |---|---|
 | `base` and RHVoice | **Yes.** An estimated 340 MB at the worst moment |
-| `tiny` and Piper | **Just.** See [Fitting Piper into memory](docs/piper-memory.md) |
+| `tiny` and Piper | **Just.** See [Fitting Piper into memory](docs/text-to-speech.md#fitting-piper-into-memory) |
 | `base` and Piper | **Not advised,** and not measured. Expect slow replies |
 
 ### With 1 GB
