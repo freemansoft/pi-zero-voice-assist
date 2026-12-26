@@ -101,10 +101,10 @@ COMMANDS = [
 
     # Timers
     ("set_timer", {}, [
-        "[set|start|create] [a|an] [{label}] timer [for] {duration}",
-        "[set|start|create] [a|an] {duration} [{label}] timer",
-        "(set|start|create) (a|an) timer [for] {duration} (for [the]|called) {label}",
-        "(set|start|create) (a|an) {duration} timer (for [the]|called) {label}",
+        "[set|start|create] [a|an|the|my] [{label}] timer [for] {duration}",
+        "[set|start|create] [a|an|the|my] {duration} [{label}] timer",
+        "(set|start|create) (a|an|the|my) timer [for] {duration} (for [the]|called) {label}",
+        "(set|start|create) (a|an|the|my) {duration} timer (for [the]|called) {label}",
     ]),
     ("cancel_timers", {}, ["(cancel|stop|clear|delete) {timer}"]),
     ("list_timers", {}, [

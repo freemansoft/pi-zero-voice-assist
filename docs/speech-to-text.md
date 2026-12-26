@@ -26,7 +26,7 @@ unless you choose another model with `--stt`. This page compares the models, and
   quiet as the HAT hears people.
 - **One wrong word** counts as a miss. Many of the rest are still understood.
 - **`base`** needs about 40 MB more [memory](../README.md#memory).
-- **`tiny`** sometimes gets stuck and repeats itself.
+- **`tiny`** sometimes gets stuck and repeats itself. [`base` can too](#when-whisper-gets-stuck).
 - **A hint** of words to expect is not used. It made `tiny` worse, and barely helped `base`.
 
 ### A phrase that it mishears
@@ -159,6 +159,7 @@ The [log](../README.md#now-that-it-is-a-service) shows how well it works:
 | "Early start: transcribed in 3.7 s" | How long the early text took |
 | "Early start: transcribed", twice | You paused, and it started again before the wait was over |
 | "Early start: not used" | You said more, so it was done again after the wait |
+| "Whisper got stuck, so trying again" | It [repeated itself](#when-whisper-gets-stuck) |
 | "Carried on after a pause of 0.8 s" | How long you paused during a request |
 
 If many pauses are a little longer than `EARLY`, raise it.
@@ -177,6 +178,24 @@ the recording. The sizes are `WINDOWS`, in `voice/voice_loop.py`:
 The window needs room to spare. The 6.4 s window got 42% of words wrong in 5 to 6 s
 recordings. The next size up got 1% wrong. `tiny` always uses the largest, because it
 repeats itself more in a smaller one.
+
+### When Whisper gets stuck
+
+Whisper can repeat one letter or word, such as "W W W W". The same recording does that every time. So the
+program does this:
+
+- **It limits the length** of the text, to suit the recording. Then less time is wasted.
+- **It tries once more,** with 0.3 s of silence at the start.
+- **If that gets stuck too,** it counts as hearing nothing. The AI service isn't asked.
+
+It takes many repeats to count, so "Stop, stop, stop" still works.
+
+This was tried on a Pi 3, on 26 December 2026. There were 40 recordings of a real voice, from 8 feet away:
+
+| Recordings | Before | Now |
+|---|---|---|
+| The one that got stuck | "W W W W", after 10.1 s | "Wiggly your ears", after 7.1 s |
+| The other 39 | | The same text |
 
 ## What you can tune
 
@@ -203,5 +222,5 @@ mono WAV file.
 | You aren't sure what it heard | Say "What did you hear?" |
 | It cuts you off when you pause | Hold the button while you speak, or raise `END_SILENCE` |
 | It often mishears one phrase | Use other words, or [add a way of asking](../README.md#add-a-way-of-asking) |
-| It repeats itself | Use `base`. `tiny` does this more often |
+| It repeats itself | Use `base`. `tiny` does this more often. It [tries again](#when-whisper-gets-stuck) by itself |
 | Moonshine hears no words | Use Whisper |

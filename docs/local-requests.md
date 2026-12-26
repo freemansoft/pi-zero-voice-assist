@@ -87,10 +87,10 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| Set a timer for 10 minutes | `[set / start / create] [a / an] [<label>] timer [for] <duration>` |
-| Set a 10 minute timer | `[set / start / create] [a / an] <duration> [<label>] timer` |
-| Set a timer for 10 minutes for the pasta | `(set / start / create) (a / an) timer [for] <duration> (for [the] / called) <label>` |
-| Set a 10 minute timer for the pasta | `(set / start / create) (a / an) <duration> timer (for [the] / called) <label>` |
+| Set a timer for 10 minutes | `[set / start / create] [a / an / the / my] [<label>] timer [for] <duration>` |
+| Set a 10 minute timer | `[set / start / create] [a / an / the / my] <duration> [<label>] timer` |
+| Set a timer for 10 minutes for the pasta | `(set / start / create) (a / an / the / my) timer [for] <duration> (for [the] / called) <label>` |
+| Set a 10 minute timer for the pasta | `(set / start / create) (a / an / the / my) <duration> timer (for [the] / called) <label>` |
 | Cancel my timers | `(cancel / stop / clear / delete) {timer}` |
 | How long is left? | `how (long / much time / much longer) (is / do i have) (left / remaining) [on {timer}]` |
 | How long is on my timers? | `how (long / much time / much longer) [is] on {timer}` |

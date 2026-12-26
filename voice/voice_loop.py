@@ -50,10 +50,15 @@ WINDOWS = ((4.0, 320), (6.0, 384))  # for recordings up to this many seconds
 
 # Sent with every clip. whisper-server ignores its own --no-fallback option, and
 # an unclear clip could take over 20 s: up to five retries, each of which can
-# repeat words until it hits Whisper's limit. This allows one retry and caps the
-# length. Ten seconds of fast speech is about 50 tokens. max_tokens needs the
-# server built by scripts/build-whisper.sh; others ignore it.
-WHISPER_FIELDS = {"response_format": "json", "temperature_inc": "0.6", "max_tokens": "80"}
+# repeat words until it hits Whisper's limit. This allows one retry, and
+# most_tokens() caps the length.
+WHISPER_FIELDS = {"response_format": "json", "temperature_inc": "0.6"}
+
+# Whisper can get stuck on one letter, word or phrase: "W W W W". The same audio does so every time, but
+# a little silence before it can be enough to change that.
+STUCK = re.compile(r"([a-z])(?: \1)+"  # nothing but one letter
+                   r"|(?:.* )?(?:(\w+)(?: \2){6,}|(\w+(?: \w+){1,3})(?: \3){3,})(?: .*)?")
+LEAD_IN = bytes(round(0.3 * RATE) * 2)
 
 # The Voice HAT's microphones are very quiet: normal speech averages about
 # -51 dB. Recordings are boosted before Whisper sees them. The gain is capped so
@@ -82,6 +87,20 @@ def window(seconds: float, model: str) -> int:
     if model == "tiny":
         return FULL_WINDOW
     return next((steps for longest, steps in WINDOWS if seconds <= longest), FULL_WINDOW)
+
+
+def most_tokens(seconds: float) -> int:
+    """The longest text to allow for a recording, so that getting stuck wastes little time.
+
+    Ten seconds of fast speech is about 50 tokens. This needs the server built by
+    scripts/build-whisper.sh; others ignore it.
+    """
+    return min(80, 10 + round(7 * seconds))
+
+
+def stuck(text: str) -> bool:
+    """Whether Whisper repeated itself, rather than the speaker: "No, no, no" is not enough."""
+    return bool(STUCK.fullmatch(" ".join(re.findall(r"[\w']+", text.lower()))))
 
 
 def choose_model(name: str | None, prefer_small: bool = False) -> str:
@@ -143,10 +162,20 @@ class Whisper:
             raise RuntimeError(f"whisper-server stopped:\n{tail}")
 
     def transcribe(self, wav: bytes) -> str:
+        """The text, or "" if Whisper gets stuck twice."""
+        text = self.request(wav)
+        if not stuck(text):
+            return text
+        print(f"Whisper got stuck, so trying again: {text.strip()[:40]}", flush=True)
+        text = self.request(to_wav(LEAD_IN + wav[44:]))  # 44 bytes of header
+        return "" if stuck(text) else text
+
+    def request(self, wav: bytes) -> str:
         self.check_running()
         boundary = uuid.uuid4().hex
         seconds = (len(wav) - 44) / 2 / RATE  # 44 bytes of header
-        settings = {**WHISPER_FIELDS, "audio_ctx": window(seconds, self.model)}
+        settings = {**WHISPER_FIELDS, "audio_ctx": window(seconds, self.model),
+                    "max_tokens": most_tokens(seconds)}
         fields = "".join(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
             for name, value in settings.items())

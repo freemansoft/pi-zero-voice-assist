@@ -8,6 +8,7 @@ import threading
 import tempfile
 import unittest
 import wave
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -398,6 +399,43 @@ class MoonshineTest(unittest.TestCase):
 
 
 class WhisperTest(unittest.TestCase):
+    def hears(self, *texts):
+        whisper = object.__new__(voice_loop.Whisper)
+        whisper.request = mock.Mock(side_effect=texts)
+        return whisper
+
+    def test_stuck(self):
+        for text in ("W W", " W W W W W W W W W", "W U" + " U" * 20, "Set the" + " the" * 8,
+                     "to check, to check, to check, to check", "Look up, look up, look up, look up, look up"):
+            self.assertTrue(voice_loop.stuck(text), text)
+        for text in ("", "No, no, no.", "Stop, stop, stop, stop!", "Never mind, never mind.", "What is a W?",
+                     "Look up Duran Duran", "Look up W. W. Jacobs", "Set a timer for 2 minutes and 2 seconds",
+                     "Add bye bye to my list.", "I"):
+            self.assertFalse(voice_loop.stuck(text), text)
+
+    def test_good_text_is_made_once(self):
+        whisper = self.hears(" What time is it?")
+        self.assertEqual(whisper.transcribe(voice_loop.to_wav(bytes(3200))), " What time is it?")
+        whisper.request.assert_called_once()
+
+    def test_tries_again_after_getting_stuck(self):
+        whisper = self.hears("W W W W", " Wiggle your ears.")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(whisper.transcribe(voice_loop.to_wav(b"\1\0" * 1600)), " Wiggle your ears.")
+        again = whisper.request.call_args_list[1].args[0]
+        self.assertEqual(again, voice_loop.to_wav(bytes(9600) + b"\1\0" * 1600))
+
+    def test_stuck_twice_is_no_speech(self):
+        whisper = self.hears("W W W W", "W W W W")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(whisper.transcribe(voice_loop.to_wav(bytes(3200))), "")
+
+    def test_room_for_fast_speech(self):
+        self.assertEqual(voice_loop.most_tokens(1.6), 21)
+        self.assertEqual(voice_loop.most_tokens(10), 80)
+        for seconds in range(1, 11):  # five tokens a second is fast
+            self.assertGreater(voice_loop.most_tokens(seconds), 5 * seconds)
+
     def test_window_has_room_to_spare(self):
         for seconds, steps in ((0.5, 320), (4.0, 320), (4.1, 384), (6.0, 384), (6.1, 512), (10.0, 512)):
             self.assertEqual(voice_loop.window(seconds, "base"), steps)
