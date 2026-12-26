@@ -195,7 +195,7 @@ free.
 ### Moving ears
 
 Say "Wiggle your ears". It says "Watch my ears." Then both ears go back and forward twice, and stop
-in the middle. The code is in `voice/ears.py`.
+in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/README.md) holds the servos.
 
 | Position | Servo 4 (GPIO 12) | Servo 2 (GPIO 13) |
 |---|---|---|

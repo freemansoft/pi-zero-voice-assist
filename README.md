@@ -42,7 +42,8 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
 [Destinations](docs/destinations.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
-[What you can say without an AI service](docs/local-requests.md)
+[What you can say without an AI service](docs/local-requests.md) ·
+[3D-printed head with moving ears](case/README.md)
 
 ## Tools
 
@@ -706,7 +707,8 @@ On the Pi, [stop the service](#now-that-it-is-a-service) first.
 
 ## License
 
-[MIT](LICENSE). The packages that the scripts install have their own licenses:
+[MIT](LICENSE), except [the 3D-printed head](case/README.md#license), which is CC BY 4.0. The
+packages that the scripts install have their own licenses:
 
 - **RHVoice** comes from the "non-free" part of Debian. Its voices have differing terms.
 - **Piper** (`piper-tts`) is GPL-3.0-or-later. That matters if you pass on a copy together
