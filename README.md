@@ -22,6 +22,9 @@ only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs
 | Quick blinks | **Waiting for the AI service**, so the text of your request has been sent |
 | Off, or as you last asked | Idle |
 
+**If it asks you something, just answer.** You don't need the wake phrase. See
+[When it asks you something](#when-it-asks-you-something).
+
 If you left the light on, it goes off for a moment before listening.
 
 You can [control this light too](docs/local-requests.md#button-light). The assistant takes it over during each request.
@@ -98,6 +101,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 - **Your voice** is never sent, only text.
 - **The text goes to one AI service,** the one that you [chose](docs/destinations.md).
 - **The microphone** is always on for the wake phrase. That audio is never saved.
+- **After it asks you something,** it treats what it hears next as your answer.
 - **The log** stays on the Pi. It includes the text of your requests.
 - **With Gemini,** Google may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
@@ -132,6 +136,17 @@ Use this to tell a mishearing from a poor answer:
 It only remembers the last request, and forgets it at a restart. The
 [log](#now-that-it-is-a-service) has older ones. This doesn't work with
 `--no-local`.
+
+### When it asks you something
+
+Some replies end with a question, such as "How long should the timer be?" The light then comes on
+again, and you can answer without the wake phrase.
+
+- **To say nothing,** wait about 4 seconds. The light goes off.
+- **To end it sooner,** tap the button, or say "Never mind".
+- **It listens at most twice in a row.** After that, it needs the wake phrase or a tap. So a
+  television can't keep it talking.
+- **The AI service remembers its question** for 5 minutes, so you can also answer later.
 
 ### Never mind
 
@@ -609,7 +624,7 @@ what a bot needs to know.
 |---|---|
 | "Remind me to file my taxes" | It has no time, so it goes to [Discord](#post-to-discord) as `todo: File my taxes` |
 | "Remind me in 20 minutes to check the oven" | The assistant says "Reminder: check the oven" then |
-| "Remind me on April 10 to file my taxes" | The assistant can't do dates yet, and says so. Say "Hey Jarvis", then "Yes", to make it a to-do |
+| "Remind me on April 10 to file my taxes" | The assistant can't do dates yet, and says so. It asks if you want a to-do instead, so say "Yes" |
 | "Remind me to call Mom at 5 PM" | The AI service works out how long that is. It has to be within 24 hours |
 
 - **A restart loses timed reminders,** like timers.

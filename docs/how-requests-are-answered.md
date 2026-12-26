@@ -174,3 +174,24 @@ sequenceDiagram
 ```
 
 [Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.
+
+## When it asks a question: "Set a timer"
+
+The program listens again if a reply ends with a question mark. `MAX_ANSWERS` in `voice/voice_loop.py`
+limits how many times in a row.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Voice as voice_loop.py
+    participant Gem as assistant.py, gemini.py
+    You->>Voice: "Hey Jarvis", then "Set a timer"
+    Voice->>Gem: destination(text)
+    Gem-->>Voice: "How long should the timer be?"
+    Voice->>You: speaks the question
+    Note over Voice: Ends with "?":<br/>the light is on, listening again
+    You->>Voice: "Ten minutes"
+    Voice->>Gem: destination(text), which has the question in its history
+    Gem-->>Voice: "Timer set for 10 minutes."
+    Voice->>You: speaks the reply
+```

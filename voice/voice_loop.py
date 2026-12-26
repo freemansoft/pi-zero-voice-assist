@@ -31,7 +31,7 @@ import speech
 from about import Request, setup
 from destinations import DESTINATIONS, without_local
 from assistant import SpokenError
-from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_until_quiet, wait_for_start
+from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_answer, record_until_quiet, wait_for_start
 from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
@@ -73,6 +73,7 @@ SERVER_PORT = 8178
 # Held from the start of a request to the spoken reply, so that a timer never talks over the
 # user or finds the speaker busy.
 conversation = threading.Lock()
+MAX_ANSWERS = 2  # in a row without the wake phrase or a tap, in case it is hearing a television
 HEARD_S = 1.5  # how much of a reminder has to be said for a tap to mean that it was heard
 
 
@@ -343,17 +344,49 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                         print("Cancelled while listening", flush=True)
                         continue
                     reply = respond_safely(head_start, destination, light, pcm, tidy)
-                    if reply and speech.stopped.is_set():
-                        print("Stopped before the reply", flush=True)
-                    elif reply:
-                        try:
-                            speak(reply)  # which changes the light when the sound starts
-                        except Exception as error:
-                            print(f"Could not speak: {error}", file=sys.stderr, flush=True)
-                        setup.finished(speech.started_after)
+                    asked = say(reply) and is_question(reply)
+                    for _ in range(MAX_ANSWERS):
+                        if not asked:
+                            break
+                        pcm = hear_answer(light, recent, head_start)
+                        if speech.stopped.is_set():
+                            print("Cancelled while listening", flush=True)
+                            break
+                        # As after the wake phrase, a noise gets no reply.
+                        reply = respond_safely(head_start, destination, light, pcm, phrase.remove_from if phrase else str.strip)
+                        asked = say(reply) and is_question(reply)
                 finally:
                     light.idle()
                     ears.reply_ended(speech.stopped.is_set())
+
+
+def say(reply: str) -> bool:
+    """Speak a reply, if there is one. Whether all of it was said."""
+    if not reply:
+        return False
+    if speech.stopped.is_set():
+        print("Stopped before the reply", flush=True)
+        return False
+    said = True
+    try:
+        speak(reply)  # which changes the light when the sound starts
+    except Exception as error:
+        print(f"Could not speak: {error}", file=sys.stderr, flush=True)
+        said = False
+    setup.finished(speech.started_after)
+    return said and not speech.stopped.is_set()
+
+
+def is_question(reply: str) -> bool:
+    return reply.rstrip(" \"'”’)").endswith("?")
+
+
+def hear_answer(light: Light, recent, head_start: HeadStart) -> bytes | None:
+    """Listen again after asking the user something, so that they can just answer."""
+    print("Listening for an answer", flush=True)
+    with Microphone() as mic:
+        light.listening()
+        return record_answer(mic, level, recent, speech.stopped.is_set, early=head_start.begin)
 
 
 def respond_safely(transcriber: Whisper | Moonshine | HeadStart, destination, light: Light, pcm: bytes | None, tidy) -> str:

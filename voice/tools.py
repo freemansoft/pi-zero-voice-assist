@@ -367,7 +367,7 @@ class Tools:
             raise ValueError("text must say what to do")
         if when or seconds is not None and whole_number(seconds, "seconds", 1, 10**9) > MAX_TIMER_S:
             return ("I can't set reminders for a date yet, so nothing is set. "
-                    "Say yes if you want it on your to-do list instead.")
+                    "Do you want it on your to-do list instead?")
         if seconds is None:
             return self.post_item("todo", text)
         self._start(whole_number(seconds, "seconds", 1, MAX_TIMER_S), f"reminder, {text},", f"Reminder: {text}.")

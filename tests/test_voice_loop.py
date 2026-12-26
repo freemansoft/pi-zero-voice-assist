@@ -266,6 +266,55 @@ class ButtonTest(unittest.TestCase):
                 self.assertEqual(self.requests(by_button, False, True, False), ([b"request"] * 2, ["Hi."] * 2))
                 self.assertEqual(self.ears_stopped, [False, True, False])
 
+    def converse(self, replies, answers, by_button=False):
+        """Run the loop for one request. Returns what was passed on, and what was said."""
+        light, ears, button, answers = mock.Mock(), mock.Mock(), mock.Mock(), list(answers)
+
+        def answer(*args, early):
+            self.assertTrue(voice_loop.conversation.locked())  # so no timer talks over the user
+            if (heard := answers.pop(0)) == "tap":
+                button.when_pressed()
+                return None
+            return heard
+
+        class Done(Exception):
+            pass
+        with mock.patch.multiple(voice_loop, Microphone=mock.MagicMock(), load_wake_word=mock.DEFAULT, speak=mock.DEFAULT, setup=mock.DEFAULT,
+                                 record_after_press=mock.DEFAULT, record_until_quiet=mock.DEFAULT, record_answer=answer,
+                                 respond_safely=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \
+                mock.patch.object(voice_loop, "wait_for_start", side_effect=[(by_button, [(b"", -40)]), Done]), \
+                self.assertRaises(Done):
+            made["record_after_press"].return_value = made["record_until_quiet"].return_value = b"request"
+            made["respond_safely"].side_effect = replies
+            voice_loop.run_loop(mock.Mock(), mock.Mock(), button, light, ears, mock.Mock(words="Hey Jarvis"))
+        self.assertEqual(answers, [])
+        self.assertEqual(light.mock_calls[-1], mock.call.idle())
+        ears.reply_ended.assert_called_once()
+        return [c.args[3] for c in made["respond_safely"].call_args_list], [c.args[0] for c in made["speak"].call_args_list][1:]
+
+    def test_a_question_can_be_answered(self):
+        for by_button in (False, True):
+            self.assertEqual(self.converse(["How long?", "Set."], [b"ten"], by_button), ([b"request", b"ten"], ["How long?", "Set."]))
+
+    def test_nobody_answers(self):
+        self.assertEqual(self.converse(["How long?", ""], [None]), ([b"request", None], ["How long?"]))
+
+    def test_a_tap_ends_the_wait_for_an_answer(self):
+        self.assertEqual(self.converse(["How long?"], ["tap"]), ([b"request"], ["How long?"]))
+
+    def test_only_two_answers_in_a_row(self):
+        self.assertEqual(self.converse(["A?", "B?", "C?"], [b"1", b"2"]), ([b"request", b"1", b"2"], ["A?", "B?", "C?"]))
+
+    def test_what_is_a_question(self):
+        for reply, question in (("How long?", True), ('Did you mean "pins?"', True), ("Which one? ", True), ("It is noon.", False),
+                                ("Why? Nobody knows.", False), ("", False)):
+            self.assertEqual(voice_loop.is_question(reply), question, reply)
+
+    def test_no_answer_is_wanted_if_the_question_was_not_heard(self):
+        for speak in (lambda _: self.speech.stop(), mock.Mock(side_effect=OSError)):
+            with mock.patch.multiple(voice_loop, speak=speak, setup=mock.DEFAULT, print=mock.DEFAULT, create=True):
+                self.assertFalse(voice_loop.say("How long?"))
+
     def announce(self, *taps):
         """taps has how long each announcement is heard before a tap, or None for no tap."""
         clock, taps, said = [100.0], list(taps), []

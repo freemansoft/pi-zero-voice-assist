@@ -24,6 +24,7 @@ MAX_RECORD = blocks(10)  # what Whisper is set up to take, see FULL_WINDOW in vo
 RELEASE_TAIL = blocks(0.16)  # people let go of the button on their last syllable
 TAP = blocks(1.0)  # a shorter press is a tap: keep listening after it
 TAP_MARGIN = 9.0  # how many decibels above the background is speech, after a tap
+MIC_START = blocks(0.24)  # the microphone can click as it is turned on
 CLICK = 2  # blocks at each end of a press that can hold the button's own noise
 
 # After the wake phrase or a tap:
@@ -150,6 +151,18 @@ def record_until_quiet(mic, level, recent, cancelled=lambda: False, early=None) 
     """
     threshold = speech_threshold([l for _, l in recent])
     return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold, cancelled=cancelled, early=early)
+
+
+def record_answer(mic, level, recent, cancelled=lambda: False, early=None) -> bytes | None:
+    """Record the answer to a question that was just asked aloud. mic has only just been turned on.
+
+    recent is from before the request, for the level of the room. Returns None if nobody speaks, or if
+    it is cancelled. early is for until_quiet().
+    """
+    for _ in range(MIC_START):
+        mic.read()
+    quiet = background([l for _, l in recent])
+    return until_quiet(mic, level, [], quiet + TAP_MARGIN, (), quiet, cancelled, early)
 
 
 def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancelled=lambda: False, early=None) -> bytes | None:

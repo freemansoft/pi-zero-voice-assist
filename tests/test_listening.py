@@ -209,6 +209,29 @@ class WaitForStartTest(unittest.TestCase):
         self.assertEqual((self.mic.reads, wake.resets), (8, 2))
 
 
+class RecordAnswerTest(unittest.TestCase):
+    CLICK = -50  # as the microphone is turned on
+
+    def record(self, levels, cancelled=lambda: False):
+        self.mic = FakeMic([self.CLICK] * 2 + levels)
+        pcm = listening.record_answer(self.mic, level, [(b"", QUIET)] * 40 + [(b"", VOICE)] * 10, cancelled)
+        return None if pcm is None else recorded(pcm)
+
+    def test_answer(self):
+        self.assertEqual(self.record([QUIET] * 15 + [VOICE] * 6), [QUIET] * MARGIN + [VOICE] * 6 + [QUIET] * MARGIN)
+
+    def test_quick_answer_is_kept_without_the_click(self):
+        answer = self.record([QUIET] * 2 + [VOICE] * 6)
+        self.assertEqual((answer.count(VOICE), answer.count(self.CLICK)), (6, 0))
+
+    def test_nobody_answers(self):
+        self.assertIsNone(self.record([]))
+        self.assertEqual(self.mic.reads, listening.MIC_START + WAIT_FOR_SPEECH + 1)
+
+    def test_cancelling(self):
+        self.assertIsNone(self.record([VOICE] * 6, lambda: True))
+
+
 class RecordAfterPressTest(unittest.TestCase):
     CLICK = -30
 
