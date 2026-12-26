@@ -26,6 +26,7 @@ class SetupPiTest(unittest.TestCase):
         settings = self.config.read_text()
         self.assertTrue(settings.startswith("#dtparam=audio=on\n"))
         self.assertEqual(settings.count("dtoverlay=googlevoicehat-soundcard"), 1)
+        self.assertEqual(settings.count("dtoverlay=pwm"), 1)
         return done
 
     def test_no_warning_with_the_hat(self):
@@ -34,6 +35,16 @@ class SetupPiTest(unittest.TestCase):
             done = self.run_script()
             self.assertEqual(done.stderr, "")
             self.assertIn("Found the Voice HAT", done.stdout)
+
+    def test_servos_get_pins_that_the_sound_does_not_use(self):
+        self.run_script()
+        self.assertIn("[all]\n# Hardware PWM for servos on GPIO 12 and 13\n"
+                      "dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4\n", self.config.read_text())
+
+    def test_other_pwm_settings_are_kept(self):
+        self.config.write_text("dtparam=audio=on\ndtoverlay=pwm,pin=12,func=4\n")
+        self.run_script()
+        self.assertIn("\ndtoverlay=pwm,pin=12,func=4\n", self.config.read_text())
 
     def test_warns_without_a_hat(self):
         self.assertIn("WARNING: no Voice HAT was found", self.run_script().stderr)

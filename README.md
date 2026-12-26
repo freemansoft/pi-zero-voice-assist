@@ -328,7 +328,8 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 ssh-copy-id zap@sparky
 ```
 
-Install the packages and turn on the HAT. Then turn off the default audio, and reboot:
+Install the packages and turn on the HAT. Then turn off the default audio, and reboot. This also sets up
+[two servo headers](docs/hardware-tools.md#servos-and-hardware-pwm):
 
 ```bash
 scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"

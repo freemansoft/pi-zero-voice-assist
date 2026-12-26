@@ -10,6 +10,9 @@
 set -euo pipefail
 
 OVERLAY="dtoverlay=googlevoicehat-soundcard"
+# Steady signals for servos on the HAT's servo headers 4 (GPIO 12) and 2 (GPIO 13). The pins have
+# to be named, because the default ones, 18 and 19, carry the HAT's sound.
+SERVO_OVERLAY="dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4"
 # What the HAT's ID chip says. The Pi reads the chip when it starts.
 HAT_PRODUCT="${HAT_PRODUCT:-/proc/device-tree/hat/product}"
 VOICE_HAT="Google AIY audioHAT Board v1"
@@ -61,8 +64,27 @@ configure_audio() {
     grep -nE "dtparam=audio|$OVERLAY" "$config"
 }
 
+# TODO: ask during installation whether servos are connected, and only do this if they are.
+# For now it is always done. Without servos, it only takes GPIO 12 and 13.
+configure_servos() {
+    local config="$1"
+
+    # Leave any hardware PWM setting that is there already.
+    if ! grep -qE "^[[:space:]]*dtoverlay=pwm" "$config"; then
+        printf '\n[all]\n# Hardware PWM for servos on GPIO 12 and 13\n%s\n' "$SERVO_OVERLAY" >> "$config"
+    fi
+
+    echo "Servo settings in $config:"
+    grep -nE "^[[:space:]]*dtoverlay=pwm" "$config"
+}
+
+configure() {
+    configure_audio "$1"
+    configure_servos "$1"
+}
+
 if [ "${1:-}" = "--config-only" ]; then
-    configure_audio "${2:?give the config file to edit}"
+    configure "${2:?give the config file to edit}"
     exit 0
 fi
 
@@ -77,6 +99,6 @@ if [ "${1:-}" = "--packages-only" ]; then
     echo "Done."
 else
     # Last, so that a failed install changes no settings, and a warning stays on the screen.
-    configure_audio /boot/firmware/config.txt
-    echo "Done. The sound settings take effect after a reboot."
+    configure /boot/firmware/config.txt
+    echo "Done. The sound and servo settings take effect after a reboot."
 fi

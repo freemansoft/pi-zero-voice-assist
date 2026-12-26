@@ -96,7 +96,8 @@ flowchart LR
 | 16, 18, 19, 20, 21 | **Taken:** sound (amplifier switch and I2S) |
 | 23, 25 | **Taken:** button and its LED |
 | 0, 1 | **Taken:** the HAT's ID chip |
-| 26, 6, 13, 5, 12, 24 | Free: [servo headers](#servo-and-driver-headers) 0 to 5 |
+| 26, 6, 5, 24 | Free: [servo headers](#servo-and-driver-headers) 0, 1, 3 and 5 |
+| 13, 12 | Free: servo headers 2 and 4. Set up for [hardware PWM](#servos-and-hardware-pwm) |
 | 4, 17, 27, 22 | Free: [driver headers](#servo-and-driver-headers) 0 to 3 |
 | 2, 3 | Free: I2C |
 | 7, 8, 9, 10, 11 | Free: SPI |
@@ -110,7 +111,8 @@ cat /proc/device-tree/hat/product
 
 ### Servo and driver headers
 
-These details are from [Google's guide to the HAT](https://aiyprojects.withgoogle.com/voice-v1/). They have not been tried here.
+These details are from [Google's guide to the HAT](https://aiyprojects.withgoogle.com/voice-v1/). Only servo headers 2
+and 4 have been tried here.
 
 | | Servo headers | Driver headers |
 |---|---|---|
@@ -119,24 +121,35 @@ These details are from [Google's guide to the HAT](https://aiyprojects.withgoogl
 | Limit | 25 mA on the GPIO | 1 A at most. A fuse on the 5 V pin holds 0.5 A |
 | Suits | A servo's signal wire, or an LED | A small 5 V fan, motor or relay |
 
-- **There is no servo chip.** The Pi makes the signal, in software or with
+- **There is no servo chip.** The Pi makes the signal, with
   [hardware PWM](#servos-and-hardware-pwm).
 - **On a driver header,** connect the part to 5 V and the switched ground. Turning the
   GPIO on runs the part.
 
 ### Servos and hardware PWM
 
-None of this has been tried here. PWM is a stream of pulses. Their length sets a servo's angle or an
-LED's brightness.
+PWM is a stream of pulses. Their length sets a servo's angle or an LED's brightness.
 
 | You want | Use |
 |---|---|
-| To move something now and then | gpiozero's `AngularServo`. Call `detach()` once it has moved, so that it can't twitch |
-| One or two servos that hold their place | Hardware PWM on GPIO 12 and 13 |
-| Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals |
+| One or two servos | Hardware PWM on GPIO 12 and 13 |
+| Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals. This is untried |
 
-**gpiozero times its pulses in software,** on every pin. A busy processor can make a servo twitch.
-Hardware PWM stays steady, but gpiozero can't use it.
+**Don't use software PWM for a servo.** The Pi's processor times those pulses, so they are uneven.
+gpiozero's `Servo` and `AngularServo` work that way. gpiozero can't use hardware PWM.
+
+These were tried on 25 December 2026, with a Pi 3 and two small servos:
+
+| Signal | Servos | Result |
+|---|---|---|
+| Software PWM | One at a time, holding still | Both twitched. The voltage was steady |
+| Software PWM | Both, holding still | Both twitched, and the Pi logged low voltage twice |
+| Hardware PWM | One at a time, holding still | Neither twitched |
+| Hardware PWM | Both, in slow full sweeps | No low voltage |
+
+- **The software test used `lgpio`,** not gpiozero.
+- **Nothing was attached** but the servos' own horns.
+- **These are untested:** faster movement, and moving while the assistant speaks.
 
 The Pi has two channels. Each can use one of two pins:
 
@@ -145,7 +158,8 @@ The Pi has two channels. Each can use one of two pins:
 | PWM0 | 12 | Servo 4 | 18, taken by the sound clocks |
 | PWM1 | 13 | Servo 2 | 19, taken by the sound clocks |
 
-1. Add this line to `/boot/firmware/config.txt`, and reboot. Without the pins, it stops the HAT's sound:
+1. Turn on hardware PWM. `scripts/setup-pi.sh` does this, by adding a line to
+   `/boot/firmware/config.txt`. It needs a reboot. Without the pins, the line stops the HAT's sound:
 
    ```text
    dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
@@ -163,12 +177,22 @@ The Pi has two channels. Each can use one of two pins:
    cd /sys/class/pwm/pwmchip0/pwm0 && echo 20000000 > period && echo 1500000 > duty_cycle && echo 1 > enable
    ```
 
+4. To move the servo, change `duty_cycle`. The ones tried here went from 600000 to 2400000.
+5. To let go of it, turn off the signal:
+
+   ```bash
+   echo 0 > /sys/class/pwm/pwmchip0/pwm0/enable
+   ```
+
+**Two servos that face opposite ways** need opposite pulses to move together. If one gets 2.4 ms, give the
+other 0.6 ms.
+
 **The Pi's own analogue sound uses PWM too.** `scripts/setup-pi.sh` turns that sound off, so both channels are
 free.
 
 ### NeoPixels
 
-This has not been tried here either. NeoPixels need exact timing, which the Pi can make in three ways:
+This has not been tried here. NeoPixels need exact timing, which the Pi can make in three ways:
 
 | Way | GPIO | Conflicts with |
 |---|---|---|
@@ -202,7 +226,7 @@ This has not been tried here either. NeoPixels need exact timing, which the Pi c
 |---|---|---|
 | Digital input and output | None | |
 | PWM with gpiozero | None: it is done in software | |
-| Hardware PWM | [Choose the pins](#servos-and-hardware-pwm) | `dtoverlay=pwm-2chan,…` |
+| Hardware PWM | `scripts/setup-pi.sh` [sets it up](#servos-and-hardware-pwm) | `dtoverlay=pwm-2chan,…` |
 | I2C | `sudo raspi-config nonint do_i2c 0` | `dtparam=i2c_arm=on` |
 | SPI | `sudo raspi-config nonint do_spi 0` | `dtparam=spi=on` |
 
@@ -238,7 +262,7 @@ def set_relay(self, on):
 # At the top of the file
 from gpiozero import PWMLED
 # At the end of Tools.__init__
-self.lamp = PWMLED(12)  # the HAT's servo header 4
+self.lamp = PWMLED(6)  # the HAT's servo header 1
 # In DECLARATIONS
 {"name": "set_lamp", "description": "Set the lamp's brightness.",
  "parameters": {"type": "object", "required": ["percent"],
