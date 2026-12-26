@@ -184,7 +184,7 @@ The model has to be able to use tools. These were tried in Ollama on one Mac, on
 | `qwen3.5:9b` | 4.5 to 11.6 s | 21.5 s | It thinks first. It also changed the home town without being asked |
 | `llama3-chatqa:8b` | | | Can't use tools, so it doesn't work |
 
-On Groq, `openai/gpt-oss-120b` and `openai/gpt-oss-20b` took 0.5 to 1.4 s for each answer. Each
-was asked only a few questions.
+On Groq, `openai/gpt-oss-120b` took 0.4 to 2.8 s for each answer. Half took 0.6 s or less. That was 38
+answers, on 24 and 25 December 2026. `openai/gpt-oss-20b` was only asked a few questions. It took at most 1.4 s.
 
 **Small models make more mistakes with tools.** They can do things that you didn't ask for.

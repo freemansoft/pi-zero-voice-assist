@@ -1,6 +1,6 @@
 # pi-zero-voice-assist
 
-A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1.
+A voice assistant for a Raspberry Pi Zero 2 W or Pi 3. It uses a Google AIY Voice HAT v1.
 
 1. Say **"Hey Jarvis"**, or **tap the button**.
 2. Wait for the button to light up, then ask. It notices when you stop.
@@ -38,7 +38,7 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 
 **More detail:** [How requests are answered](docs/how-requests-are-answered.md) ·
 [Speech to text](docs/speech-to-text.md) · [Text to speech](docs/text-to-speech.md) ·
-[Example tools for hardware you add](docs/hardware-tools.md) ·
+[Hardware you add: pins, ears and example tools](docs/hardware-tools.md) ·
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
 [Destinations](docs/destinations.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
@@ -146,6 +146,7 @@ again, and you can answer without the wake phrase.
 - **To end it sooner,** tap the button, or say "Never mind".
 - **It listens at most twice in a row.** After that, it needs the wake phrase or a tap. So a
   television can't keep it talking.
+- **It has to be a question.** After a list of [Wikipedia](docs/wikipedia.md) articles, say the wake phrase again.
 - **The AI service remembers its question** for 5 minutes, so you can also answer later.
 
 ### Never mind
@@ -215,6 +216,7 @@ flowchart TB
     lookups["Open-Meteo<br/>and Wikipedia"]
     speech["Text to speech<br/>speech.py"]
     out(["Speaker"])
+    things(["Button light,<br/>and ears"])
     you -->|"a press or the wake phrase, then your voice"| ears
     ears -->|"recording"| whisper
     whisper -->|"text"| local
@@ -227,7 +229,9 @@ flowchart TB
     tools <-->|"items to post,<br/>posts to read"| discord
     tools <-->|"place or topic,<br/>forecast or article"| lookups
     tools -->|"result in words"| speech
+    tools -->|"turn on, flash<br/>or wiggle"| things
     speech -->|"the reply"| out
+    out -.->|"after a question,<br/>it listens again"| ears
     classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
     class api,discord,lookups cloud
 ```
@@ -240,7 +244,7 @@ The diagram leaves out a few things:
 - **Discord** is only used if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
 
-[How requests are answered](docs/how-requests-are-answered.md) follows four requests step
+[How requests are answered](docs/how-requests-are-answered.md) follows five requests step
 by step.
 
 ### Building and deploying
@@ -264,7 +268,7 @@ flowchart TB
         packages["scripts/install-packages.sh"]
     end
     subgraph pi["The Pi"]
-        setup["setup-pi.sh<br/>sound card, apt packages"]
+        setup["setup-pi.sh<br/>apt packages, sound card,<br/>servo pins with 1 GB"]
         service["install-service.sh"]
         folder["~/voice<br/>programs, binaries, models<br/>and Python environment"]
         systemd["systemd<br/>voice.service"]
@@ -448,8 +452,9 @@ ssh -t zap@sparky "sudo systemctl start voice"
 | `mycroft` | "Hey Mycroft" | 56 |
 | `alexa` | "Alexa" | 42; Amazon devices nearby will answer too |
 
-The clips are computer voices, made as quiet as the HAT hears people. A person has only
-tried "Hey Jarvis". It heard 14 of 15 tries, up to across the room.
+The clips are computer voices, made as quiet as the HAT hears people. A person tried
+"Hey Jarvis" from up to across the room. It heard 14 of 15 tries. "Okay Nabu" is in use too, but its misses
+weren't counted.
 
 **Say "Okay NAH-boo",** not "Hey Nabu", which is heard far less. "OK Jarvis" used to wake `nabu`
 too, so it is stricter since that test. It still hears as many normal clips. It heard 18 of 22
@@ -494,13 +499,13 @@ and explains how to change to another.
 
 The program looks at the memory that Linux reports, and chooses:
 
-| Memory | Voice | Whisper |
-|---|---|---|
-| 512 MB or less | RHVoice | `base` |
-| 512 MB or less, with `--tts piper` | Piper | `tiny` |
-| More than 512 MB | Piper | `base` |
+| Memory | Voice | Whisper | [Ears](docs/hardware-tools.md#moving-ears) |
+|---|---|---|---|
+| 512 MB or less | RHVoice | `base` | No |
+| 512 MB or less, with `--tts piper` | Piper | `tiny` | No |
+| More than 512 MB | Piper | `base` | Yes, with servos |
 
-`--stt` and `--tts` override this. Moonshine only works above 512 MB.
+`--stt` and `--tts` override the voice and Whisper. Moonshine only works above 512 MB.
 
 ### On the Pi Zero 2 W, with 512 MB
 
@@ -552,7 +557,7 @@ The rest are estimates from the Zero 2 W:
 
 ### On another board, or without the Voice HAT
 
-This is untried too. These parts assume a Pi and the HAT:
+This is untried. These parts assume a Pi and the HAT:
 
 | What | Where | Change |
 |---|---|---|
@@ -576,7 +581,7 @@ have stopped adds 2 seconds. They were measured on 23 December 2026.
 
 - Whisper `base` adds about 1 second to most requests.
 - The Pi now answers simple requests itself. That saves the time in the Gemini column.
-- Transcribing now [starts early](docs/speech-to-text.md#starting-early), before the wait is over. That saved about 1.5 seconds on short requests.
+- Transcribing now [starts early](docs/speech-to-text.md#starting-early), before the wait is over. That saves 1.3 to 1.5 seconds on most short requests.
 
 | Question | Whisper | Gemini | RHVoice | Total | Piper instead | Total with Piper | Round trips to Gemini | Tool calls | Backups |
 |---|---|---|---|---|---|---|---|---|---|
@@ -602,7 +607,7 @@ What keeps it quick:
 - **Another model** is asked when one is busy. With Gemini, that also happens when one is slow.
 - **Speech starts early,** because long first sentences are split at a comma. With Piper, the first phrase is [split again](docs/text-to-speech.md#2-it-makes-long-sentences-in-pieces).
 - **Piper works ahead,** making the next phrase while one plays. Long phrases are split so that
-  it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech.
+  it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech. [Gaps](docs/text-to-speech.md#gaps-in-the-speech) still happen.
 - **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.
 
 Google can still be slow or busy. [Gemini](docs/gemini.md#model-failure-and-fallback) has the
@@ -671,7 +676,7 @@ anything but 1 to 5 here.
 | A sentence, like `"You rolled 4 and 2."` | The Pi speaks it as it is, which is faster | Most tools |
 | Data, like `{"celsius": 21.5}` | The AI model words the answer | Facts you might ask about in different ways |
 
-[Example tools for hardware you add](docs/hardware-tools.md) has five more, for relays,
+[Hardware you add](docs/hardware-tools.md) has five more, for relays,
 LEDs, switches and sensors. **They are not in the program.**
 
 ## Check things

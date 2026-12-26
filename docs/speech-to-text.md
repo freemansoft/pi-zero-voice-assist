@@ -29,6 +29,23 @@ unless you choose another model with `--stt`. This page compares the models, and
 - **`tiny`** sometimes gets stuck and repeats itself.
 - **A hint** of words to expect is not used. It made `tiny` worse, and barely helped `base`.
 
+### A phrase that it mishears
+
+`base` often mishears "Wiggle your ears", such as "whether your ears". These settings were tried on 25
+December 2026. One person said it 5 times to a Zero 2 W:
+
+| Setting | Fully right | Time |
+|---|---|---|
+| As it is | 2 of 5 | 3.6 s |
+| Up to 2 or 4 times louder | 1 of 5 | 3.6 s |
+| The 10.2 s window | 1 of 5 | 5.8 s |
+| A 5.1 s window | 2 of 5 | 3.0 s |
+| More silence around it | 1 of 5 | 3.6 s |
+| A hint with that phrase | 3 of 5 | 3.8 s |
+
+"What time is it?" was right 3 of 3 times with every setting. So a quiet voice
+isn't the cause. None of these helped enough to use.
+
 ## Moonshine
 
 Moonshine is another model that runs on the Pi. Choose it with `--stt moonshine`. **It needs more
@@ -69,6 +86,7 @@ flowchart TB
     full["10.2 s window"]
     whisper(["Whisper"])
     start -->|"wake phrase, or a tap under 1 s"| quiet
+    start -->|"just after its question"| quiet
     start -->|"button held for 1 s or more"| held
     quiet -->|"nobody spoke for 4 s,<br/>or you tap the button"| none
     quiet -->|"speech"| trim
@@ -89,8 +107,9 @@ flowchart TB
 | Say the wake phrase, pause, then ask | About 0.3 s before your request | After 2 s of quiet |
 | Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 2 s of quiet |
 | Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 2 s of quiet |
+| Answer its [question](../README.md#when-it-asks-you-something) | About 0.3 s before you speak | After 2 s of quiet |
 | Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
-| Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
+| Say nothing after the phrase, a tap or its question | | After 4 s, and Whisper is not used |
 | Tap the button while it listens | | At once, and Whisper is not used |
 
 Every recording stops at 10 seconds, even if you are still talking.
@@ -116,21 +135,22 @@ flowchart TB
 - **It doesn't cut you off.** The assistant still waits for the full 2 s of quiet.
 - **It hears the same words.** The text is only used if the recording is exactly the same.
 - **A pause means starting again.** An early start can't be stopped. The next one begins when it ends,
-  if you are still quiet. That is untested with a real voice.
+  if you are still quiet.
 - **Holding the button** has no wait, so nothing starts early.
 
-These were measured on 25 December 2026, with Whisper `base` and a real voice. `EARLY` was 0.56
-then, so expect to save about 0.2 s less. That is untested. They are for short
-requests, such as "What time is it?":
+These were measured on 25 December 2026, with Whisper `base` and a real voice. They are for
+requests of up to 2.4 s, such as "What time is it?":
 
 | | Zero 2 W | Pi 3 |
 |---|---|---|
-| Time to make the text | 3.6 to 3.7 s | 3.1 to 3.2 s |
-| Of that, after the 2 s wait | 2.1 to 2.2 s | 1.5 to 1.7 s |
-| Saved | 1.4 to 1.6 s | 1.4 to 1.7 s |
+| Requests | 10 | 16 |
+| Time to make the text | 3.6 to 4.2 s | 3.0 to 3.2 s |
+| Of that, after the 2 s wait | 2.2 to 2.8 s | 1.5 to 1.9 s |
+| Saved | 1.3 to 1.5 s | 1.3 to 1.5 s |
 
-One request on each had a pause of about 1 s. So the text was made again.
-That took 5.4 s after the wait on the Zero 2 W. It took 4.0 s on the Pi 3. Those waits were only 1 s.
+- **Two more on the Zero 2 W were slow.** They took 5.5 s and 8.8 s after the wait. In the slower one, Whisper
+  got stuck on one letter.
+- **Two requests with pauses** started again before the wait was over. The text came 2.9 s and 3.5 s after it.
 
 The [log](../README.md#now-that-it-is-a-service) shows how well it works:
 
@@ -167,6 +187,7 @@ Deploy and restart after a change. Times are in seconds.
 | `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if you are cut off |
 | `EARLY` | 0.72 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
 | `WAIT_FOR_SPEECH` | 4 | `voice/listening.py` | How long it waits for you to start |
+| `MAX_ANSWERS` | 2 | `voice/voice_loop.py` | How many times in a row it listens after its own questions |
 | `MAX_RECORD` | 10 | `voice/listening.py` | The longest request. Whisper's largest window has to be longer |
 | `TAP` | 1.0 | `voice/listening.py` | A shorter press is a tap |
 | `WINDOWS` | See above | `voice/voice_loop.py` | Which window each recording gets, in steps of 0.02 |
@@ -181,5 +202,6 @@ mono WAV file.
 |---|---|
 | You aren't sure what it heard | Say "What did you hear?" |
 | It cuts you off when you pause | Hold the button while you speak, or raise `END_SILENCE` |
-| It repeats itself | Use `base`, because `tiny` does this sometimes |
+| It often mishears one phrase | Use other words, or [add a way of asking](../README.md#add-a-way-of-asking) |
+| It repeats itself | Use `base`. `tiny` does this more often |
 | Moonshine hears no words | Use Whisper |

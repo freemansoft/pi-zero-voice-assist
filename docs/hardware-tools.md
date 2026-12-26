@@ -1,16 +1,16 @@
-# Example tools for hardware you add
+# Hardware you add
 
 [Back to the README](../README.md)
 
-**These five tools are not in the program.** They need parts that you connect yourself, and
-have not been tried with real parts. The [tools table](../README.md#tools) lists what is
-already there.
+This page covers parts that you connect yourself:
 
-The page has two parts:
-
-- **[On the Voice HAT v1](#on-the-voice-hat-v1)** covers its pins, headers and power.
+- **[Moving ears](#moving-ears)** are in the program. They need two servos.
+- **[On the Voice HAT v1](#on-the-voice-hat-v1)** covers its pins, headers, servos and power.
 - **[On any Raspberry Pi](#on-any-raspberry-pi)** has the settings and the example code. The pin numbers
   there suit the HAT, so another board may need different ones.
+
+**The five tools below are not in the program.** They have not been tried with real parts. The
+[tools table](../README.md#tools) lists what is already there.
 
 | Example | Part to connect | Say, for example |
 |---|---|---|
@@ -97,7 +97,7 @@ flowchart LR
 | 23, 25 | **Taken:** button and its LED |
 | 0, 1 | **Taken:** the HAT's ID chip |
 | 26, 6, 5, 24 | Free: [servo headers](#servo-and-driver-headers) 0, 1, 3 and 5 |
-| 13, 12 | Free: servo headers 2 and 4. Set up for [hardware PWM](#servos-and-hardware-pwm) |
+| 13, 12 | Free: servo headers 2 and 4. With 1 GB of memory or more, set up for [hardware PWM](#servos-and-hardware-pwm). Used by the [ears](#moving-ears) |
 | 4, 17, 27, 22 | Free: [driver headers](#servo-and-driver-headers) 0 to 3 |
 | 2, 3 | Free: I2C |
 | 7, 8, 9, 10, 11 | Free: SPI |
@@ -136,7 +136,7 @@ PWM is a stream of pulses. Their length sets a servo's angle or an LED's brightn
 | Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals. This is untried |
 
 **Don't use software PWM for a servo.** The Pi's processor times those pulses, so they are uneven.
-gpiozero's `Servo` and `AngularServo` work that way. gpiozero can't use hardware PWM.
+gpiozero's `Servo` and `AngularServo` work that way here.
 
 These were tried on 25 December 2026, with a Pi 3 and two small servos:
 
@@ -246,7 +246,7 @@ This has not been tried here. NeoPixels need exact timing, which the Pi can make
 |---|---|---|
 | Digital input and output | None | |
 | PWM with gpiozero | None: it is done in software | |
-| Hardware PWM | `scripts/setup-pi.sh` [sets it up](#servos-and-hardware-pwm) | `dtoverlay=pwm-2chan,…` |
+| Hardware PWM | `scripts/setup-pi.sh` [sets it up](#servos-and-hardware-pwm), with 1 GB of memory or more | `dtoverlay=pwm-2chan,…` |
 | I2C | `sudo raspi-config nonint do_i2c 0` | `dtparam=i2c_arm=on` |
 | SPI | `sudo raspi-config nonint do_spi 0` | `dtparam=spi=on` |
 

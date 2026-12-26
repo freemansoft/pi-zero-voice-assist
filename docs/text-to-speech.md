@@ -125,6 +125,12 @@ These were measured on a Pi 3, on 25 December 2026, without playing the sound:
 
 The longest silence that this added between two parts was 0.15 s.
 
+#### Gaps in the speech
+
+In real use, a Pi 3 had longer gaps in 2 of 21 replies. The speaker ran out of sound for at least 1.2 s and
+1.6 s. Both replies were questions that began with "Do you want". The cause isn't known yet. The
+[log](../README.md#now-that-it-is-a-service) says "underrun" when this happens.
+
 ### The result
 
 These are with both changes, and everything loaded:

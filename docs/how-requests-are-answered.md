@@ -2,8 +2,9 @@
 
 [Back to the README](../README.md)
 
-These four requests show what costs time. Each was timed once, so expect small differences from
-[the README's timings](../README.md#how-long-answers-take). The examples use Gemini. An [OpenAI-style service](openai.md) takes
+These five requests show what costs time. The times shown were measured once, so expect small differences from
+[the README's timings](../README.md#how-long-answers-take). Tokyo and France were timed with Whisper `tiny`.
+`base` is normal now, and takes about 1 second longer. The examples use Gemini. An [OpenAI-style service](openai.md) takes
 the same steps, in its own format.
 
 ## A simple request: "What day is today?"
@@ -48,10 +49,12 @@ sequenceDiagram
     participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", or press the button
     Voice->>LED: on (listening)
-    You->>Voice: Speak, then stop or release
-    Voice->>LED: slow blinks (working)
+    You->>Voice: Speak, then stop
+    Note over Voice: 0.7 s of quiet: you may have finished
     Voice->>Voice: boost() the quiet recording
     Voice->>Whisper: POST /inference (WAV)
+    Note over Voice: 2 s of quiet: you have finished
+    Voice->>LED: slow blinks (working)
     Whisper-->>Voice: "Give me three flashes."
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
@@ -69,6 +72,8 @@ sequenceDiagram
     Voice->>You: speech.py speaks the reply
     Voice->>LED: back to how you left it
 ```
+
+If you hold the button instead, Whisper starts when you let go.
 
 This is sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
 
@@ -88,8 +93,7 @@ Gemini returns this, shortened:
 {"candidates": [{"content": {"role": "model", "parts": [{
     "functionCall": {"name": "flash_led", "args": {"times": 3}, "id": "call_1675..."},
     "thoughtSignature": "..."}]},
-  "finishReason": "STOP"}],
- "usageMetadata": {"promptTokenCount": 438, "candidatesTokenCount": 15}}
+  "finishReason": "STOP"}]}
 ```
 
 Gemini only asks. `tools.py` checks the name and arguments, then does the work. The result
@@ -106,7 +110,8 @@ Reading your Discord posts never causes a second request. The Pi speaks them, an
 
 ### How Gemini chooses a tool and its values
 
-Every request carries the whole `DECLARATIONS` list from `voice/tools.py`. Each tool has a
+Every request carries the `DECLARATIONS` list from `voice/tools.py`. It leaves out the ears if they can't
+move. Each tool has a
 name, a description, and the values it takes. Gemini matches your words to the descriptions.
 
 It gets the values from your words too. These are real examples:
@@ -156,11 +161,13 @@ This takes two round trips. The "and" shows that you wanted more.
 ```mermaid
 sequenceDiagram
     actor You
+    participant Voice as voice_loop.py
     participant Gem as assistant.py, gemini.py
     participant API as Gemini API
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
-    You->>Gem: the text, by way of Whisper (3.0 s)
+    You->>Voice: "Turn the light off, and tell me..."
+    Voice->>Gem: the text, from Whisper (3.0 s)
     Gem->>API: 1st trip: text, history, tool descriptions
     API-->>Gem: functionCall set_led, on = false
     Gem->>Tools: call("set_led", {"on": false})
@@ -169,29 +176,49 @@ sequenceDiagram
     Note over Gem: needs_more() finds "and" and "tell": ask again
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
-    Gem->>You: The reply is spoken (after 1.2 s)
-    Gem->>LED: off, as the reply starts
+    Gem-->>Voice: the sentence
+    Voice->>LED: off, as the reply starts
+    Voice->>You: The reply is spoken (after 1.2 s)
 ```
 
 [Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.
 
 ## When it asks a question: "Set a timer"
 
-The program listens again if a reply ends with a question mark. `MAX_ANSWERS` in `voice/voice_loop.py`
-limits how many times in a row.
+If a reply ends with a question mark, the program listens again. You don't need the wake phrase.
 
 ```mermaid
 sequenceDiagram
     actor You
     participant Voice as voice_loop.py
+    participant Whisper as whisper-server
     participant Gem as assistant.py, gemini.py
+    participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", then "Set a timer"
-    Voice->>Gem: destination(text)
+    Voice->>Gem: the text, from Whisper
     Gem-->>Voice: "How long should the timer be?"
     Voice->>You: speaks the question
-    Note over Voice: Ends with "?":<br/>the light is on, listening again
-    You->>Voice: "Ten minutes"
-    Voice->>Gem: destination(text), which has the question in its history
-    Gem-->>Voice: "Timer set for 10 minutes."
-    Voice->>You: speaks the reply
+    loop While the reply is a question, up to 2 times
+        Note over Voice: is_question(): it ends with "?"
+        Voice->>LED: on (listening)
+        alt You answer
+            You->>Voice: "Ten minutes"
+            Voice->>Whisper: the recording, after 0.7 s of quiet
+            Voice->>LED: slow blinks (working), after 2 s
+            Whisper-->>Voice: "Ten minutes."
+            Voice->>Gem: the text. The history has the question
+            Gem-->>Voice: "Timer set for 10 minutes."
+            Voice->>You: speaks the reply
+        else You say nothing for 4 s, or tap the button
+            Note over Voice: Stop, and say nothing
+        end
+    end
+    Voice->>LED: back to how you left it
+    Note over Voice: Wait for the wake phrase or a tap
 ```
+
+- **The Pi tries first,** as with any request. So "Never mind" also ends it, and nothing is sent.
+- **After two answers in a row,** it can still ask something. But it waits for the wake phrase or a tap.
+  `MAX_ANSWERS` in `voice/voice_loop.py` sets this.
+- **Timers and reminders wait** until this is over, then speak.
+- **[Speech to text](speech-to-text.md#from-recording-to-window)** shows when each recording starts and ends.

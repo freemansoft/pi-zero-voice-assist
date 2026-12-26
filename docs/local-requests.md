@@ -29,6 +29,9 @@ After some answers, a short follow-up works too:
 | Any request on this page | "Again", "Do it again" or "Once more" |
 | A reminder with a date | "Yes" or "Add it", to put it on your list |
 
+If the assistant [asked you something](../README.md#when-it-asks-you-something), you don't need the wake
+phrase first.
+
 ## Button light
 
 **The assistant uses this light too.** During each request, it [shows what it is

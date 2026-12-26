@@ -37,8 +37,13 @@ sequenceDiagram
     participant Weather as weather.py
     participant Meteo as Open-Meteo
     participant Gem as AI service
-    You->>Tools: "Will it rain tomorrow in Paris?"
-    Tools->>Weather: report("paris", "tomorrow")
+    alt A simple request
+        You->>Tools: "Will it rain tomorrow in Paris?"
+    else Any other
+        You->>Gem: "What's the nicest day this week in Paris?"
+        Gem->>Tools: get_weather, with a place and when
+    end
+    Tools->>Weather: report("paris", "tomorrow" or "week")
     opt A place that is new since the start
         Weather->>Meteo: the name
         Meteo-->>Weather: its position
@@ -54,7 +59,8 @@ sequenceDiagram
     end
 ```
 
-For a whole week, the AI service gets the data and words the answer.
+Only the AI service asks for a whole week. It gets the data and words the answer. The diagram leaves out
+`local.py`, which spots the simple requests.
 
 ## Where the code is
 

@@ -15,7 +15,7 @@ answer. The AI service only gets questions, and topics with no article that fits
 | "Look up Ada Lovelace" | It reads the first sentence or two |
 | "Look up information about Tokyo" | The same |
 | "What does Wikipedia say about black holes?" | The same |
-| "Look up Mercury" | It has several meanings, so the assistant names up to three |
+| "Look up Mercury" | It has several meanings, so the assistant names up to three. Say the wake phrase, then "Look up" and one of them |
 | "Look up Mercury planet" | It reads about the planet |
 | "How do I look something up on Wikipedia?" | It explains how |
 | "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
@@ -58,7 +58,7 @@ sequenceDiagram
         Local->>You: The Pi speaks it
     else No article fits, perhaps from a mishearing
         Local->>Gem: your request
-        Gem-->>You: an answer, or another look-up
+        Gem-->>You: an answer, perhaps after another look-up
     end
 ```
 
