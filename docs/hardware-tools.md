@@ -150,7 +150,8 @@ These were tried on 25 December 2026, with a Pi 3 and two small servos:
 
 - **The software test used `lgpio`,** not gpiozero.
 - **Nothing was attached** but the servos' own horns.
-- **Printed antennas** were added on 26 December. "Wiggle your ears" worked. The voltage was not checked.
+- **Printed antennas** were added on 26 December. "Wiggle your ears" worked.
+  One run of [the check](#check-the-ears) saw no low voltage.
 - **This is untested:** moving while it turns speech into text.
 
 The Pi has two channels. Each can use one of two pins:
@@ -242,7 +243,7 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 - **After each move, it says if the voltage went too low.**
 - **If both ears go forward first,** swap the two plugs, or change `DIRECTIONS`.
 - **It can't tell if a servo is connected.** Watch the ears.
-- **This is untested on a Pi.** Its tests use files in place of the servos.
+- **Only `both` has run on a Pi,** once, on a Pi 3. `center`, `4` and `2` are untested there.
 
 ### NeoPixels
 
