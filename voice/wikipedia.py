@@ -33,7 +33,42 @@ NOT_FOUND = ("I couldn't find {0} on Wikipedia. Don't look up that title again. 
              "sentence that begins \"I couldn't find {0} on Wikipedia, but from memory,\". If not, say only "
              "\"I couldn't find {0} on Wikipedia.\"")
 UNREACHABLE = "I can't reach Wikipedia right now."
+HEARD_ALIKE = 0.75  # the same, among the few articles that were offered: "Freddy" is Freddie
+PLACES = {"first": 0, "1": 0, "one": 0, "second": 1, "2": 1, "two": 1, "third": 2, "3": 2, "three": 2, "last": -1}
+LEAD_IN = {"the", "a", "an", "i", "i'd", "id", "im", "mean", "meant", "want", "like", "it", "its", "is", "look", "up", "um", "uh", "about"}
 ABBREVIATION = re.compile(r"(?:\b(?:[A-Za-z]|Dr|Mr|Mrs|Ms|St|Jr|Sr|Mt|Ft|Lt|Col|Gen|Prof|Rev|Inc|Co|Ltd|No|vs|c|ca|approx)|\.[A-Za-z])\.$")
+
+
+class WhichOne(str):
+    """A question to the user, with what they can choose from."""
+
+    def __new__(cls, topic: str, names: list[str]):
+        listed = f"{', '.join(names[:-1])}{', or ' if names[:-1] else ''}{names[-1].rstrip('.')}"
+        start = f"On Wikipedia, {topic} can mean several things."
+        self = super().__new__(cls, f"{start} Which one: {listed}?" if names[:-1] else f"{start} Do you mean {listed}?")
+        self.topic, self.names = topic, names
+        return self
+
+    def chosen(self, answer: str) -> str | None:
+        """The one that was meant by "the planet", "Freddie" or "the second one", if that is clear."""
+        words = key(answer).split()
+        while words and words[0] in LEAD_IN:
+            words.pop(0)
+        if len(self.names) == 1 and words and words[0] in ("yes", "yeah", "yep", "sure"):
+            return self.names[0]
+        place = " ".join(words).removeprefix("number ").removesuffix(" one")
+        if place in PLACES:
+            return self.names[PLACES[place]] if PLACES[place] < len(self.names) else None
+        common = set(key(self.topic).split())
+        said = [w for w in words if w not in common | {"one", "the"}]
+        if not said:
+            return None
+        found = []
+        for name in self.names:
+            own = [w for w in key(name).split() if w not in common]
+            if all(difflib.get_close_matches(w, own, 1, HEARD_ALIKE) for w in said) or "".join(said) == "".join(own):
+                found.append(name)
+        return found[0] if len(found) == 1 else None
 
 
 def fetch(**query) -> dict:
@@ -127,8 +162,7 @@ def look_up(topic: str, details: bool = False) -> str | dict:
         names = [" ".join(re.sub(r"[(),]", " ", p["title"]).split()) for p in pages
                  if not p["meanings"] and words <= set(key(p["title"]).split())][:3]
         if names:
-            return (f"On Wikipedia, {topic} can mean several things. Ask me to look up one of these: "
-                    f"{', '.join(names[:-1])}{', or ' if names[:-1] else ''}{names[-1].rstrip('.')}.")
+            return WhichOne(topic, names)
     if not page or page["meanings"] or not opening(page["text"]):
         raise ValueError(NOT_FOUND.format(topic) if details else f"I couldn't find {topic} on Wikipedia")
     print(f"Wikipedia: https://{HOST}/wiki/{quote(page['title'].replace(' ', '_'))}", flush=True)

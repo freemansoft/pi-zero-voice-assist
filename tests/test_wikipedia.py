@@ -67,11 +67,23 @@ class WikipediaTest(unittest.TestCase):
 
     def test_several_meanings(self):
         self.found = [page("Mercury", **LIST), page("Freddie Mercury"), page("Mercury (planet)"), page("Venus")]
-        self.assertTrue(wikipedia.look_up("Mercury").endswith("one of these: Freddie Mercury, or Mercury planet."))
+        self.assertTrue(wikipedia.look_up("Mercury").endswith("Which one: Freddie Mercury, or Mercury planet?"))
         self.assertIn("thing", wikipedia.look_up("mercury planet"))
         self.found = [page("Zed", **LIST)]
         with self.assertRaises(ValueError):
             wikipedia.look_up("Zed")
+
+    def test_which_one(self):
+        asked = wikipedia.WhichOne("Mercury", ["Mercury planet", "Freddie Mercury", "Mercury element"])
+        for answer, name in (("The planet.", "Mercury planet"), ("I meant the planet Mercury", "Mercury planet"), ("Freddy Mercury", "Freddie Mercury"),
+                             ("The first one.", "Mercury planet"), ("number two", "Freddie Mercury"), ("the last one", "Mercury element"),
+                             ("the elements", "Mercury element"), ("Mercury", None), ("the singer", None), ("", None),
+                             ("What time is it in Tokyo?", None)):
+            self.assertEqual(asked.chosen(answer), name, answer)
+        self.assertEqual(wikipedia.WhichOne("Washington", ["Washington D.C.", "George Washington"]).chosen("DC."), "Washington D.C.")
+        only = wikipedia.WhichOne("Zed", ["Zed film"])
+        self.assertTrue(only.endswith("Do you mean Zed film?"))
+        self.assertEqual((only.chosen("Yes."), only.chosen("second")), ("Zed film", None))
 
     def test_text_that_was_left_out(self):
         self.found, self.titles = [{"title": "Photosynthesis"}], {"Photosynthesis": page("Photosynthesis", "Plants do it.")}

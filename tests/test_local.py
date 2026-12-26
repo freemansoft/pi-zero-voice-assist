@@ -13,6 +13,7 @@ import commands  # noqa: E402
 import local  # noqa: E402
 import whoami  # noqa: E402
 import tools  # noqa: E402
+from wikipedia import WhichOne  # noqa: E402
 
 ON, OFF = ("set_led", {"on": True}), ("set_led", {"on": False})
 
@@ -219,6 +220,52 @@ class LocalTest(unittest.TestCase):
         for quiet in (redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
             quiet.__enter__()
             self.addCleanup(quiet.__exit__, None, None, None)
+
+    def ask_which(self):
+        """Look up a name with several meanings."""
+        which = WhichOne("Mercury", ["Mercury planet", "Freddie Mercury"])
+        with mock.patch.object(self.tools, "call", return_value=which):
+            self.assertEqual(self.ask("Look up Mercury."), which)
+
+    def test_choosing_an_article(self):
+        self.ask_which()
+        self.ask("The planet.")
+        self.assertEqual((self.tools.calls, self.passed_on), ([look_up("Mercury planet")], []))
+        self.ask("Freddie.")  # it is no longer asking
+        self.assertEqual(self.passed_on, ["Freddie."])
+
+    def test_another_answer_is_passed_on_with_the_question(self):
+        self.ask_which()
+        self.ask("The singer.")
+        self.assertRegex(self.passed_on[0], r"^The singer\. \(You had just asked me: .*Which one: .*\?\"\)$")
+        self.assertEqual(self.ask("What did you hear?"), "I heard: The singer. I sent it to Google.")
+        self.ask("Why?")
+        self.assertEqual(self.passed_on[1:], ["Why?"])
+
+    def test_no_ends_the_question(self):
+        for answer in ("No.", "Neither", "None of them.", "Never mind."):
+            self.ask_which()
+            self.assertEqual(self.ask(answer), "")
+        self.assertEqual((self.tools.calls, self.passed_on), ([], []))
+        self.ask("No.")  # not an answer
+        self.assertEqual(self.passed_on, ["No."])
+
+    def test_a_late_answer_is_a_new_request(self):
+        self.ask_which()
+        with mock.patch("local.time.monotonic", return_value=local.time.monotonic() + local.ANSWER_WITHIN_S + 1):
+            self.ask("The planet.")
+        self.assertEqual(self.passed_on, ["The planet."])
+
+    def test_another_request_can_follow_the_question(self):
+        self.ask_which()
+        self.ask("What time is it?")
+        self.assertEqual((len(self.tools.calls), self.passed_on), (1, []))
+
+    def test_discord_posts_are_never_passed_on_as_a_question(self):
+        with mock.patch.object(self.tools, "call", return_value="Your latest note: Buy milk?"):
+            self.ask("What was my last note?")
+        self.ask("Tell me a joke")
+        self.assertEqual(self.passed_on, ["Tell me a joke"])
 
     def test_simple_requests_stay_here(self):
         for text, expected in LOCAL.items():

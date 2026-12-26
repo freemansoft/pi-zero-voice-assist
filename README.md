@@ -106,7 +106,8 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 - **With Gemini,** Google may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
 - **Follow-ups** work too, such as "And tomorrow?" after the weather.
-- **The AI service doesn't know** about requests that the Pi handled.
+- **The AI service doesn't know** about requests that the Pi handled. If it can't use your answer
+  to its own question, that question is sent too.
 - **If the Pi can't do one,** such as an unknown place, it asks the service.
 
 ### Local-only mode
@@ -146,7 +147,7 @@ again, and you can answer without the wake phrase.
 - **To end it sooner,** tap the button, or say "Never mind".
 - **It listens at most twice in a row.** After that, it needs the wake phrase or a tap. So a
   television can't keep it talking.
-- **It has to be a question.** After a list of [Wikipedia](docs/wikipedia.md) articles, say the wake phrase again.
+- **You can choose from a list too,** such as [Wikipedia](docs/wikipedia.md#choose-from-several-articles) articles.
 - **The AI service remembers its question** for 5 minutes, so you can also answer later.
 
 ### Never mind

@@ -9,6 +9,7 @@ the light on and tell me a joke", goes to the AI service.
 import json
 import re
 import sys
+import time
 
 from about import setup
 from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
@@ -17,6 +18,7 @@ from phrases import PHRASES
 from assistant import SpokenError, speakable
 from tools import THIS_DEVICE
 from weather import WEEKDAYS
+from wikipedia import WhichOne
 
 UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -241,6 +243,11 @@ def dismissed(text: str) -> bool:
     return ONLY_DISMISSED.fullmatch(" ".join(re.findall(r"[a-z']+", tidy(text))) + " ") is not None
 
 
+ASKING = {"look_up_topic", "set_reminder"}  # tools whose reply can be a question. Never one that reads out Discord posts.
+ANSWER_WITHIN_S = 60  # after that, a request is not taken for an answer
+NO = re.compile(r"(?:no|nope|neither|none)(?: (?:of (?:them|those|these)|one|thanks|thank you))?")
+
+
 def understand(text: str) -> list[tuple[str, dict]] | None:
     """The tools to run, or None if any part is not a simple request."""
     if found := command(text):
@@ -262,11 +269,14 @@ class LocalFirst:
         self.other = other
         self.cannot = cannot
         self.last = None  # the last request, if it was handled here
+        self.asked = None  # what the user was asked by a tool in it, and when
         # For "what did you hear?" and "say that again". Only kept in memory.
         self.heard = self.handled_by = self.answer = ""
 
     def __call__(self, text: str) -> str:
-        if dismissed(text):
+        asked = self.question()
+        if dismissed(text) or asked and NO.fullmatch(tidy(text)):
+            self.asked = None
             print("Local: dismissed", flush=True)
             return ""  # so nothing is said, and the request before is still the last one
         calls = understand(text) or self.follow_up(text)
@@ -280,7 +290,8 @@ class LocalFirst:
         self.heard, self.handled_by = text, "I handled it myself."
         self.answer = "I couldn't get a reply."  # unless there is one
         try:
-            self.answer = self.handle(text, calls)
+            # The other doesn't know what was asked here, so an answer would mean nothing to it.
+            self.answer = self.handle(text if calls or not asked else f'{text} (You had just asked me: "{asked}")', calls)
         except SpokenError as error:
             self.answer = str(error)
             raise
@@ -296,6 +307,7 @@ class LocalFirst:
 
     def handle(self, text: str, calls: list | None) -> str:
         said = []
+        self.asked = None
         for name, args in calls or []:
             try:
                 said.append(self.summary(args["text"]) if name == "say" else self.recall(**args) if name == "recall"
@@ -309,6 +321,8 @@ class LocalFirst:
             print(f"Local: {name}({json.dumps(args)}) -> {json.dumps(said[-1])}", flush=True)
         if said:
             self.last = calls
+            if calls[-1][0] in ASKING and said[-1].endswith("?"):
+                self.asked = said[-1], time.monotonic()
             return speakable(" ".join(said))
         self.last = None
         if not self.other:
@@ -320,6 +334,10 @@ class LocalFirst:
     def summary(self, text: str) -> str:
         return text.replace(GOES_TO_GOOGLE, GOES_TO_GOOGLE.replace("Google", setup.service) if self.other else STAYS_HERE)
 
+    def question(self) -> str | None:
+        """What the user was just asked here, and hasn't answered yet."""
+        return self.asked[0] if self.asked and time.monotonic() - self.asked[1] < ANSWER_WITHIN_S else None
+
     def follow_up(self, text: str) -> list | None:
         """Such as "and tomorrow?", which the other could not know the start of."""
         if not self.last:
@@ -328,6 +346,9 @@ class LocalFirst:
         if re.fullmatch(r"(?:do (?:it|that) )?(?:again|once more)", text):
             return self.last
         name, args = self.last[-1]
+        asked = self.question()
+        if isinstance(asked, WhichOne) and (chosen := asked.chosen(text)):
+            return [("look_up_topic", {"brief": True, "topic": chosen})]
         if name == "set_reminder" and args.get("when") and re.fullmatch(r"(?:yes|yeah|yep|sure|do it|add it)(?:\W+(?:do it|add it))?", text):
             return [("post_item", {"kind": "todo", "text": f"{args['text']} ({args['when']})"})]
         m = re.fullmatch(rf"(?:and |what about |how about )*(?:(?P<when>{WHEN})|in (?P<place>{PLACE}))", text)

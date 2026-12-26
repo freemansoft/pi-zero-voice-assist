@@ -15,7 +15,7 @@ answer. The AI service only gets questions, and topics with no article that fits
 | "Look up Ada Lovelace" | It reads the first sentence or two |
 | "Look up information about Tokyo" | The same |
 | "What does Wikipedia say about black holes?" | The same |
-| "Look up Mercury" | It has several meanings, so the assistant names up to three. Say the wake phrase, then "Look up" and one of them |
+| "Look up Mercury" | It has several meanings, so the assistant names up to three and [asks which one](#choose-from-several-articles) |
 | "Look up Mercury planet" | It reads about the planet |
 | "How do I look something up on Wikipedia?" | It explains how |
 | "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
@@ -23,12 +23,27 @@ answer. The AI service only gets questions, and topics with no article that fits
 **A name is quickest,** because the Pi handles it alone.
 [This page has every wording](local-requests.md#wikipedia).
 
+### Choose from several articles
+
+"Look up Mercury" gets "Which one: Mercury planet, Freddie Mercury, or Mercury element?" The light comes on, so
+just answer:
+
+| Say | What happens |
+|---|---|
+| "The planet" or "Freddie" | It reads that article |
+| "The first one", "Number two" or "The last one" | The same |
+| "No", "Neither" or "Never mind" | It says nothing more |
+| Something else, such as "The singer" | The AI service gets your answer, and the question |
+
+- **The Pi matches your answer itself.** Small mishearings are fine, such as "Freddy".
+- **You have a minute.** After the light goes off, say the wake phrase first.
+
 ## What is sent
 
 - **To Wikipedia:** the topic, and the public address of this project. Wikipedia asks
   programs to say what they are.
 - **To the AI service:** nothing, if the Pi finds the article. Otherwise, your words go, and
-  perhaps the introduction of the article.
+  perhaps the introduction of the article. An answer that the Pi can't match goes with its question.
 
 ## How it works
 
@@ -51,8 +66,10 @@ sequenceDiagram
         Wiki-->>Local: its first sentence or two
         Local->>You: The Pi speaks them
     else The name has several meanings
-        Wiki-->>Local: up to three articles to choose from
-        Local->>You: The Pi speaks them
+        Wiki-->>Local: a question, with up to three articles
+        Local->>You: The Pi asks which one
+        You->>Local: "The planet"
+        Note over Local: chosen() finds the one you meant,<br/>and it is looked up as above
     else Wikipedia can't be reached
         Wiki-->>Local: a sentence that says so
         Local->>You: The Pi speaks it
