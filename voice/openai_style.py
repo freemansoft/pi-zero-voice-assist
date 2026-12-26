@@ -73,6 +73,18 @@ def with_blanks(parameters: dict) -> dict:
     return {"type": "object", **parameters, "properties": properties}
 
 
+def said_once(text: str) -> str:
+    """One copy of an answer that is the same thing twice, as gpt-oss-120b on Groq sometimes sends.
+
+    Only for whole sentences of a few words, because "Bye. Bye." could be meant.
+    """
+    doubled = re.fullmatch(r"(.+[.!?])\s*\1", text, re.DOTALL)
+    if not doubled or len(doubled[1].split()) < 3:
+        return text
+    print("The answer came twice, so one copy was dropped", flush=True)
+    return doubled[1]
+
+
 def split_models(models: str) -> list[str]:
     return list(dict.fromkeys(m.strip() for m in models.split(",") if m.strip()))
 
@@ -181,6 +193,7 @@ class OpenAIStyle:
 
     def from_openai(self, message: dict) -> dict:
         text = re.sub(r"<think>.*?(?:</think>|$)", "", message.get("content") or "", flags=re.DOTALL).strip()
+        text = said_once(text)  # here, so that it isn't remembered twice either
         found = []
         calls = message.get("tool_calls") or []
         for call in calls:

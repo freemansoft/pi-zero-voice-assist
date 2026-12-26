@@ -43,7 +43,7 @@ class AboutTest(unittest.TestCase):
         self.assertIn("hear you with Moonshine's base model", self.setup.describe("all"))
         self.setup.current = about.Request(recorded=2.04, whisper=1.3, reply=0.5)
         self.setup.finished(1.1)
-        self.assertIn("2.0 seconds long. Turning it into text took 1.3", self.setup.describe("timing"))
+        self.assertIn("2.0 seconds long. Waiting for the text took 1.3", self.setup.describe("timing"))
 
     def test_voice(self):
         with mock.patch.multiple(speech, piper=None, rhvoice=True):
@@ -60,7 +60,7 @@ class AboutTest(unittest.TestCase):
         self.setup.current = about.Request(recorded=9, whisper=9)
         self.assertEqual(self.setup.describe("timing"),
                          "Your last request took 5.3 seconds. The recording was 2.0 seconds long, in a window of 6.4. "
-                         "Turning it into text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
+                         "Waiting for the text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
 
     def test_without_google(self):
         self.setup.models = gemini.Gemini.describe()

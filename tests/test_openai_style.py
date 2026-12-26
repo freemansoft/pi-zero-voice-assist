@@ -72,6 +72,21 @@ class OpenAIStyleTest(unittest.TestCase):
         self.ask("And Spain?", says("Madrid."))
         self.assertEqual([m["content"] for m in self.server.seen[1][2]["messages"][1:]], ["Capital of France?", "**Paris**.", "And Spain?"])
 
+    def test_an_answer_sent_twice_is_said_once(self):
+        pins = "A standard Raspberry Pi board has a 40-pin GPIO header."
+        for gap in ("", " ", "\n\n"):
+            self.server.seen.clear()
+            self.assertEqual(self.ask("How many pins?", says(pins + gap + pins)), pins)
+            self.ask("Thanks.", says("Fine."))
+            self.assertEqual(self.server.seen[1][2]["messages"][-2]["content"], pins)  # what it remembers
+        two = "It has 40 pins. Older ones have 26."
+        self.assertEqual(self.ask("How many pins?", says(two + two)), two)
+
+    def test_other_repeats_are_kept(self):
+        for text in ("Bye. Bye.", "Row, row, row your boat.", "It has 40 pins. It has 26 pins.",
+                     "It has 40 pins. It has 40 pins. Older ones have 26.", "one two three one two three"):
+            self.assertEqual(self.ask("Hi.", says(text)), text)
+
     def test_tool_and_what_it_said(self):
         self.tools.call.return_value = "It is noon."
         reply = self.ask("What time is it, and why?", uses("get_date_time", '{"wanted": "time"}', id="x", extra_content={"sig": 1}), says("Noon, because."))

@@ -35,10 +35,14 @@ SHORTEST_PIECE = 20
 # Piper takes 0.7 s to make each second of speech, even on a Pi 3. So a phrase this long
 # is split before one of these words, or there would be silence while it is made.
 LONG_PHRASE = 60
-JOINING = r"(?<!\bsuch)\s+(?=(?:and|or|but|as|at|by|for|from|in|on|such|that|to|when|where|which|while|who|with)\s)"
+JOINING = r"(?<!\bsuch)\s+(?=(?:and|or|but|as|at|by|for|from|in|on|such|that|to|when|where|which|while|who|with)\s|\()"
 # The first sentence is split sooner, because the listener is waiting for it.
 LONG_FIRST = 30
 SHORTEST_FIRST = 10
+# With Piper, so is a first phrase with more speech sounds than this. It can also be split before
+# these words, which follow what the sentence is about.
+LONG_OPENING = 40
+VERB = r"(?<!\bthat)(?<!\bwhich)(?<!\bwho)(?<!\bit)(?<!\bthere)\s+(?=(?:is|are|was|were|has|have|had|can|will)\s)"
 
 volume = Volume()
 in_use = threading.Lock()  # Piper can only make one thing at a time
@@ -46,6 +50,7 @@ piper = None  # the loaded voice, or None to use RHVoice
 rhvoice = True  # False to use only Flite
 started_after = 0.0  # seconds that the last speech took to start
 player = None  # the running aplay, if any
+on_start = on_end = lambda: None  # called when sound starts and ends, to show it on the light
 stopped = threading.Event()  # set by stop(), and cleared by the caller of speak() before the next reply
 
 
@@ -137,6 +142,43 @@ def phrases(piece: str) -> list[str]:
     return phrases(piece[:middle.start()]) + phrases(piece[middle.end():])
 
 
+def sounds(text: str) -> int:
+    """How many speech sounds Piper would make. "1889" is short to write, but long to say."""
+    try:
+        with in_use:
+            return sum(map(len, piper.phonemize(text)))
+    except Exception:  # speak() deals with a broken voice
+        return len(text)
+
+
+def in_time(before: str, after: str) -> bool:
+    """Whether Piper can make one part while the other is said, give or take 0.3 s. Measured on a Pi 3."""
+    return sounds(after) <= 1.4 * sounds(before) + 18
+
+
+def opening(phrase: str) -> list[str]:
+    """Split a long first phrase in two or three, so that speech starts sooner without a silence later."""
+    if sounds(phrase) <= LONG_OPENING:
+        return [phrase]
+    places = [m for m in re.finditer(f"{JOINING}|{VERB}", phrase, re.IGNORECASE)
+              if m.start() >= SHORTEST_FIRST and not phrase[m.end():].startswith("that ")  # as in "I can't find that"
+              and sounds(phrase[m.end():]) >= SHORTEST_FIRST]
+    for i, place in enumerate(places):
+        first, rest = phrase[:place.start()], phrase[place.end():]
+        if in_time(first, rest):
+            return [first, rest]
+        for later in reversed(places[i + 1:]):
+            second, third = phrase[place.end():later.start()], phrase[later.end():]
+            if len(second) >= SHORTEST_FIRST and in_time(first, second) and in_time(second, third):
+                return [first, second, third]
+    return [phrase]
+
+
+def for_piper(text: str) -> list[str]:
+    first, *rest = [phrase for piece in pieces(text) for phrase in phrases(piece)] or [""]
+    return [*opening(first), *rest]
+
+
 def warm_up() -> None:
     """Get Piper ready while something else is being waited for.
 
@@ -160,18 +202,22 @@ def stop() -> None:
 
 
 def speak(text: str) -> None:
-    if piper and play_pieces(make_with_piper, [phrase for piece in pieces(text) for phrase in phrases(piece)], 1):
-        return
-    if rhvoice and play_pieces(make_with_rhvoice, pieces(text), 2):  # each piece uses only one core
-        return
-    speak_with_flite(text)
+    start = time.monotonic()  # before splitting, which may have to wait for warm_up()
+    try:
+        if piper and play_pieces(make_with_piper, for_piper(text), 1, start):
+            return
+        if rhvoice and play_pieces(make_with_rhvoice, pieces(text), 2, start):  # each piece uses only one core
+            return
+        speak_with_flite(text)
+    finally:
+        on_end()
 
 
-def play_pieces(make, parts: list[str], at_once: int) -> bool:
+def play_pieces(make, parts: list[str], at_once: int, start: float) -> bool:
     """Make the next pieces while one is played, so that there is less silence between them."""
     makers = ThreadPoolExecutor(at_once)
     try:
-        return play(as_made([makers.submit(make, part) for part in parts]))
+        return play(as_made([makers.submit(make, part) for part in parts]), start)
     finally:
         makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
 
@@ -202,10 +248,12 @@ def make_with_rhvoice(text: str) -> tuple[int, bytes]:
             return made.getframerate(), made.readframes(made.getnframes())
 
 
-def play(sounds) -> bool:
-    """Play each sound as soon as it is made. False if it failed, but not if stop() was used."""
+def play(sounds, start: float) -> bool:
+    """Play each sound as soon as it is made. False if it failed, but not if stop() was used.
+
+    start is when speaking was asked for.
+    """
     global started_after, player
-    start = time.monotonic()
     try:
         for rate, pcm in sounds:
             if stopped.is_set():
@@ -220,6 +268,7 @@ def play(sounds) -> bool:
                      "-r", str(rate), "-c", "1"], stdin=subprocess.PIPE)
                 if stopped.is_set():  # just before there was a player to stop
                     player.kill()
+                on_start()
             player.stdin.write(volume.apply(pcm))
             player.stdin.flush()
     except Exception as error:
@@ -247,7 +296,7 @@ def make_with_flite(text: str) -> tuple[int, bytes]:
 
 
 def speak_with_flite(text: str) -> None:
-    if not play(map(make_with_flite, [text])):
+    if not play(map(make_with_flite, [text]), time.monotonic()):
         raise RuntimeError("Flite could not speak")
 
 

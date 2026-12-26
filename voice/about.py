@@ -17,7 +17,7 @@ class Request:
     """How long each part of a request took, in seconds."""
     recorded: float = 0
     window: float = 0
-    whisper: float = 0  # or Moonshine
+    whisper: float = 0  # or Moonshine; only the wait after the recording, if it started early
     reply: float = 0
     speech: float = 0
 
@@ -78,7 +78,7 @@ class Setup:
         total = r.whisper + r.reply + r.speech
         window = f", in a window of {r.window:.1f}" if r.window else ""
         return (f"Your last request took {total:.1f} seconds. The recording was {r.recorded:.1f} seconds long"
-                f"{window}. Turning it into text took {r.whisper:.1f}, "
+                f"{window}. Waiting for the text took {r.whisper:.1f}, "
                 f"finding the answer {r.reply:.1f}, and starting to speak {r.speech:.1f}.")
 
     def everything(self) -> str:

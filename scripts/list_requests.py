@@ -24,8 +24,9 @@ TITLES = {
 }
 # What to know about a section, above its table.
 NOTES = {
-    "Button light": """**The assistant uses this light too.** During each request, it [blinks to show what it is
-doing](../README.md). Afterwards, the light goes back to how you left it.
+    "Button light": """**The assistant uses this light too.** During each request, it [shows what it is
+doing](../README.md). Afterwards, the light goes back to how you left it. A change to the light
+shows as soon as the reply starts.
 """,
 }
 # What a {slot} stands for, and one that suits the examples.

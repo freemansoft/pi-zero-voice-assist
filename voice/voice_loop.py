@@ -7,8 +7,8 @@ Say the wake phrase ("Hey Jarvis" unless you choose another) or tap the button, 
 then your request. Or hold the button while you speak. The speech is transcribed on
 the Pi, sent to a destination, and the reply is spoken.
 
-LED: single blinks = listening, double = working, triple = waiting for the AI service.
-Otherwise it is as the user asked, or off.
+LED: on = listening or speaking, slow blinks = working, quick blinks = waiting for the AI
+service. Otherwise it is as the user asked, or off.
 """
 import argparse
 import array
@@ -203,6 +203,47 @@ def to_wav(pcm: bytes) -> bytes:
     return out.getvalue()
 
 
+class HeadStart:
+    """Transcribes what may be the whole request, while the microphone still listens for more.
+
+    It stands in for the transcriber. What it made early is only used if the recording turns out
+    to be exactly the same. Otherwise the whole recording is transcribed as usual.
+    """
+
+    def __init__(self, transcriber: Whisper | Moonshine):
+        self.transcriber = transcriber
+        self.check_running = transcriber.check_running
+        self.thread = None
+        self.made = None  # the audio, and its text or None if that failed
+
+    def begin(self, pcm: bytes) -> bool:
+        """Start on a recording. False if still busy with one, because that can't be stopped."""
+        if self.thread and self.thread.is_alive():
+            return False
+        self.made = None
+        self.thread = threading.Thread(target=self._run, args=(pcm,), daemon=True)
+        self.thread.start()
+        return True
+
+    def _run(self, pcm: bytes) -> None:
+        start = time.monotonic()
+        try:
+            wav = to_wav(boost(pcm)[0])
+            self.made = wav, self.transcriber.transcribe(wav)
+            print(f"Early start: transcribed in {time.monotonic() - start:.1f} s", flush=True)
+        except Exception as error:  # transcribe() tries again, and reports it if that fails too
+            print(f"Early start failed: {error!r}", file=sys.stderr, flush=True)
+
+    def transcribe(self, wav: bytes) -> str:
+        if self.thread:
+            self.thread.join()  # only one can be transcribed at a time
+            made, self.thread, self.made = self.made, None, None
+            if made and made[0] == wav:
+                return made[1]
+            print("Early start: not used", flush=True)
+        return self.transcriber.transcribe(wav)
+
+
 def announce(text: str) -> None:
     """Speak from another thread, such as a timer, once the device is free.
 
@@ -228,7 +269,7 @@ def on_press(pressed: threading.Event) -> None:
         pressed.set()
 
 
-def answer(transcriber: Whisper | Moonshine, wav: bytes, destination, tidy=None) -> str:
+def answer(transcriber: Whisper | Moonshine | HeadStart, wav: bytes, destination, tidy=None) -> str:
     """Transcribe the audio and return the text to speak.
 
     After the wake phrase, tidy removes that phrase from the text. If nothing is
@@ -277,6 +318,7 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
     """Answer requests for ever. phrase is None to use only the button."""
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
+    head_start = HeadStart(transcriber)
     pressed = threading.Event()
     button.when_pressed = lambda: on_press(pressed)
     speak("Ready.")
@@ -291,28 +333,28 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                 light.listening()
                 try:
                     if by_button:
-                        pcm, tidy = record_after_press(mic, button, level, recent, speech.stopped.is_set), None
+                        pcm, tidy = record_after_press(mic, button, level, recent, speech.stopped.is_set, early=head_start.begin), None
                     else:
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
-                        pcm, tidy = record_until_quiet(mic, level, recent, speech.stopped.is_set), phrase.remove_from
+                        pcm, tidy = record_until_quiet(mic, level, recent, speech.stopped.is_set, early=head_start.begin), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
                     if speech.stopped.is_set():
                         print("Cancelled while listening", flush=True)
                         continue
-                    reply = respond_safely(transcriber, destination, light, pcm, tidy)
+                    reply = respond_safely(head_start, destination, light, pcm, tidy)
+                    if reply and speech.stopped.is_set():
+                        print("Stopped before the reply", flush=True)
+                    elif reply:
+                        try:
+                            speak(reply)  # which changes the light when the sound starts
+                        except Exception as error:
+                            print(f"Could not speak: {error}", file=sys.stderr, flush=True)
+                        setup.finished(speech.started_after)
                 finally:
                     light.idle()
-                if reply and speech.stopped.is_set():
-                    print("Stopped before the reply", flush=True)
-                elif reply:
-                    try:
-                        speak(reply)
-                    except Exception as error:
-                        print(f"Could not speak: {error}", file=sys.stderr, flush=True)
-                    setup.finished(speech.started_after)
 
 
-def respond_safely(transcriber: Whisper | Moonshine, destination, light: Light, pcm: bytes | None, tidy) -> str:
+def respond_safely(transcriber: Whisper | Moonshine | HeadStart, destination, light: Light, pcm: bytes | None, tidy) -> str:
     """respond(), but one failure does not end the program, and its timers with it."""
     try:
         return respond(transcriber, destination, light, pcm, tidy)
@@ -322,7 +364,7 @@ def respond_safely(transcriber: Whisper | Moonshine, destination, light: Light, 
         return "Sorry, something went wrong."
 
 
-def respond(transcriber: Whisper | Moonshine, destination, light: Light, pcm: bytes | None, tidy) -> str:
+def respond(transcriber: Whisper | Moonshine | HeadStart, destination, light: Light, pcm: bytes | None, tidy) -> str:
     """Turn a recording into the words to speak, or "" for none."""
     if pcm is None:
         print("Nobody spoke.", flush=True)
@@ -367,6 +409,7 @@ def main() -> int:
 
     from gpiozero import PWMLED, Button
     light = Light(PWMLED(LED_PIN))
+    speech.on_start, speech.on_end = light.speaking, light.idle
     tools = Tools(light, announce, speech.volume)
     destination = DESTINATIONS[args.destination](tools)
     if args.no_local:

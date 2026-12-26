@@ -137,6 +137,76 @@ class FailureTest(unittest.TestCase):
                 ask()
 
 
+class HeadStartTest(unittest.TestCase):
+    def setUp(self):
+        for name in ("print", "sys.stderr"):
+            patcher = mock.patch(f"voice_loop.{name}", create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.whisper = mock.Mock()
+        self.whisper.transcribe.side_effect = lambda wav: f"{len(wav)} bytes"
+        self.head_start = voice_loop.HeadStart(self.whisper)
+
+    @staticmethod
+    def wav(pcm):
+        """As respond() makes it."""
+        return voice_loop.to_wav(voice_loop.boost(pcm)[0])
+
+    def test_same_audio_is_transcribed_once(self):
+        pcm = array.array("h", [100, -100] * 1600).tobytes()
+        self.head_start.begin(pcm)
+        self.assertEqual(self.head_start.transcribe(self.wav(pcm)), "6444 bytes")
+        self.whisper.transcribe.assert_called_once_with(self.wav(pcm))
+
+    def test_begins_again_once_free(self):
+        self.head_start.begin(bytes(3200))
+        self.head_start.thread.join()
+        self.assertTrue(self.head_start.begin(bytes(6400)))
+        self.assertEqual(self.head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
+        self.assertEqual(self.whisper.transcribe.call_count, 2)
+
+    def test_an_answer_is_used_only_once(self):
+        self.head_start.begin(bytes(3200))
+        for _ in range(2):
+            self.head_start.transcribe(self.wav(bytes(3200)))
+        self.assertEqual(self.whisper.transcribe.call_count, 2)
+
+    def test_more_speech_is_transcribed_in_full(self):
+        self.head_start.begin(bytes(3200))
+        self.assertEqual(self.head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
+
+    def test_without_an_early_start(self):
+        self.assertEqual(self.head_start.transcribe(self.wav(bytes(3200))), "3244 bytes")
+
+    def test_a_failure_is_tried_again(self):
+        self.whisper.transcribe.side_effect = [TimeoutError("slow"), "Hi."]
+        self.head_start.begin(bytes(3200))
+        self.assertEqual(self.head_start.transcribe(self.wav(bytes(3200))), "Hi.")
+
+    def test_never_two_at_once(self):
+        carry_on, running, most = threading.Event(), [], []
+
+        def transcribe(wav):
+            running.append(wav)
+            most.append(len(running))
+            self.assertTrue(carry_on.wait(5))
+            running.pop()
+            return f"{len(wav)} bytes"
+        self.whisper.transcribe.side_effect = transcribe
+        self.assertTrue(self.head_start.begin(bytes(3200)))
+        self.assertFalse(self.head_start.begin(bytes(6400)))  # because the first is still going
+        threading.Timer(0.05, carry_on.set).start()
+        self.assertEqual(self.head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
+        self.assertEqual(most, [1, 1])
+
+    def test_a_stopped_whisper_is_still_noticed(self):
+        self.whisper.transcribe.side_effect = OSError("refused")
+        self.whisper.check_running.side_effect = RuntimeError("whisper-server stopped")
+        self.head_start.begin(bytes(3200))
+        with mock.patch.object(voice_loop.setup, "whisper", "tiny", create=True), self.assertRaises(RuntimeError):
+            voice_loop.respond_safely(self.head_start, self.fail, mock.Mock(), bytes(3200), None)
+
+
 class ButtonTest(unittest.TestCase):
     def setUp(self):
         speech = self.speech = voice_loop.speech
@@ -165,7 +235,7 @@ class ButtonTest(unittest.TestCase):
         """Run the loop once for each request. taps has whether the button is tapped while it listens."""
         light, button, taps = mock.Mock(), mock.Mock(), list(taps)
 
-        def record(*args):
+        def record(*args, early):
             self.assertFalse(args[-1]())  # a tap from before doesn't count
             if taps.pop(0):
                 button.when_pressed()
@@ -183,6 +253,7 @@ class ButtonTest(unittest.TestCase):
             voice_loop.run_loop(mock.Mock(), mock.Mock(), button, light, mock.Mock(words="Hey Jarvis"))
         self.assertFalse(voice_loop.conversation.locked())
         self.assertEqual(light.listening.call_count, light.idle.call_count)
+        self.assertEqual(light.mock_calls[-1], mock.call.idle())
         return [c.args[3] for c in made["respond_safely"].call_args_list], [c.args[0] for c in made["speak"].call_args_list][1:]
 
     def test_tap_while_listening_cancels_only_that_request(self):

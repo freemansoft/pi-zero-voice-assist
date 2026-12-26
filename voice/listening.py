@@ -31,10 +31,13 @@ HISTORY = blocks(5)  # how far back to look for the room's background level
 PHRASE = blocks(1.2)  # the wake phrase itself, kept in case the request follows at once
 PHRASE_TAIL = blocks(0.4)  # the detector can react before the phrase has quite ended
 WAIT_FOR_SPEECH = blocks(4)
-END_SILENCE = blocks(1.0)  # raise this if you are cut off when you pause
-SHORT_REQUEST = blocks(1.5)  # so far, such as "look up", when a pause may be for thought
-SHORT_END_SILENCE = blocks(2.0)  # so wait this long instead
+# Raise this if you are cut off when you pause. Up to about 3 s costs no time with Whisper base,
+# because it starts EARLY and is still busy then.
+END_SILENCE = blocks(2.0)
 MARGIN = blocks(0.32)  # kept either side of the speech
+# Transcribing starts after this much quiet, in case that was the end. At least MARGIN, so that it
+# gets the same audio as in the end. More than END_SILENCE turns it off.
+EARLY = blocks(0.72)  # at 0.56, pauses of 0.6 s in a request wasted some
 
 
 class Microphone:
@@ -109,8 +112,8 @@ def wait_for_start(mic, pressed, wake, level, busy):
             return False, list(recent)
 
 
-def record_after_press(mic, button, level, recent, cancelled=lambda: False) -> bytes | None:
-    """Record while the button is held or, after a tap, until the speaker stops.
+def record_after_press(mic, button, level, recent, cancelled=lambda: False, early=None) -> bytes | None:
+    """Record while the button is held or, after a tap, until the speaker stops. early is for until_quiet().
 
     Returns None if nobody speaks after a tap, or if it is cancelled by another.
     """
@@ -125,7 +128,7 @@ def record_after_press(mic, button, level, recent, cancelled=lambda: False) -> b
     threshold = quiet + TAP_MARGIN
     # Something said during the press counts, but not the clicks of the button.
     spoken = [i for i, block in enumerate(recording[:-CLICK]) if i >= CLICK and level(block) > threshold]
-    return until_quiet(mic, level, recording, threshold, spoken, quiet, cancelled)
+    return until_quiet(mic, level, recording, threshold, spoken, quiet, cancelled, early)
 
 
 def background(levels: list[float]) -> float:
@@ -139,27 +142,32 @@ def speech_threshold(levels: list[float]) -> float:
     return quiet + max(6.0, 0.4 * (max(levels[-PHRASE:]) - quiet))
 
 
-def record_until_quiet(mic, level, recent, cancelled=lambda: False) -> bytes | None:
+def record_until_quiet(mic, level, recent, cancelled=lambda: False, early=None) -> bytes | None:
     """Record the request that follows the wake phrase, until the speaker stops.
 
     Returns None if nobody speaks, or if it is cancelled. The wake phrase is included only when the
-    request followed it without a pause, so that no word of it is lost.
+    request followed it without a pause, so that no word of it is lost. early is for until_quiet().
     """
     threshold = speech_threshold([l for _, l in recent])
-    return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold, cancelled=cancelled)
+    return until_quiet(mic, level, [b for b, _ in recent][-PHRASE:], threshold, cancelled=cancelled, early=early)
 
 
-def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancelled=lambda: False) -> bytes | None:
+def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancelled=lambda: False, early=None) -> bytes | None:
     """Add to the recording until the speaker stops. None if nobody speaks, or cancelled() is true.
 
     spoken has the positions of any speech so far. If the background level is given
     as quiet, the threshold rises to suit how loud the speaker turns out to be.
+
+    early, if any, is called with what will be returned if the speaker has already stopped. That
+    is a guess, so it can be called again after each pause. It has to return at once. If it returns
+    False, it was busy, so it is called again with the next block.
     """
     after = len(recording)  # where the detector reacted, or the button was released
     # Positions of the first and last loud blocks.
     first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
     loud = len(spoken)
     since = []  # the levels after the last loud block
+    guessed = False  # whether early() has taken what was said up to this pause
     loudest = []  # the three loudest so far, so that a knock is not taken for the voice
     # The end of the wake phrase is not the request, nor is the click of the button.
     tail = PHRASE_TAIL if quiet is None else CLICK
@@ -172,8 +180,11 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
         loudness = level(block)
         since.append(loudness)
         if loudness > threshold:
+            if loud >= 2 and len(since) > MARGIN:  # these help to choose EARLY and END_SILENCE
+                print(f"Carried on after a pause of {(len(since) - 1) * BLOCK_S:.1f} s", flush=True)
             last = position
             since.clear()
+            guessed = False
             if position >= after + tail:
                 loudest = sorted([*loudest, loudness])[-3:]
                 if quiet is not None and len(loudest) == 3:
@@ -185,12 +196,13 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
             return None
         if speaking:
             start = start_of_request(first, after, recording, level, threshold)
-            patience = SHORT_END_SILENCE if last + 1 - first < SHORT_REQUEST else END_SILENCE
-            if position - last >= patience or position + 1 - start >= MAX_RECORD:
+            if position - last >= END_SILENCE or position + 1 - start >= MAX_RECORD:
                 if since:  # if this is close to the level of speech, a quiet voice was cut off
                     print(f"Stopped after {len(since) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
                           f"Speech is above {threshold:.0f} dB", flush=True)
                 return b"".join(recording[start:last + 1 + MARGIN][:MAX_RECORD])
+            if early and not guessed and position - last >= EARLY:
+                guessed = early(b"".join(recording[start:last + 1 + MARGIN])) is not False
 
 
 def start_of_request(first, after, recording, level, threshold) -> int:

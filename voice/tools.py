@@ -28,21 +28,23 @@ import wikipedia
 MAX_FLASHES = 10
 MAX_PULSES = 5
 PULSE_FADE_S, BREATHE_FADE_S = 1.2, 2.5  # each way, so a whole pulse or breath takes twice this
-# The signals: the fade each way, the time off after a blink, and the time off after a group.
-BLINK_FADE_S, BLINK_GAP_S, BLINK_PAUSE_S = 0.12, 0.1, 0.6
-FADE_STEPS = 6
+# The signals. For blinks: the fade each way, and the time off after it. Quick ones stay under 3 a
+# second, because faster flashing can be harmful to some people.
+SLOW_BLINK, QUICK_BLINK = (0.3, 0.4), (0.1, 0.16)
+FADE_STEP_S = 0.02
+DIP_S = 0.15  # off for a moment before listening, if the light was on already
 MAX_TIMER_S = 24 * 60 * 60
 MAX_TIMERS = 10
 MAX_READ, NORMAL_READ = 10, 3  # posts
 THIS_DEVICE = {"you", "yourself", "here", "this device", "this one", "this pi"}
 
 
-def blink_group(blinks: int) -> list[tuple[float, float]]:
-    """Soft blinks and the pause after them, as (brightness, seconds) steps."""
+def soft_blink(fade_s: float, off_s: float) -> list[tuple[float, float]]:
+    """A blink and the pause after it, as (brightness, seconds) steps."""
+    steps = round(fade_s / FADE_STEP_S)
     # Squared, because eyes notice a change more when the light is dim.
-    up = [(step / FADE_STEPS) ** 2 for step in range(1, FADE_STEPS + 1)]
-    blink = [(value, BLINK_FADE_S / FADE_STEPS) for value in up + up[-2::-1]]
-    return [*(blink + [(0, BLINK_GAP_S)]) * (blinks - 1), *blink, (0, BLINK_PAUSE_S)]
+    up = [(step / steps) ** 2 for step in range(1, steps + 1)]
+    return [*((value, FADE_STEP_S) for value in up + up[-2::-1]), (0, off_s)]
 
 
 class Light:
@@ -55,27 +57,43 @@ class Light:
         """led is a gpiozero PWMLED, which can fade as well as switch."""
         self.led = led
         self.user_state = "off"  # or "on", "pulse" or "breathe"
+        self.just_asked = False  # whether this request changed that
         self.signalling = None  # the thread for signal(), and what stops it
 
+    def keep(self, state: str):
+        """What the user asked for. It starts when the loop calls speaking() or idle()."""
+        self.user_state = state
+        self.just_asked = True
+
     def listening(self):
-        self.signal(1)
+        self.just_asked = False
+        self.signal([*([] if self.user_state == "off" else [(0, DIP_S)]), (1, None)])
 
     def working(self):
-        self.signal(2)
+        self.signal(soft_blink(*SLOW_BLINK))
 
     def waiting(self):
         """For as long as a request to a service is out."""
-        self.signal(3)
+        self.signal(soft_blink(*QUICK_BLINK))
 
-    def signal(self, blinks: int):
-        """Groups of quick, soft blinks, until the next signal. The user can't ask for those."""
+    def speaking(self):
+        """On, unless this is the reply to "Turn the light off" or such, which has to show at once.
+
+        Not dim: that takes pulses of 1 ms, and making the voice delays them enough to flicker.
+        """
+        if self.just_asked:
+            self.idle()
+        else:
+            self.signal([(1, None)])
+
+    def signal(self, steps: list[tuple[float, float | None]]):
+        """Repeat the steps until the next signal. One that lasts None seconds stays until then."""
         self.stop_signal()
         stop = threading.Event()
-        group = blink_group(blinks)
 
         def run():
             while True:
-                for value, wait in group:
+                for value, wait in steps:
                     self.led.value = value
                     if stop.wait(wait):
                         return
@@ -289,7 +307,7 @@ class Tools:
     def set_led(self, on):
         if not isinstance(on, bool):
             raise ValueError("on must be true or false")
-        self.light.user_state = "on" if on else "off"
+        self.light.keep("on" if on else "off")
         return f"The light is {'on' if on else 'off'}."
 
     def flash_led(self, times):
@@ -301,7 +319,7 @@ class Tools:
         if not isinstance(breathe, bool):
             raise ValueError("breathe must be true or false")
         if times is None:
-            self.light.user_state = "breathe" if breathe else "pulse"  # starts when the loop calls idle()
+            self.light.keep("breathe" if breathe else "pulse")
             return f"The light is {'breathing' if breathe else 'pulsing'}."
         times = whole_number(times, "times", 1, MAX_PULSES)
         self.light.pulse(times, breathe)

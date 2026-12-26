@@ -31,8 +31,9 @@ After some answers, a short follow-up works too:
 
 ## Button light
 
-**The assistant uses this light too.** During each request, it [blinks to show what it is
-doing](../README.md). Afterwards, the light goes back to how you left it.
+**The assistant uses this light too.** During each request, it [shows what it is
+doing](../README.md). Afterwards, the light goes back to how you left it. A change to the light
+shows as soon as the reply starts.
 
 | For example | Every way |
 |---|---|

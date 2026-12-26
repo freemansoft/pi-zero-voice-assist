@@ -19,9 +19,10 @@ sequenceDiagram
     participant Tools as tools.py
     participant Speech as speech.py
     You->>Voice: "What day is today?"
-    Note over Voice: 2 s of quiet: you have finished
+    Note over Voice: 0.7 s of quiet: you may have finished
     Voice->>Whisper: WAV
-    Whisper-->>Voice: text (about 3.7 s)
+    Note over Voice: 2 s of quiet: you have finished
+    Whisper-->>Voice: text (about 3.7 s after the WAV)
     Voice->>Local: text
     Note over Local: Matches a phrase in commands.py:<br/>Gemini is not asked
     Local->>Tools: call("get_date_time", {"wanted": "date"})
@@ -46,26 +47,27 @@ sequenceDiagram
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", or press the button
-    Voice->>LED: single blinks (listening)
+    Voice->>LED: on (listening)
     You->>Voice: Speak, then stop or release
-    Voice->>LED: double blinks (working)
+    Voice->>LED: slow blinks (working)
     Voice->>Voice: boost() the quiet recording
     Voice->>Whisper: POST /inference (WAV)
     Whisper-->>Voice: "Give me three flashes."
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
-    Gem->>LED: triple blinks (waiting)
+    Gem->>LED: quick blinks (waiting)
     Gem->>API: POST generateContent: text, history,<br/>instructions, tool descriptions
     API-->>Gem: functionCall flash_led, times = 3
-    Gem->>LED: double blinks (working)
+    Gem->>LED: slow blinks (working)
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)
     Tools->>LED: Light.flash(3): off, then blink 3 times
     Tools-->>Gem: "I flashed the light 3 times."
     Note over Gem,API: This sentence can be spoken as it is,<br/>so no second request is needed
     Gem-->>Voice: "I flashed the light 3 times."
-    Voice->>LED: back to how you left it
+    Voice->>LED: on (speaking)
     Voice->>You: speech.py speaks the reply
+    Voice->>LED: back to how you left it
 ```
 
 This is sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
@@ -134,7 +136,7 @@ sequenceDiagram
     participant API as Gemini API
     participant Tools as tools.py
     You->>Voice: "What time is it in Tokyo?"
-    Note over Voice: 1 or 2 s of quiet, then Whisper (2.6 s)
+    Note over Voice: 2 s of quiet. Whisper starts during it (2.6 s)
     Voice->>Gem: text
     Gem->>API: 1st trip: text, history, tool descriptions
     API-->>Gem: functionCall get_date_time, zone = Asia/Tokyo
@@ -167,8 +169,8 @@ sequenceDiagram
     Note over Gem: needs_more() finds "and" and "tell": ask again
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
-    Gem->>LED: off, now that the reply is ready
     Gem->>You: The reply is spoken (after 1.2 s)
+    Gem->>LED: off, as the reply starts
 ```
 
 [Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.

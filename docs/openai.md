@@ -56,6 +56,7 @@ What to know:
 - **A model over its limit** is skipped until the service says it is ready. That is a minute if it doesn't say.
 - **A bad key,** or no connection, stops the search. No other model could help.
 - **Tools don't run twice.** Only the answer that is used can run them.
+- **An answer sent twice** is only said once. `gpt-oss-120b` on Groq has done this. The [log](../README.md#now-that-it-is-a-service) says "The answer came twice".
 - **No other service is asked,** only the other models on this one.
 
 ## How it works

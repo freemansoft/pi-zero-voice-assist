@@ -105,6 +105,26 @@ The peak is the same. But about 60 MB can be given up at once when Whisper needs
 It splits them at commas, or before words such as "and". Speech starts sooner, and less
 memory is needed at once.
 
+The first phrase matters most, because nothing is heard until it is made. So a long one is also
+split before words such as "has":
+
+> A Raspberry Pi | has 40 GPIO pins | on its header.
+
+- **Each part must be ready in time.** If it wouldn't be, the split is made later, or not at all.
+- **Speech sounds are counted,** not letters. "1889" is short to write, but long to say.
+- **RHVoice** isn't split like this.
+
+These were measured on a Pi 3, on 25 December 2026, without playing the sound:
+
+| Reply | Started after | Now |
+|---|---|---|
+| "A Raspberry Pi has 40 GPIO pins on its header." | 2.3 s | 0.9 s |
+| "There are 50 states in the United States of America." | 2.0 s | 0.9 s |
+| The Eiffel Tower's age and height, in 13 words | 2.5 s | 1.2 s |
+| The pins of old and new models, in 14 words | 3.8 s | 1.2 s |
+
+The longest silence that this added between two parts was 0.15 s.
+
 ### The result
 
 These are with both changes, and everything loaded:

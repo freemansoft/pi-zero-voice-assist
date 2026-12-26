@@ -67,8 +67,37 @@ class SpeechTest(unittest.TestCase):
 
         said = []
         piper = SimpleNamespace(synthesize=lambda phrase: said.append(phrase) or [SENTENCE])
-        self.assertEqual(self.speak(piper, text="Paris is a small city in Georgia that serves as the county seat of Lamar County."), (1, 2, 0))
-        self.assertEqual(len(said), 2)
+        text = "Paris is a small city in Georgia that serves as the county seat of Lamar County."
+        self.assertEqual(self.speak(piper, text=text), (1, 3, 0))
+        self.assertEqual(" ".join(said), text)
+
+    @staticmethod
+    def for_piper(text):
+        """How it is split, if each letter is one sound and each figure is ten."""
+        piper = SimpleNamespace(phonemize=lambda phrase: [list(phrase) + [""] * 9 * sum(c.isdigit() for c in phrase)])
+        with mock.patch.object(speech, "piper", piper):
+            return speech.for_piper(text)
+
+    def test_piper_starts_with_a_short_phrase(self):
+        for split in (["The largest planet", "in the solar system is Jupiter."],
+                      ["The capital of France", "is the old city of Paris."],
+                      ["It has a header that is", "(on most of the boards) quite long."],
+                      ["A Raspberry Pi", "has lots of GPIO pins", "on its big header."]):
+            self.assertEqual(self.for_piper(" ".join(split)), split)
+
+    def test_the_time_to_start_includes_the_splitting(self):
+        piper = SimpleNamespace(phonemize=lambda _: speech.time.sleep(0.05) or [[]], synthesize=lambda _: [SENTENCE])
+        self.speak(piper, text="Hi.")
+        self.assertGreaterEqual(speech.started_after, 0.05)
+
+    def test_the_next_phrase_must_be_ready_in_time(self):
+        self.assertEqual(self.for_piper("The tall Eiffel Tower was completed in 1889."), ["The tall Eiffel Tower was completed", "in 1889."])
+        self.assertEqual(self.for_piper("The old tower was 1234567 inches tall then."), ["The old tower was 1234567 inches tall then."])
+
+    def test_some_phrases_are_left_whole(self):
+        for whole in ("It is 10:47 AM.", "", "I couldn't find that on Wikipedia.", "I really couldn't find that anywhere all day today.",
+                      "Everybody knows quite well there is nothing."):
+            self.assertEqual(self.for_piper(whole), [whole])
 
     def test_rhvoice_makes_a_piece_at_a_time(self):
         made = [(24000, b"\1\0"), (24000, b"\1\0")]
@@ -116,6 +145,13 @@ class SpeechTest(unittest.TestCase):
             speech.speak("One. Two. Three.")
         self.assertEqual((made, errors.getvalue()), (["One.", "Two.", "Three."], ""))
 
+    def test_the_light_is_told_when_sound_starts_and_ends(self):
+        for piper, expected in ((FakePiper(SENTENCE), ["start", "end"]), (None, ["end"])):  # None: only the fake Flite
+            told = []
+            with mock.patch.multiple(speech, on_start=lambda: told.append("start"), on_end=lambda: told.append("end")):
+                self.speak(piper, text="One. Two.")
+            self.assertEqual(told, expected)
+
     def test_stopping(self):
         """The rest is not said, and not by another voice either."""
         said = []
@@ -145,7 +181,7 @@ class SpeechTest(unittest.TestCase):
             timer = threading.Timer(0.3, speech.stop)
             self.addCleanup(speech.stopped.clear)
             timer.start()
-            self.assertTrue(speech.play([(16000, bytes(10**6))]))  # more than a pipe holds
+            self.assertTrue(speech.play([(16000, bytes(10**6))], 0))  # more than a pipe holds
         self.assertLess(time.monotonic() - start, 5)
         self.assertEqual((errors.getvalue(), "Stopped speaking" in out.getvalue()), ("", True))
 

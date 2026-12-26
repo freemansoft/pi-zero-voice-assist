@@ -3,7 +3,7 @@
 A voice assistant for a Raspberry Pi Zero 2 W. It uses a Google AIY Voice HAT v1.
 
 1. Say **"Hey Jarvis"**, or **tap the button**.
-2. Wait for the button's light to blink, then ask. It notices when you stop.
+2. Wait for the button to light up, then ask. It notices when you stop.
 
 You can also **hold the button** while you speak, which suits a noisy room.
 A press of under a second counts as a tap.
@@ -17,10 +17,12 @@ only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs
 
 | Button light | Means |
 |---|---|
-| Single blinks | Listening to your request |
-| Double blinks | Working, on the Pi |
-| Triple blinks | **Waiting for the AI service**, so the text of your request has been sent |
-| On, off, pulsing or breathing | Idle, as you last asked |
+| On | Listening, or speaking. A tap stops it |
+| Slow blinks | Working, on the Pi |
+| Quick blinks | **Waiting for the AI service**, so the text of your request has been sent |
+| Off, or as you last asked | Idle |
+
+If you left the light on, it goes off for a moment before listening.
 
 You can [control this light too](docs/local-requests.md#button-light). The assistant takes it over during each request.
 
@@ -154,7 +156,7 @@ The answers come from the running program, so they match your options.
 | "What voice are you using?" | The speaking program and voice |
 | "What AI model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
-| "How long did that take?" | The length and window of the request before. Then the time to transcribe, answer and start speaking |
+| "How long did that take?" | The length and window of the request before. Then the wait for the text, the answer and the voice |
 
 ### Add a way of asking
 
@@ -442,7 +444,7 @@ other phrase needs a new microWakeWord model, trained on a computer.
 |---|---|
 | Wakes up by mistake | Raise `cutoff` in `voice/phrases.py`, for example to 0.8 |
 | Doesn't hear you | Lower `cutoff`; test distances with `voice/venv/bin/python voice/wake_trial.py --wake-phrase NAME` (on the Pi, with the service stopped) |
-| Cuts you off when you pause | Hold the button while you speak. Or raise `END_SILENCE` or `SHORT_END_SILENCE` in `voice/listening.py` |
+| Cuts you off when you pause | Hold the button while you speak. Or raise `END_SILENCE` in `voice/listening.py` |
 | Cuts you off when you speak quietly | Look for "Stopped after" in the [log](#now-that-it-is-a-service). Its two levels are close if this is why |
 
 It ignores the phrase while it is thinking or speaking.
@@ -550,12 +552,13 @@ This is untried too. These parts assume a Pi and the HAT:
 ## How long answers take
 
 These run from the end of the recording to the first sound of the reply. Noticing that you
-have stopped adds 1 second, or 2 after a short request. They were measured on 23 December 2026.
+have stopped adds 2 seconds. They were measured on 23 December 2026.
 
-**Two things have changed since:**
+**Three things have changed since:**
 
 - Whisper `base` adds about 1 second to most requests.
 - The Pi now answers simple requests itself. That saves the time in the Gemini column.
+- Transcribing now [starts early](docs/speech-to-text.md#starting-early), before the wait is over. That saved about 1.5 seconds on short requests.
 
 | Question | Whisper | Gemini | RHVoice | Total | Piper instead | Total with Piper | Round trips to Gemini | Tool calls | Backups |
 |---|---|---|---|---|---|---|---|---|---|
@@ -576,9 +579,10 @@ have stopped adds 1 second, or 2 after a short request. They were measured on 23
 
 What keeps it quick:
 
+- **Transcribing starts early,** while the assistant waits to be sure that you have finished.
 - **No round trip** for simple requests, and one for most others.
 - **Another model** is asked when one is busy. With Gemini, that also happens when one is slow.
-- **Speech starts early,** because long first sentences are split at a comma.
+- **Speech starts early,** because long first sentences are split at a comma. With Piper, the first phrase is [split again](docs/text-to-speech.md#2-it-makes-long-sentences-in-pieces).
 - **Piper works ahead,** making the next phrase while one plays. Long phrases are split so that
   it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech.
 - **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.

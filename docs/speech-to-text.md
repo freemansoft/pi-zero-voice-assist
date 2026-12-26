@@ -59,7 +59,7 @@ way, but has no window.
 ```mermaid
 flowchart TB
     start{"How did you start?"}
-    quiet["Record until<br/>1 or 2 s of quiet,<br/>or for 10 s"]
+    quiet["Record until<br/>2 s of quiet,<br/>or for 10 s"]
     held["Record until<br/>you let go,<br/>or for 10 s"]
     none(["Stop: nothing<br/>to transcribe"])
     trim["Trim the quiet,<br/>leaving about 0.3 s"]
@@ -86,14 +86,62 @@ flowchart TB
 
 | You | Starts | Ends |
 |---|---|---|
-| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 1 s of quiet, or 2 s if you have said little |
-| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 1 s of quiet, or 2 s if you have said little |
-| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 1 s of quiet, or 2 s if you have said little |
+| Say the wake phrase, pause, then ask | About 0.3 s before your request | After 2 s of quiet |
+| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 2 s of quiet |
+| Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 2 s of quiet |
 | Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
 | Say nothing after the phrase or a tap | | After 4 s, and Whisper is not used |
 | Tap the button while it listens | | At once, and Whisper is not used |
 
 Every recording stops at 10 seconds, even if you are still talking.
+
+### Starting early
+
+The assistant doesn't wait idly for that quiet. After about 0.7 s, it starts to turn what you have
+said into text. The microphone keeps listening.
+
+```mermaid
+flowchart TB
+    pause["About 0.7 s of quiet"]
+    begin["Start on the text,<br/>and keep listening"]
+    more{"Do you say<br/>more?"}
+    use["Use the text"]
+    again["Drop it, and start again<br/>with the whole recording"]
+    pause --> begin
+    begin --> more
+    more -->|"no, for the full 2 s"| use
+    more -->|"yes"| again
+```
+
+- **It doesn't cut you off.** The assistant still waits for the full 2 s of quiet.
+- **It hears the same words.** The text is only used if the recording is exactly the same.
+- **A pause means starting again.** An early start can't be stopped. The next one begins when it ends,
+  if you are still quiet. That is untested with a real voice.
+- **Holding the button** has no wait, so nothing starts early.
+
+These were measured on 25 December 2026, with Whisper `base` and a real voice. `EARLY` was 0.56
+then, so expect to save about 0.2 s less. That is untested. They are for short
+requests, such as "What time is it?":
+
+| | Zero 2 W | Pi 3 |
+|---|---|---|
+| Time to make the text | 3.6 to 3.7 s | 3.1 to 3.2 s |
+| Of that, after the 2 s wait | 2.1 to 2.2 s | 1.5 to 1.7 s |
+| Saved | 1.4 to 1.6 s | 1.4 to 1.7 s |
+
+One request on each had a pause of about 1 s. So the text was made again.
+That took 5.4 s after the wait on the Zero 2 W. It took 4.0 s on the Pi 3. Those waits were only 1 s.
+
+The [log](../README.md#now-that-it-is-a-service) shows how well it works:
+
+| Log | Means |
+|---|---|
+| "Early start: transcribed in 3.7 s" | How long the early text took |
+| "Early start: transcribed", twice | You paused, and it started again before the wait was over |
+| "Early start: not used" | You said more, so it was done again after the wait |
+| "Carried on after a pause of 0.8 s" | How long you paused during a request |
+
+If many pauses are a little longer than `EARLY`, raise it.
 
 ### Window sizes
 
@@ -116,9 +164,8 @@ Deploy and restart after a change. Times are in seconds.
 
 | Setting | Now | Where | Does |
 |---|---|---|---|
-| `END_SILENCE` | 1.0 | `voice/listening.py` | How much quiet ends a request. Raise it if you are cut off |
-| `SHORT_END_SILENCE` | 2.0 | `voice/listening.py` | The same, when you have said little |
-| `SHORT_REQUEST` | 1.5 | `voice/listening.py` | How much speech counts as little |
+| `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if you are cut off |
+| `EARLY` | 0.72 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
 | `WAIT_FOR_SPEECH` | 4 | `voice/listening.py` | How long it waits for you to start |
 | `MAX_RECORD` | 10 | `voice/listening.py` | The longest request. Whisper's largest window has to be longer |
 | `TAP` | 1.0 | `voice/listening.py` | A shorter press is a tap |

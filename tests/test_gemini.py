@@ -290,34 +290,61 @@ class GeminiTest(unittest.TestCase):
         for bad in ({"text": " "}, {"text": "x", "seconds": 0}, {"text": "x", "seconds": "soon"}):
             self.assertRaises(ValueError, self.tools.set_reminder, **bad)
 
-    def test_blinks_are_soft(self):
-        for blinks in (1, 2, 3):
-            values = [value for value, _ in tools.blink_group(blinks)]
-            self.assertEqual((values.count(1), values[-1]), (blinks, 0))
+    def test_blinks_are_soft_and_not_too_quick(self):
+        for blink in (tools.SLOW_BLINK, tools.QUICK_BLINK):
+            steps = tools.soft_blink(*blink)
+            values = [value for value, _ in steps]
+            self.assertEqual((values.count(1), values[-1]), (1, 0))
             self.assertLess(max(abs(b - a) for a, b in zip([0, *values], values)), 0.4)  # no sudden jump
+            self.assertGreater(sum(seconds for _, seconds in steps), 1 / 3)
 
-    def test_each_signal_has_its_own_number_of_blinks(self):
-        for signal, blinks in ((self.light.listening, 1), (self.light.working, 2), (self.light.waiting, 3)):
-            with mock.patch("tools.blink_group", return_value=[(blinks, 0.001)]) as group:
-                signal()
-                for _ in range(200):
-                    if self.led.value == blinks:
-                        break
-                    REAL_SLEEP(0.005)
-                group.assert_called_once_with(blinks)
-            self.assertEqual(self.led.value, blinks)
-            thread = self.light.signalling[0]
-            self.light.idle()
-            self.assertFalse(thread.is_alive())
-            self.assertIsNone(self.light.signalling)
-        self.assertEqual(self.led.log, ["off"] * 3)
+    def shown(self, signal):
+        """The steps that a signal shows."""
+        with mock.patch.object(self.light, "signal") as made:
+            signal()
+        return made.call_args.args[0] if made.called else None
+
+    def test_what_each_state_looks_like(self):
+        self.assertEqual(self.shown(self.light.listening), [(1, None)])
+        self.assertEqual(self.shown(self.light.working), tools.soft_blink(*tools.SLOW_BLINK))
+        self.assertEqual(self.shown(self.light.waiting), tools.soft_blink(*tools.QUICK_BLINK))
+        self.assertEqual(self.shown(self.light.speaking), [(1, None)])
+
+    def test_a_light_that_is_on_goes_off_before_listening(self):
+        for state in ("on", "pulse", "breathe"):
+            self.light.keep(state)
+            self.assertEqual(self.shown(self.light.listening), [(0, tools.DIP_S), (1, None)])
+
+    def test_a_change_to_the_light_shows_during_its_reply(self):
+        self.light.listening()
+        for on, shown in ((True, "on"), (False, "off")):
+            self.tools.set_led(on)
+            self.assertIsNone(self.shown(self.light.speaking))
+            self.assertEqual(self.led.log[-1], shown)
+        self.light.listening()  # the next request
+        self.assertEqual(self.shown(self.light.speaking), [(1, None)])
+
+    def test_a_signal_lasts_until_the_next(self):
+        self.light.signal([(0.2, 0.001), (0.7, None)])
+        for _ in range(200):
+            if self.led.value == 0.7:
+                break
+            REAL_SLEEP(0.005)
+        self.assertEqual(self.led.value, 0.7)
+        thread = self.light.signalling[0]
+        self.assertTrue(thread.is_alive())
+        self.light.idle()
+        self.assertFalse(thread.is_alive())
+        self.assertIsNone(self.light.signalling)
+        self.assertEqual(self.led.log, ["off"])
 
     def test_light_shows_when_google_is_asked(self):
         order = []
-        with mock.patch.object(self.light, "signal", side_effect=order.append):
+        with mock.patch.object(self.light, "waiting", lambda: order.append("waiting")), \
+                mock.patch.object(self.light, "working", lambda: order.append("working")):
             assistant.Assistant(self.tools, gemini.Gemini(key="k", send=lambda *_: order.append("asked") or {
                 "candidates": [{"content": text("ok")}]}))("hello")
-        self.assertEqual(order, [3, "asked", 2])
+        self.assertEqual(order, ["waiting", "asked", "working"])
 
     def test_light_stops_waiting_when_google_fails(self):
         with mock.patch.object(self.light, "working") as working, self.assertRaises(assistant.SpokenError):

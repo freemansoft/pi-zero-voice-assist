@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import listening  # noqa: E402
-from listening import END_SILENCE, MARGIN, MAX_RECORD, PHRASE, SHORT_END_SILENCE, SHORT_REQUEST, WAIT_FOR_SPEECH, blocks  # noqa: E402
+from listening import EARLY, END_SILENCE, MARGIN, MAX_RECORD, PHRASE, WAIT_FOR_SPEECH, blocks  # noqa: E402
 
 QUIET, VOICE = -80, -45
 
@@ -74,14 +74,14 @@ class RecordUntilQuietTest(unittest.TestCase):
     def test_request_after_a_pause_leaves_out_the_phrase(self):
         self.assertEqual(self.record([QUIET] * 15 + [VOICE] * 12),
                          [QUIET] * MARGIN + [VOICE] * 12 + [QUIET] * MARGIN)
-        self.assertEqual(self.mic.reads, 15 + 12 + SHORT_END_SILENCE)
+        self.assertEqual(self.mic.reads, 15 + 12 + END_SILENCE)
 
     def test_request_in_one_breath_keeps_every_word(self):
         self.assertEqual(self.record([VOICE] * 12), [QUIET] * (PHRASE - 10) + [VOICE] * 22 + [QUIET] * MARGIN)
 
     def test_short_pause_does_not_end_the_request(self):
-        for said, pause in ((6, SHORT_END_SILENCE), (SHORT_REQUEST - 1, SHORT_END_SILENCE), (SHORT_REQUEST, END_SILENCE)):
-            for quiet, heard in ((pause - 1, said + 6), (pause, said)):
+        for said in (6, 30):
+            for quiet, heard in ((END_SILENCE - 1, said + 6), (END_SILENCE, said)):
                 with self.subTest(said=said, quiet=quiet):
                     self.assertEqual(self.record([QUIET] * 15 + [VOICE] * said + [QUIET] * quiet + [VOICE] * 6).count(VOICE), heard)
 
@@ -109,10 +109,67 @@ class RecordUntilQuietTest(unittest.TestCase):
             self.assertIsNone(record(mic, lambda: mic.reads == 20))
             self.assertEqual(mic.reads, 20)
 
+    def early(self, levels, record=None):
+        """What is returned, and what was given to early() before that."""
+        given, self.mic = [], FakeMic(levels)
+        record = record or (lambda **options: listening.record_until_quiet(self.mic, level, self.recent, **options))
+        pcm = record(early=lambda guess: given.append((self.mic.reads, guess)))
+        return pcm, given
+
+    def test_early_audio_is_what_is_returned(self):
+        self.assertGreaterEqual(EARLY, MARGIN)
+        self.assertLess(EARLY, END_SILENCE)
+        for levels in ([QUIET] * 15 + [VOICE] * 6, [VOICE] * 12, [QUIET] * 15 + [VOICE] * 40):
+            pcm, given = self.early(levels)
+            self.assertEqual(given, [(len(levels) + EARLY, pcm)])
+
+    def test_early_again_after_a_pause(self):
+        pcm, given = self.early([QUIET] * 15 + [VOICE] * 6 + [QUIET] * (EARLY + 2) + [VOICE] * 6)
+        self.assertEqual(len(given), 2)
+        self.assertNotEqual(given[0][1], pcm)
+        self.assertEqual(given[1][1], pcm)
+
+    def test_early_is_tried_until_it_is_not_busy(self):
+        levels, tries = [QUIET] * 15 + [VOICE] * 6, []
+        mic = FakeMic(levels)
+
+        def early(guess):
+            tries.append((mic.reads, guess))
+            return len(tries) == 4
+        pcm = listening.record_until_quiet(mic, level, self.recent, early=early)
+        self.assertEqual(tries, [(len(levels) + EARLY + i, pcm) for i in range(4)])
+
+    def test_busy_when_the_speaker_carries_on(self):
+        levels = [QUIET] * 15 + [VOICE] * 6 + [QUIET] * (EARLY + 2) + [VOICE] * 6
+        mic, tries = FakeMic(levels), []
+        listening.record_until_quiet(mic, level, self.recent, early=lambda guess: tries.append(mic.reads) or False)
+        self.assertEqual([t for t in tries if t <= len(levels)], [21 + EARLY + i for i in range(3)])
+        self.assertEqual(min(t for t in tries if t > len(levels)), len(levels) + EARLY)
+
+    def test_a_shorter_pause_is_not_early(self):
+        self.assertEqual(len(self.early([QUIET] * 15 + [VOICE] * 6 + [QUIET] * (EARLY - 1) + [VOICE] * 6)[1]), 1)
+
+    def test_early_after_a_tap(self):
+        pcm, given = self.early([QUIET] * 15 + [VOICE] * 12, lambda **options: listening.record_after_press(
+            self.mic, FakeButton([False]), level, self.recent, **options))
+        self.assertEqual([guess for _, guess in given], [pcm])
+
+    def test_never_early_without_a_wait(self):
+        self.assertEqual(self.early([]), (None, []))
+        self.assertEqual(self.early([VOICE] * 500)[1], [])
+        held = self.early([VOICE] * 20, lambda **options: listening.record_after_press(
+            self.mic, FakeButton([True] * 40 + [False]), level, self.recent, **options))
+        self.assertEqual(held[1], [])
+
+    def test_pauses_are_logged(self):
+        with mock.patch("listening.print") as shown:
+            self.record([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 10 + [VOICE] * 6 + [QUIET] * 2 + [VOICE])
+        self.assertEqual([c.args[0] for c in shown.call_args_list if "pause" in c.args[0]], ["Carried on after a pause of 0.8 s"])
+
     def test_noisy_room_still_ends(self):
         noisy = [(b"", l) for l in [-56, -58] * 20 + [VOICE] * 10]
         self.assertIsNotNone(self.record([-57] * 15 + [VOICE] * 12 + [-56, -58] * 20, noisy))
-        self.assertLess(self.mic.reads, 15 + 12 + SHORT_END_SILENCE + 1)
+        self.assertLess(self.mic.reads, 15 + 12 + END_SILENCE + 1)
 
 
 class WaitForStartTest(unittest.TestCase):
@@ -169,7 +226,7 @@ class RecordAfterPressTest(unittest.TestCase):
         tap = [self.CLICK, QUIET, self.CLICK]
         self.assertEqual(self.record(3, tap + [QUIET] * 15 + [VOICE] * 12),
                          [QUIET] * MARGIN + [VOICE] * 12 + [QUIET] * MARGIN)
-        self.assertEqual(self.mic.reads, 3 + 15 + 12 + SHORT_END_SILENCE)
+        self.assertEqual(self.mic.reads, 3 + 15 + 12 + END_SILENCE)
 
     def test_very_quick_tap(self):
         self.assertEqual(self.record(0, [self.CLICK] + [QUIET] * 10 + [VOICE] * 12).count(VOICE), 12)
@@ -185,7 +242,7 @@ class RecordAfterPressTest(unittest.TestCase):
         held = listening.TAP - 1
         words = [self.CLICK] + [QUIET] * 2 + [VOICE] * (held - 5) + [QUIET, self.CLICK]
         self.assertEqual(self.record(held, words).count(VOICE), held - 5)
-        self.assertLess(self.mic.reads, held + SHORT_END_SILENCE + 1)
+        self.assertLess(self.mic.reads, held + END_SILENCE + 1)
 
     def test_speaking_on_past_a_short_hold(self):
         self.assertEqual(self.record(8, [self.CLICK, QUIET] + [VOICE] * 25).count(VOICE), 25)
@@ -202,7 +259,7 @@ class RecordAfterPressTest(unittest.TestCase):
         noise = [-57, -52] * 60
         self.assertIsNone(self.record(3, noise, room=-57))
         self.assertIsNotNone(self.record(3, noise[:20] + [VOICE] * 12 + noise, room=-57))
-        self.assertLess(self.mic.reads, 3 + 20 + 12 + SHORT_END_SILENCE + 1)
+        self.assertLess(self.mic.reads, 3 + 20 + 12 + END_SILENCE + 1)
 
     def test_level(self):
         block = array.array("h", [1000, 1000, 1000, 1000, -800, -800, -800, -800] * 160).tobytes()
