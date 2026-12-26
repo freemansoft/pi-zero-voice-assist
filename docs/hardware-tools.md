@@ -210,6 +210,7 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 - **The signal is only on while they move.** So they are quiet the rest of the time.
 - **They wait for the reply to end.** Moving them while Piper got ready pulled the voltage too low.
   That happened in two of three requests, on a Pi 3.
+  See [how that was tested](#check-the-power-while-it-speaks).
 - **It can't tell if servos are connected.** Without hardware PWM or enough memory, it says "My ears can't move."
 
 ### Check the ears
@@ -244,6 +245,39 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 - **If both ears go forward first,** swap the two plugs, or change `DIRECTIONS`.
 - **It can't tell if a servo is connected.** Watch the ears.
 - **All four commands worked** on 26 December 2026. That was on a Pi 3, with the antennas on.
+
+### Check the power while it speaks
+
+`check_ears.py` moves the ears while the Pi is quiet. A real request also uses the processor and the speaker.
+So test your power supply with real requests too:
+
+1. Restart the Pi, and wait until it is ready.
+2. Say the wake phrase, then "Wiggle your ears". Let the ears stop.
+3. Do that five times or more. Low voltage doesn't happen every time.
+4. Look for low voltage in the system's log:
+
+   ```bash
+   ssh zap@sparky "journalctl -k -b --no-pager | grep -i voltage"
+   ```
+
+- **If it prints nothing,** the voltage was not too low.
+- **"Undervoltage detected!"** means that it was. Use a better supply, or a second one for the servos.
+- **To see what caused it,** compare the times with `journalctl -u voice`.
+
+This is how the ears' timing was chosen, on 25 December 2026. It was a Pi 3, with no antennas on:
+
+| Test | When the ears moved | Low voltage |
+|---|---|---|
+| Silent, at 1, 0.5 and 0.25 seconds for a quarter turn, then full speed | On their own | None in 454 readings |
+| One long reply, with Piper loaded first | While it spoke, at 0.25 seconds for a quarter turn | None in 220 readings |
+| Three real requests | At once, while Piper got ready | In two of the three |
+| "Watch my ears", spoken three times by a script | After it spoke | None in 398 readings |
+| Three real requests | After the reply | None |
+
+- **The first, second and fourth tests** were short scripts. They read `vcgencmd get_throttled` more than 10 times a second.
+- **The real requests** were checked in the system's log, as above.
+- **Only real requests showed the problem.** The scripts had already loaded Piper.
+- **The real requests with antennas on** worked, but their log was not checked.
 
 ### NeoPixels
 
