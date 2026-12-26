@@ -233,7 +233,7 @@ class ButtonTest(unittest.TestCase):
 
     def requests(self, by_button, *taps):
         """Run the loop once for each request. taps has whether the button is tapped while it listens."""
-        light, button, taps = mock.Mock(), mock.Mock(), list(taps)
+        light, ears, button, taps = mock.Mock(), mock.Mock(), mock.Mock(), list(taps)
 
         def record(*args, early):
             self.assertFalse(args[-1]())  # a tap from before doesn't count
@@ -250,18 +250,21 @@ class ButtonTest(unittest.TestCase):
                 mock.patch.object(voice_loop, "wait_for_start", side_effect=[(by_button, [(b"", -40)])] * len(taps) + [Done]), \
                 self.assertRaises(Done):
             made["respond_safely"].return_value = "Hi."
-            voice_loop.run_loop(mock.Mock(), mock.Mock(), button, light, mock.Mock(words="Hey Jarvis"))
+            voice_loop.run_loop(mock.Mock(), mock.Mock(), button, light, ears, mock.Mock(words="Hey Jarvis"))
         self.assertFalse(voice_loop.conversation.locked())
         self.assertEqual(light.listening.call_count, light.idle.call_count)
         self.assertEqual(light.mock_calls[-1], mock.call.idle())
+        self.ears_stopped = [c.args[0] for c in ears.reply_ended.call_args_list]
         return [c.args[3] for c in made["respond_safely"].call_args_list], [c.args[0] for c in made["speak"].call_args_list][1:]
 
     def test_tap_while_listening_cancels_only_that_request(self):
         for by_button in (False, True):
             with self.subTest(by_button=by_button):
                 self.assertEqual(self.requests(by_button, True), ([], []))
+                self.assertEqual(self.ears_stopped, [True])
                 self.assertEqual(self.requests(by_button, True, False), ([b"request"], ["Hi."]))
                 self.assertEqual(self.requests(by_button, False, True, False), ([b"request"] * 2, ["Hi."] * 2))
+                self.assertEqual(self.ears_stopped, [False, True, False])
 
     def announce(self, *taps):
         """taps has how long each announcement is heard before a tap, or None for no tap."""

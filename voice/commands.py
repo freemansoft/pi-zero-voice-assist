@@ -73,6 +73,9 @@ COMMANDS = [
     ("pulse_led", {}, ["pulse {light} [{times}]", "make {light} pulse [{times}]"]),
     ("pulse_led", {"breathe": True}, ["breathe {light} [{times}]", "make {light} breathe [{times}]"]),
 
+    # The ears. Whisper can hear "years".
+    ("wiggle_ears", {}, ["(wiggle|waggle|move|twitch|flap) [your|the] (ears|ear|years)"]),
+
     # The volume
     ("set_volume", {}, [
         "[set|turn|change|put] {volume} [to|at] {percent}",

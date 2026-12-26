@@ -3,9 +3,13 @@
 """setup-pi.sh looks for the Voice HAT when it edits config.txt. Nothing is installed."""
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
+from speech import SMALL_SYSTEM_MB  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "setup-pi.sh"
 
@@ -17,16 +21,18 @@ class SetupPiTest(unittest.TestCase):
         self.product = Path(folder.name) / "product"
         self.config = Path(folder.name) / "config.txt"
         self.config.write_text("dtparam=audio=on\n")
+        self.memory = Path(folder.name) / "meminfo"
+        self.memory.write_text("MemTotal:         926692 kB\nMemFree:          100000 kB\n")
 
-    def run_script(self):
+    def run_script(self, servos=1):
         done = subprocess.run(["bash", str(SCRIPT), "--config-only", str(self.config)], capture_output=True, text=True,
-                              timeout=30, env={**os.environ, "HAT_PRODUCT": str(self.product)})
+                              timeout=30, env={**os.environ, "HAT_PRODUCT": str(self.product), "MEMORY_FILE": str(self.memory)})
         self.assertEqual(done.returncode, 0, done.stderr)
         # The settings are the same, with or without a HAT.
         settings = self.config.read_text()
         self.assertTrue(settings.startswith("#dtparam=audio=on\n"))
         self.assertEqual(settings.count("dtoverlay=googlevoicehat-soundcard"), 1)
-        self.assertEqual(settings.count("dtoverlay=pwm"), 1)
+        self.assertEqual(settings.count("dtoverlay=pwm"), servos)
         return done
 
     def test_no_warning_with_the_hat(self):
@@ -40,6 +46,18 @@ class SetupPiTest(unittest.TestCase):
         self.run_script()
         self.assertIn("[all]\n# Hardware PWM for servos on GPIO 12 and 13\n"
                       "dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4\n", self.config.read_text())
+
+    def test_a_small_pi_gets_no_servos(self):
+        self.memory.write_text("MemTotal:         425048 kB\n")
+        self.assertIn("Servos are not set up", self.run_script(servos=0).stdout)
+        self.memory.unlink()  # so the size is unknown
+        self.assertIn("Servos are not set up", self.run_script(servos=0).stdout)
+
+    def test_servos_need_as_much_memory_as_piper(self):
+        self.memory.write_text(f"MemTotal: {SMALL_SYSTEM_MB * 1024} kB\n")
+        self.run_script(servos=0)
+        self.memory.write_text(f"MemTotal: {SMALL_SYSTEM_MB * 1024 + 1} kB\n")
+        self.run_script(servos=1)
 
     def test_other_pwm_settings_are_kept(self):
         self.config.write_text("dtparam=audio=on\ndtoverlay=pwm,pin=12,func=4\n")
@@ -60,7 +78,7 @@ class SetupPiTest(unittest.TestCase):
         script = script.replace("/boot/firmware/config.txt", str(self.config))
         pretend = f"id() {{ echo 0; }}; apt-get() {{ {apt}; }}; "
         return subprocess.run(["bash", "-c", pretend + script], capture_output=True, text=True, timeout=30,
-                              env={**os.environ, "HAT_PRODUCT": str(self.product)})
+                              env={**os.environ, "HAT_PRODUCT": str(self.product), "MEMORY_FILE": str(self.memory)})
 
     def test_settings_come_after_the_packages(self):
         done = self.everything(f'grep -q "^dtparam=audio=on" "{self.config}" && echo "apt $1"')

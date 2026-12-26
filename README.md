@@ -50,6 +50,7 @@ A tool is one thing that the Pi can do. You don't need exact words. The AI servi
 | `set_led` | Turns the button light on or off, and leaves it that way | `on`: true or false | "Turn the light on" |
 | `flash_led` | Flashes the button light sharply | `times`: 1 to 10 | "Flash the light three times" |
 | `pulse_led` | Fades the button light up and down | `times`: 1 to 5, or none to keep going. Turning the light on or off stops it<br>`breathe`: true for a slower fade | "Pulse the light", "Make the light breathe" |
+| `wiggle_ears` | Wiggles its ears, if it has [two servos](docs/hardware-tools.md#moving-ears) and 1 GB of memory or more | None | "Wiggle your ears" |
 | `set_volume` | Changes how loud it speaks, and remembers it | `percent`: 10 to 100 (40 is normal)<br>or `change`: up or down, by 15 | "Turn the volume up" |
 | `get_volume` | Says how loud it is set to speak | None | "What's the volume?" |
 | `set_timer` | Starts a timer, announced aloud when it ends | `seconds`: 1 to 86400 (a day)<br>`label`: optional name | "Set a pasta timer for ten minutes" |
@@ -79,6 +80,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Request | For example | What is sent |
 |---|---|---|
 | Button light | "Turn the light on", "Flash the light twice" | Nothing |
+| Ears | "Wiggle your ears" | Nothing |
 | Volume | "Louder", "Set the volume to 50" | Nothing |
 | Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
 | Time and date | "What time is it?", "What day is today?" | Nothing |
@@ -328,8 +330,8 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 ssh-copy-id zap@sparky
 ```
 
-Install the packages and turn on the HAT. Then turn off the default audio, and reboot. This also sets up
-[two servo headers](docs/hardware-tools.md#servos-and-hardware-pwm):
+Install the packages and turn on the HAT. Then turn off the default audio, and reboot. On a Pi with 1 GB
+or more, this also sets up [two servo headers](docs/hardware-tools.md#servos-and-hardware-pwm):
 
 ```bash
 scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"

@@ -50,6 +50,14 @@ shows as soon as the reply starts.
 | Breathe the light | `breathe {light} [<times>]` |
 | Make the light breathe | `make {light} breathe [<times>]` |
 
+## Ears
+
+This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of memory or more.
+
+| For example | Every way |
+|---|---|
+| Wiggle your ears | `(wiggle / waggle / move / twitch / flap) [your / the] (ears / ear / years)` |
+
 ## Volume
 
 | For example | Every way |

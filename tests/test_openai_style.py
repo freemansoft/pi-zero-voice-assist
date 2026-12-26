@@ -16,6 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import net  # noqa: E402
 import openai_style  # noqa: E402
+from tools import DECLARATIONS  # noqa: E402
 import voice_loop  # noqa: E402
 from assistant import Assistant, SpokenError  # noqa: E402
 
@@ -51,6 +52,7 @@ class OpenAIStyleTest(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.address = f"http://127.0.0.1:{self.server.server_port}/v1"
         self.tools = mock.Mock()
+        self.tools.offered.return_value = DECLARATIONS
         self.errors = io.StringIO()
         for quiet in (redirect_stdout(io.StringIO()), redirect_stderr(self.errors)):
             quiet.__enter__()

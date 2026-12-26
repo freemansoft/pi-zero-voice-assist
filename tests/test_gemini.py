@@ -175,6 +175,18 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual((fades[False, None], fades[True, None]), (fades[False, 2], fades[True, 2]))
         self.assertGreater(fades[True, 2], fades[False, 2])
 
+    def test_ears_only_wiggle_if_they_can(self):
+        for can, said in ((True, "Watch my ears."), (False, "My ears can't move.")):
+            self.tools.ears = mock.Mock(**{"wiggle.return_value": can})
+            self.assertEqual(self.ask("Wiggle them", call("wiggle_ears")), said)
+
+    def test_ears_are_only_offered_if_they_can_move(self):
+        for can in (True, False):
+            self.tools.ears = mock.Mock(**{"can_move.return_value": can})
+            self.ask("Hello", text("Hi."))
+            self.assertEqual("wiggle_ears" in str(self.sent[-1]["tools"]), can)
+            self.assertIn("set_led", str(self.sent[-1]["tools"]))
+
     def test_counted_pulses_leave_the_light_as_it_was(self):
         self.assertEqual(self.ask("pulse twice", call("pulse_led", times=2)), "I pulsed the light 2 times.")
         self.assertIn("pulse 2", self.led.log)

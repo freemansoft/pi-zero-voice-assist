@@ -15,6 +15,7 @@ OVERLAY="dtoverlay=googlevoicehat-soundcard"
 SERVO_OVERLAY="dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4"
 # What the HAT's ID chip says. The Pi reads the chip when it starts.
 HAT_PRODUCT="${HAT_PRODUCT:-/proc/device-tree/hat/product}"
+MEMORY_FILE="${MEMORY_FILE:-/proc/meminfo}"
 VOICE_HAT="Google AIY audioHAT Board v1"
 # The last line is for you to use. The others are needed; some come with the system.
 PACKAGES=(alsa-utils rsync libgomp1 sox flite rhvoice rhvoice-english
@@ -65,9 +66,17 @@ configure_audio() {
 }
 
 # TODO: ask during installation whether servos are connected, and only do this if they are.
-# For now it is always done. Without servos, it only takes GPIO 12 and 13.
+# For now it is always done on a Pi with 1 GB of memory or more. Without servos, it only takes
+# GPIO 12 and 13. On a smaller Pi, voice/ears.py doesn't offer the ears either.
 configure_servos() {
-    local config="$1"
+    local config="$1" memory=""
+
+    # The same limit as for Piper: SMALL_SYSTEM_MB in voice/speech.py.
+    [ ! -r "$MEMORY_FILE" ] || memory=$(awk '/^MemTotal:/ {print $2}' "$MEMORY_FILE")
+    if [ "${memory:-0}" -le $((512 * 1024)) ]; then
+        echo "Servos are not set up, because they need a Pi with 1 GB of memory or more."
+        return
+    fi
 
     # Leave any hardware PWM setting that is there already.
     if ! grep -qE "^[[:space:]]*dtoverlay=pwm" "$config"; then

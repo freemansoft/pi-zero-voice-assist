@@ -76,6 +76,7 @@ LOCAL = {
     "Turn on the button's light.": ON, "Turn the button’s light off.": OFF, "Turn on the buttons light.": ON, "Turn on the button light.": ON,
     "Okay Nabu, turn the light on.": ON, "Okay, Naboo. Please turn the light off.": OFF, "Alexa, turn the light on.": ON,
     "Hey Jarvis, switch the light on.": ON, "Could you please turn off the LED?": OFF, "Stop pulsing.": OFF,
+    "Wiggle your ears.": ("wiggle_ears", {}), "Can you wiggle your ears?": ("wiggle_ears", {}), "Wiggle your years.": ("wiggle_ears", {}),
     "Flash the light three times.": ("flash_led", {"times": 3}), "Blink the light twice": ("flash_led", {"times": 2}),
     "Pulse the light.": ("pulse_led", {}), "Make the light pulse.": ("pulse_led", {}), "Stop breathing.": OFF,
     "Make the light breathe.": ("pulse_led", {"breathe": True}), "Breathe the light twice.": ("pulse_led", {"breathe": True, "times": 2}), "Pulse the light 2 times.": ("pulse_led", {"times": 2}),

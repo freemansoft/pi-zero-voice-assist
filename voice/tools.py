@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import about as setup_facts
 import discord_reader
 import discord_webhook
+import ears
 import outbox
 import volume
 import weather
@@ -152,6 +153,7 @@ DECLARATIONS = [
                     "properties": {"times": {"type": "integer",
                                              "description": f"1 to {MAX_PULSES}"},
                                    "breathe": {"type": "boolean", "description": "True to breathe, not pulse"}}}},
+    {"name": "wiggle_ears", "description": "Wiggle this device's ears, after the reply has been spoken."},
     {"name": "set_volume",
      "description": "Change how loud this device speaks. Give either percent or change, not both.",
      "parameters": {"type": "object",
@@ -253,7 +255,7 @@ def duration_words(seconds: int) -> str:
 class Tools:
     def __init__(self, light: Light, announce, loudness: volume.Volume,
                  forecaster: weather.Weather | None = None, poster: outbox.Outbox | None = None,
-                 reader: discord_reader.Reader | None = None):
+                 reader: discord_reader.Reader | None = None, moving_ears: ears.Ears | None = None):
         """announce(text) speaks from another thread once the device is free."""
         self.light = light
         self.announce = announce
@@ -261,8 +263,13 @@ class Tools:
         self.forecaster = forecaster or weather.Weather()
         self.poster = poster or outbox.Outbox(discord_webhook.Discord())
         self.reader = reader or discord_reader.Reader()
+        self.ears = moving_ears or ears.Ears()
         self.timers = {}  # threading.Timer -> (what it is, end time, what to say then)
         self.lock = threading.Lock()
+
+    def offered(self) -> list:
+        """The tools to tell an AI service about: all that work on this Pi."""
+        return [d for d in DECLARATIONS if d["name"] != "wiggle_ears" or self.ears.can_move()]
 
     def call(self, name: str, args: dict):
         """Run a declared tool. Unknown names and bad arguments raise ValueError."""
@@ -324,6 +331,9 @@ class Tools:
         times = whole_number(times, "times", 1, MAX_PULSES)
         self.light.pulse(times, breathe)
         return f"I {'breathed' if breathe else 'pulsed'} the light {times} time{'' if times == 1 else 's'}."
+
+    def wiggle_ears(self):
+        return "Watch my ears." if self.ears.wiggle() else "My ears can't move."
 
     def set_volume(self, percent=None, change=None):
         if (percent is None) == (change is None):

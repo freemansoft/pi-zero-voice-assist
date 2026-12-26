@@ -15,7 +15,7 @@ from commands import COMMANDS, WORDS  # noqa: E402
 
 PAGE = ROOT / "docs" / "local-requests.md"
 TITLES = {
-    "set_led": "Button light", "flash_led": "Button light", "pulse_led": "Button light", "set_volume": "Volume", "get_volume": "Volume",
+    "set_led": "Button light", "flash_led": "Button light", "pulse_led": "Button light", "wiggle_ears": "Ears", "set_volume": "Volume", "get_volume": "Volume",
     "set_timer": "Timers", "cancel_timers": "Timers", "list_timers": "Timers", "get_date_time": "Time and date",
     "get_device_status": "This device", "get_setup": "Its setup", "get_weather": "Weather and home", "set_home": "Weather and home",
     "set_reminder": "Reminders", "post_item": "Post to Discord", "read_items": "Read from Discord",
@@ -27,6 +27,8 @@ NOTES = {
     "Button light": """**The assistant uses this light too.** During each request, it [shows what it is
 doing](../README.md). Afterwards, the light goes back to how you left it. A change to the light
 shows as soon as the reply starts.
+""",
+    "Ears": """This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of memory or more.
 """,
 }
 # What a {slot} stands for, and one that suits the examples.

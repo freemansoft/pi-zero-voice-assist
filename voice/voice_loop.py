@@ -35,6 +35,7 @@ from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after
 from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
+from ears import Ears
 from tools import Light, Tools
 
 BUTTON_PIN = 23
@@ -314,7 +315,7 @@ def load_wake_word(phrase: Phrase):
     return WakeWord(phrase)
 
 
-def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light, phrase: Phrase | None) -> None:
+def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light, ears: Ears, phrase: Phrase | None) -> None:
     """Answer requests for ever. phrase is None to use only the button."""
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
@@ -352,6 +353,7 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                         setup.finished(speech.started_after)
                 finally:
                     light.idle()
+                    ears.reply_ended(speech.stopped.is_set())
 
 
 def respond_safely(transcriber: Whisper | Moonshine | HeadStart, destination, light: Light, pcm: bytes | None, tidy) -> str:
@@ -419,6 +421,8 @@ def main() -> int:
             print(f"\nAsked: {text}", flush=True)
             ask(destination, text)
             light.idle()
+            if moving := tools.ears.reply_ended():
+                moving.join()
         return 0
 
     speech.rhvoice = args.tts != "flite"
@@ -453,7 +457,7 @@ def main() -> int:
         else:
             tools.poster.resume()  # what could not be posted before
             run_loop(transcriber, destination,
-                     Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light,
+                     Button(BUTTON_PIN, pull_up=True, bounce_time=0.02), light, tools.ears,
                      None if args.no_wake_word else PHRASES[args.wake_phrase])
     except KeyboardInterrupt:
         print("\nStopped.")

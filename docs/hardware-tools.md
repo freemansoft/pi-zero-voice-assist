@@ -145,11 +145,12 @@ These were tried on 25 December 2026, with a Pi 3 and two small servos:
 | Software PWM | One at a time, holding still | Both twitched. The voltage was steady |
 | Software PWM | Both, holding still | Both twitched, and the Pi logged low voltage twice |
 | Hardware PWM | One at a time, holding still | Neither twitched |
-| Hardware PWM | Both, in slow full sweeps | No low voltage |
+| Hardware PWM | Both, at speeds up to their fastest | No low voltage |
+| Hardware PWM | Both, while Piper spoke | No low voltage, but Piper was already loaded |
 
 - **The software test used `lgpio`,** not gpiozero.
 - **Nothing was attached** but the servos' own horns.
-- **These are untested:** faster movement, and moving while the assistant speaks.
+- **This is untested:** moving while it turns speech into text.
 
 The Pi has two channels. Each can use one of two pins:
 
@@ -158,8 +159,8 @@ The Pi has two channels. Each can use one of two pins:
 | PWM0 | 12 | Servo 4 | 18, taken by the sound clocks |
 | PWM1 | 13 | Servo 2 | 19, taken by the sound clocks |
 
-1. Turn on hardware PWM. `scripts/setup-pi.sh` does this, by adding a line to
-   `/boot/firmware/config.txt`. It needs a reboot. Without the pins, the line stops the HAT's sound:
+1. Turn on hardware PWM. `scripts/setup-pi.sh` does this on a Pi with 1 GB of memory or more. It adds
+   a line to `/boot/firmware/config.txt`, which needs a reboot. Without the pins, the line stops the HAT's sound:
 
    ```text
    dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
@@ -189,6 +190,25 @@ other 0.6 ms.
 
 **The Pi's own analogue sound uses PWM too.** `scripts/setup-pi.sh` turns that sound off, so both channels are
 free.
+
+### Moving ears
+
+Say "Wiggle your ears". It says "Watch my ears." Then both ears go back and forward twice, and stop
+in the middle. The code is in `voice/ears.py`.
+
+| Position | Servo 4 (GPIO 12) | Servo 2 (GPIO 13) |
+|---|---|---|
+| About a quarter turn back | 2.4 ms | 0.6 ms |
+| Middle | 1.5 ms | 1.5 ms |
+| About a quarter turn forward | 0.6 ms | 2.4 ms |
+
+- **It needs a Pi with 1 GB of memory or more.** On a smaller one, the AI service isn't told about ears.
+- **The servos face opposite ways.** If yours don't, change `DIRECTIONS`.
+- **Each ear goes half as far** as those limits. `WIGGLE` has where they go, and `QUARTER_S` how fast.
+- **The signal is only on while they move.** So they are quiet the rest of the time.
+- **They wait for the reply to end.** Moving them while Piper got ready pulled the voltage too low.
+  That happened in two of three requests, on a Pi 3.
+- **It can't tell if servos are connected.** Without hardware PWM or enough memory, it says "My ears can't move."
 
 ### NeoPixels
 

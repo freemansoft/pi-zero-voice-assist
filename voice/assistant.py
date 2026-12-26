@@ -23,7 +23,7 @@ import time
 import unicodedata
 
 import whoami
-from tools import DECLARATIONS, PRIVATE
+from tools import PRIVATE
 
 MAX_ROUNDS = 4  # requests per question, so that a confused model cannot loop
 HISTORY_TURNS = 6
@@ -183,7 +183,7 @@ class Assistant:
     def _ask(self, turn: list) -> dict:
         self.tools.light.waiting()
         try:
-            return self.service.ask(INSTRUCTIONS, [m for old in self.turns for m in old] + turn, DECLARATIONS)
+            return self.service.ask(INSTRUCTIONS, [m for old in self.turns for m in old] + turn, self.tools.offered())
         finally:
             self.tools.light.working()
 
