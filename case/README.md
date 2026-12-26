@@ -84,7 +84,7 @@ Don't turn a hub by hand. That can strip the servo's gears.
 ## What has been tried
 
 - **One set was printed and built** on 26 December 2026. "Wiggle your ears" worked.
-- **The voltage was not too low** in one run of [the check](../docs/hardware-tools.md#check-the-ears). That was on a Pi 3.
+- **The voltage was not too low** in [the check](../docs/hardware-tools.md#check-the-ears). That was on a Pi 3.
 - **This is untested:** how long the parts last.
 
 ## License
