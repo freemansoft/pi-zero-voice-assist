@@ -27,11 +27,13 @@ WIGGLE = (-0.5, 0.5, -0.5, 0.5, 0)
 
 
 class Ears:
-    def __init__(self, chip: Path = CHIP):
+    def __init__(self, chip: Path = CHIP, numbers: tuple = (0, 1)):
+        """`numbers` are the channels to move. scripts/check_ears.py moves one at a time."""
         self.chip = chip
-        self.channels = [chip / f"pwm{number}" for number in range(len(DIRECTIONS))]
+        self.channels = {number: chip / f"pwm{number}" for number in numbers}
         self.wanted = False  # whether to wiggle after this reply
         self.moving = threading.Lock()
+        self.failed = False  # whether the last move did
 
     def can_move(self) -> bool:
         """Whether this Pi is big enough and has hardware PWM. It can't tell if servos are connected."""
@@ -54,8 +56,17 @@ class Ears:
         thread.start()
         return thread
 
+    def hold_middle(self, wait) -> None:
+        """Hold the ears in the middle until `wait` returns. This is for fitting them."""
+        try:
+            self._on()
+            wait()
+        finally:
+            self._off()
+
     def _move(self, places) -> None:
         atexit.register(self._off)  # so that the program can't leave a signal on
+        self.failed = False
         try:
             self._on()
             at = 0
@@ -67,6 +78,7 @@ class Ears:
                 at = place
             time.sleep(SETTLE_S)
         except OSError as error:
+            self.failed = True
             print(f"The ears failed: {error}", file=sys.stderr, flush=True)
         finally:
             self._off()  # so that they are quiet, and use no power
@@ -74,7 +86,7 @@ class Ears:
             self.moving.release()
 
     def _on(self) -> None:
-        for number, channel in enumerate(self.channels):
+        for number, channel in self.channels.items():
             if not channel.exists():
                 self._write(self.chip / "export", number)
             give_up = time.monotonic() + 2
@@ -84,16 +96,16 @@ class Ears:
                 time.sleep(0.05)
             self._write(channel / "period", PERIOD_US * 1000)
         self._place(0)
-        for channel in self.channels:
+        for channel in self.channels.values():
             self._write(channel / "enable", 1)
         time.sleep(SETTLE_S)
 
     def _place(self, place: float) -> None:
-        for channel, direction in zip(self.channels, DIRECTIONS):
-            self._write(channel / "duty_cycle", round((MIDDLE_US + direction * place * QUARTER_US) * 1000))
+        for number, channel in self.channels.items():
+            self._write(channel / "duty_cycle", round((MIDDLE_US + DIRECTIONS[number] * place * QUARTER_US) * 1000))
 
     def _off(self) -> None:
-        for channel in self.channels:
+        for channel in self.channels.values():
             try:
                 self._write(channel / "enable", 0)
             except OSError:

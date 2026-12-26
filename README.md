@@ -689,6 +689,7 @@ On the Pi, [stop the service](#now-that-it-is-a-service) first.
 | `python3 -m unittest discover tests` (on the Mac) | Program logic. It skips one test without the wake word packages |
 | `voice/venv/bin/python voice/voice_loop.py --text "Flash the light twice"` (on the Pi) | Requests and tools, without audio |
 | `python3 voice/check_button.py` (on the Pi) | Button and LED |
+| `python3 voice/check_ears.py both` (on the Pi) | [The servos for the ears](docs/hardware-tools.md#check-the-ears), and the voltage |
 | `voice/venv/bin/python voice/voice_loop.py --wav FILE` (on the Pi) | Transcribing a 16 kHz mono file |
 | `python3 voice/bench_whisper.py FILE` (on the Pi) | Speed of both Whisper models, in each window |
 

@@ -150,6 +150,7 @@ These were tried on 25 December 2026, with a Pi 3 and two small servos:
 
 - **The software test used `lgpio`,** not gpiozero.
 - **Nothing was attached** but the servos' own horns.
+- **Printed antennas** were added on 26 December. "Wiggle your ears" worked. The voltage was not checked.
 - **This is untested:** moving while it turns speech into text.
 
 The Pi has two channels. Each can use one of two pins:
@@ -209,6 +210,39 @@ in the middle. The code is in `voice/ears.py`.
 - **They wait for the reply to end.** Moving them while Piper got ready pulled the voltage too low.
   That happened in two of three requests, on a Pi 3.
 - **It can't tell if servos are connected.** Without hardware PWM or enough memory, it says "My ears can't move."
+
+### Check the ears
+
+`scripts/check_ears.py` moves the servos without the rest of the program. Use it while you build a head.
+
+1. Copy it to the Pi with `scripts/deploy.sh`.
+2. Before you fit the hubs, hold both servos in the middle:
+
+   ```bash
+   ssh -t zap@sparky "python3 voice/check_ears.py center"
+   ```
+
+3. Fit the hubs, then press Enter to turn the signal off.
+4. Move the ear on servo header 4, then the one on header 2. Each goes back first:
+
+   ```bash
+   ssh -t zap@sparky "python3 voice/check_ears.py 4"
+   ```
+
+   ```bash
+   ssh -t zap@sparky "python3 voice/check_ears.py 2"
+   ```
+
+5. Move both together:
+
+   ```bash
+   ssh -t zap@sparky "python3 voice/check_ears.py both"
+   ```
+
+- **After each move, it says if the voltage went too low.**
+- **If both ears go forward first,** swap the two plugs, or change `DIRECTIONS`.
+- **It can't tell if a servo is connected.** Watch the ears.
+- **This is untested on a Pi.** Its tests use files in place of the servos.
 
 ### NeoPixels
 

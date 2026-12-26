@@ -17,8 +17,8 @@ done
 if [ -z "$PI" ]; then echo "Which Pi? $USAGE" >&2; exit 2; fi
 cd "$(dirname "$0")/.."
 ssh "$PI" 'mkdir -p voice/bin voice/models'
-rsync -az --exclude __pycache__ voice/ scripts/check_button.py scripts/bench_whisper.py \
-    scripts/wake_trial.py scripts/install-service.sh "$PI:voice/"
+rsync -az --exclude __pycache__ voice/ scripts/check_button.py scripts/check_ears.py \
+    scripts/bench_whisper.py scripts/wake_trial.py scripts/install-service.sh "$PI:voice/"
 if [ -d build/pi ]; then rsync -az build/pi/ "$PI:voice/bin/"; fi
 if [ -n "$RESTART" ]; then
     echo "Copied. Restarting the service..."
