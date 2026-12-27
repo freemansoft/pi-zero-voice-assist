@@ -34,7 +34,10 @@ Half a minute later, while Claude was working, we added:
 
 Claude redrew the head as a CAD model, with a servo seat behind each ear. It widened the ear sockets from 12 mm to
 18.4 mm. It also designed the servo antenna mount adapters, which join each antenna to its servo.
-Those needed glue.
+Those needed glue to hold the servo's horn.
+
+That first version is `hub-first-version.stl`. It is only here for the article, so don't print it for a build.
+We exported it later, from the saved source of the first design.
 
 ### 2. Ask for the steps
 
@@ -53,6 +56,8 @@ which we hadn't asked for. It told us, and we answered "Keep them".
 ### 4. Redesign the servo antenna mount adapters
 
 > the antenna hub should have been different.  It should be made to support double armed horns to get more contact area for glue and maybe screw holes.  The other piece is that there could be a version of the antena hub with a smaller hole down th emiddle and then a longer screw could mechanically couple the horn to the antenna hub
+
+We had printed the first version, but we couldn't find a glue that worked. That is why we asked for a second one.
 
 The prompt calls the servo antenna mount adapter an "antenna hub". Claude split each one into two halves that wrap
 the servo's horn. The antenna holds them shut, so they need no glue. A longer screw through the middle holds the
