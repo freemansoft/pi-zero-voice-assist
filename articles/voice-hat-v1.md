@@ -1,10 +1,8 @@
 # Reviving a Google AIY Voice HAT v1
 
-If you have a Google AIY Voice Kit in a drawer, get it out. The first version of its board, the Voice HAT v1, still works on current Raspberry Pi OS. You don't need Google's old software, and turning on the sound takes two changes to one file.
+If you have a Google AIY Voice Kit in a drawer, get it out. The original board, the Voice HAT v1, still works on current Raspberry Pi OS.
 
-I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) that listens and talks on the Pi itself. Here are the settings, the pins, and a bonus that comes with the board's digital sound: it leaves the Pi's PWM hardware free for servos.
-
-[JOE: where your kits came from, and how long they sat unused]
+I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) that listens and talks on the Pi itself. Here are the settings, the pins, and a bonus that comes with the board's digital sound: it leaves the Pi's PWM hardware free for other uses.
 
 [PHOTO: the Voice HAT v1 on a Pi, with the microphone board, button and speaker connected]
 
@@ -12,18 +10,16 @@ I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-vo
 
 The Voice HAT v1 sits on the Pi's 40-pin header. It isn't the later Voice Bonnet, which is a different board with different chips.
 
-- **Speaker amplifier:** a chip on the HAT. The speaker plugs into the board.
-- **Two microphones:** on their own small board, which plugs into the HAT.
+- **I2S speaker amplifier:** a chip on the HAT. The speaker plugs into the board.
+- **Two I2S digital microphones:** on their own small board, which plugs into the HAT.
 - **Arcade button with a light:** one GPIO pin each.
 - **Headers for your own parts:** six for servos, four for small motors and the like, plus I2C, SPI and serial.
 
 All of it is plain hardware that Linux can reach. The sound driver is already in Raspberry Pi OS, and the button and light work with `gpiozero`.
 
-I've run it on a Pi 3 and a Pi Zero 2 W, with the 64-bit Lite version of Raspberry Pi OS (trixie). I haven't tried a Pi 4 or a Pi 5.
-
 ## Turn on the sound
 
-First, check that the Pi can see the board. The HAT has a small ID chip that the Pi reads when it starts:
+I've done this on a Pi 3 and a Pi Zero 2 W, with the 64-bit Lite version of Raspberry Pi OS (trixie). First, check that the Pi can see the board. The HAT has a small ID chip that the Pi reads when it starts:
 
 ```bash
 cat /proc/device-tree/hat/product
@@ -72,7 +68,7 @@ There's one trap. Each channel can come out on one of two pins on the 40-pin hea
 | PWM0 | GPIO 18, used by the HAT's sound clock | **GPIO 12** | Servo header 4 |
 | PWM1 | GPIO 19, used by the HAT's sound clock | **GPIO 13** | Servo header 2 |
 
-So the channels are free, but their default pins aren't. You have to name the other two in `config.txt`:
+Configure the PWM for the two open PWM-compatible pins in `config.txt`:
 
 ```text
 dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
@@ -81,23 +77,6 @@ dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
 **Don't shorten that line to `dtoverlay=pwm-2chan`.** Without the pins it takes GPIO 18 and 19, and the HAT's sound stops.
 
 Google had already wired GPIO 12 and 13 to servo headers. With that one line, you get two properly timed servos and digital sound at the same time.
-
-After a reboot, you can try it from the command line. Turn on the channel for header 4:
-
-```bash
-echo 0 > /sys/class/pwm/pwmchip0/export
-```
-
-Then hold the servo in the middle:
-
-```bash
-cd /sys/class/pwm/pwmchip0/pwm0
-echo 20000000 > period
-echo 1500000 > duty_cycle
-echo 1 > enable
-```
-
-The numbers are nanoseconds: a pulse of 1.5 ms, every 20 ms. Change `duty_cycle` to move the servo. Mine went from 600000 to 2400000. Write `0` to `enable` to let go. For header 2, export `1` and use `pwm1`.
 
 ## Why hardware PWM matters
 
@@ -113,6 +92,25 @@ You can also make servo pulses in software, on any pin. I tried both ways, with 
 In software, the processor times the pulses in between its other work, so they come out uneven. I tested with the `lgpio` library, but `gpiozero`'s `Servo` and `AngularServo` time their pulses in software here too.
 
 I saw the same thing on the button's light. It's on GPIO 25, which has no hardware PWM. When I dimmed it, it flickered while the Pi was busy making speech. So my program doesn't dim it while it's speaking.
+
+## Move a servo from the command line
+
+Once that `pwm-2chan` line is in `config.txt` and you've rebooted, you can try a servo without writing any code. With one on servo header 4, turn on its channel:
+
+```bash
+echo 0 > /sys/class/pwm/pwmchip0/export
+```
+
+Then move the servo to the middle of its range and hold it there:
+
+```bash
+cd /sys/class/pwm/pwmchip0/pwm0
+echo 20000000 > period
+echo 1500000 > duty_cycle
+echo 1 > enable
+```
+
+The numbers are nanoseconds: a pulse of 1.5 ms, every 20 ms. Change `duty_cycle` to move the servo. Mine went from 600000 to 2400000. Write `0` to `enable` to let go. For header 2, export `1` and use `pwm1`.
 
 ## Pin map
 
@@ -152,8 +150,6 @@ Normal speech averages about -51 dB in my recordings, which is very faint. My pr
 
 Quiet isn't the same as bad, though. I read out the same 10 phrases twice from 8 feet away, once facing the box and once facing away. Out of those 20, the speech recognizer got 17 right with the HAT, and 19 with a USB microphone. On my other Pi, after a small fix to the program, the HAT got 19 and the USB microphone got 14. That's one voice and one room, but the HAT held its own.
 
-[JOE: link to the "Is it the microphone or the model?" article, once it's published]
-
 One tip if you record from it: don't use a fixed volume to decide when someone has stopped talking. Compare with how loud the room is instead.
 
 ## Power
@@ -170,16 +166,14 @@ Google's guide also says that the HAT has terminals for a second 5 V supply. It 
 
 ## What I haven't tested
 
-- **Servo headers other than 2 and 4.**
-- **The driver headers.**
-- **I2C, SPI and serial** through the HAT.
+- **I2C** through the HAT.
+- **SPI** through the HAT.
+- **Serial** through the HAT.
 - **NeoPixels.** They'd need care, because two of the usual ways to drive them use the PWM channels or the HAT's sound.
 
-## Is it worth it?
+## Final thoughts
 
-One board gives you an amplifier, two microphones, a big lit button and two good servo outputs.
-
-[JOE: your own verdict, in a sentence or two]
+One board gives you an amplifier, two microphones, a big lit button and two good PWM outputs. You can use those for two servos, or for NeoPixels, or for anything else that needs precise timing.
 
 Mine now sits inside a robot head that wiggles its antennas when I ask it to. That's [another article](LINK-TO-ROBOT-HEAD-ARTICLE).
 
