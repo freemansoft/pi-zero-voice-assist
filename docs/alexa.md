@@ -53,6 +53,19 @@ To see whether you have a product:
 
 This is not a full Alexa device. It passes on one request at a time, and plays the spoken answer.
 
+### Speech in, speech out
+
+**Alexa is not a chatbot or an AI service here.** The Pi sends speech, and Alexa answers with speech.
+
+- **Alexa never asks the Pi to do anything.** An AI service can ask the Pi to use a
+  [tool](../README.md#tools), but Alexa can't. So it can't use the Pi's own light, Discord or timers.
+- **Alexa does the work itself.** If you ask it to turn off a lamp, Amazon does that. The Pi only plays the reply.
+- **The answer isn't data.** The Pi can't look up a value in it, or act on it.
+- **Two small things come with the sound.** One is a caption, which is the words of the answer. The Pi uses it
+  for its log. The other says whether Alexa wants a reply, so the Pi knows to listen.
+
+### What it can and can't do
+
 **What it can't do:**
 
 - **Timers, alarms and reminders.** The Pi does [its own timers](../README.md#tools), so leave out Alexa's name.
