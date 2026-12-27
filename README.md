@@ -92,11 +92,11 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Its own setup | "What Whisper model are you using?", "How long did that take?" | Nothing |
 | What it heard | "What did you hear?", "Say that again" | Nothing |
 | [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
-| Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
+| Weather and home | "Will it rain tomorrow?", "Ask the weather for tomorrow", "Set my home to Portland, Maine" | The place, to Open-Meteo |
 | Wikipedia | "Ask Wikipedia about Ada Lovelace" | The topic, to Wikipedia |
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
-| Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
+| Reading them back | "What's on my list?", "Ask Discord for my last note" | A request, to Discord |
 | [Alexa](docs/alexa.md), if you set it up | "Ask Alexa to turn off the kitchen lights" | The request, in the Pi's own voice, to Amazon |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to the AI service** |
 

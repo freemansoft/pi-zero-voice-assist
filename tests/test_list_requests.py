@@ -16,6 +16,13 @@ class ListRequestsTest(unittest.TestCase):
         self.assertEqual(list_requests.PAGE.read_text(encoding="utf-8"), list_requests.page(),
                          "Run python3 scripts/list_requests.py")
 
+    def test_mishearings_are_left_out(self):
+        for phrase, said in {"(ask|~that is) me": "(ask) me", "(a|~b c|d)": "(a|d)", "(a|~(b|c) (d|e))": "(a)", "(~a|b)": "(|b)", "~a (b|c)": ""}.items():
+            self.assertEqual(list_requests.to_say(phrase), said)
+        page = list_requests.page().lower()
+        for misheard in ("~", "years", "todas", "doors", "grok", "grock", "wiki pedia", "that is /", "that's wikipedia", "/ and /"):
+            self.assertNotIn(misheard, page)
+
     def test_examples_work(self):
         for tool, args, phrases in list_requests.COMMANDS:
             for phrase in phrases:

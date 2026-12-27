@@ -63,7 +63,7 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| Wiggle your ears | `(wiggle / waggle / move / twitch / flap) [your / the] (ears / ear / years)` |
+| Wiggle your ears | `(wiggle / waggle / move / twitch / flap) [your / the] (ears / ear)` |
 
 ## Volume
 
@@ -167,30 +167,29 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | What is the weather like? | `[(what / how) is] [the] weather [like] [{day}] [{where} / for <place>] [{day}]` |
 | How hot is it? | `how (hot / cold / warm) is it [{day}] [{where}] [{day}]` |
 | What is the temperature outside? | `what is the temperature {where} [{day}]` |
-| Ask for the weather | `{ask} [for] [the] weather [[about] {day}] [{where} / for <place>] [[about] {day}]` |
+| Ask for the weather | `ask [for] [the] weather [[about] {day}] [{where} / for <place>] [[about] {day}]` |
 | What is the weather going to be like? | `(what / how) (is / will) the weather [{day}] (going to be / be) [like] [{day}] [{where}] [{day}]` |
 | What is the forecast? | `[what is] [the] [weather] forecast [{day}] [{where} / for <place>] [{day}]` |
 | Will it rain? | `(will it / is it going to) (rain / snow) [{day}] [{where}] [{day}]` |
 | Do I need an umbrella? | `(do / will) i need an umbrella [{day}] [{where}] [{day}]` |
-| Ask the weather if it will rain | `{ask} [the] weather (if it will / if it is going to / will it / is it going to) (rain / snow) [{day}] [{where}] [{day}]` |
-| Ask the weather for the forecast | `{ask} [the] weather for (the / a) forecast [{day}] [{where} / for <place>] [{day}]` |
+| Ask the weather if it will rain | `ask [the] weather (if it will / if it is going to / will it / is it going to) (rain / snow) [{day}] [{where}] [{day}]` |
+| Ask the weather for the forecast | `ask [the] weather for (the / a) forecast [{day}] [{where} / for <place>] [{day}]` |
 | Set my home to Paris | `(set / change) [my] home [town / city] to <place>` |
 
 ## Wikipedia
 
 | For example | Every way |
 |---|---|
-| Ask Wikipedia about Ada Lovelace | `ask {wikipedia} (about / for) [{facts}] <topic>` |
-| That's Wikipedia about Ada Lovelace | `that's {wikipedia} about [{facts}] <topic>` |
-| Search Wikipedia for Ada Lovelace | `(search / check) {wikipedia} for [{facts}] <topic>` |
-| Look on Wikipedia for Ada Lovelace | `(look / search) (on / in) {wikipedia} for [{facts}] <topic>` |
-| Look for Ada Lovelace on Wikipedia | `(look / search) for [{facts}] <topic> (on / in) {wikipedia}` |
-| Find Ada Lovelace on Wikipedia | `(find / get / get me / find me) [{facts}] <topic> (on / in / from) {wikipedia}` |
-| Ask Wikipedia who is Ada Lovelace | `ask {wikipedia} (who / what) (is / was / are / were) <topic>` |
-| Ask Wikipedia who Ada Lovelace is | `ask {wikipedia} (who / what) <topic> (is / was / are / were)` |
-| What does Wikipedia say about Ada Lovelace? | `what does {wikipedia} (say / know) about <topic>` |
-| Tell me about Ada Lovelace from Wikipedia | `tell me about <topic> (from / on / in / according to / using) {wikipedia}` |
-| Who is Ada Lovelace according to Wikipedia? | `(who / what) (is / was / are / were) <topic> according to {wikipedia}` |
+| Ask Wikipedia about Ada Lovelace | `ask wikipedia (about / for) [{facts}] <topic>` |
+| Search Wikipedia for Ada Lovelace | `(search / check) wikipedia for [{facts}] <topic>` |
+| Look on Wikipedia for Ada Lovelace | `(look / search) (on / in) wikipedia for [{facts}] <topic>` |
+| Look for Ada Lovelace on Wikipedia | `(look / search) for [{facts}] <topic> (on / in) wikipedia` |
+| Find Ada Lovelace on Wikipedia | `(find / get / get me / find me) [{facts}] <topic> (on / in / from) wikipedia` |
+| Ask Wikipedia who is Ada Lovelace | `ask wikipedia (who / what) (is / was / are / were) <topic>` |
+| Ask Wikipedia who Ada Lovelace is | `ask wikipedia (who / what) <topic> (is / was / are / were)` |
+| What does Wikipedia say about Ada Lovelace? | `what does wikipedia (say / know) about <topic>` |
+| Tell me about Ada Lovelace from Wikipedia | `tell me about <topic> (from / on / in / according to / using) wikipedia` |
+| Who is Ada Lovelace according to Wikipedia? | `(who / what) (is / was / are / were) <topic> according to wikipedia` |
 
 ## Reminders
 
@@ -208,7 +207,7 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| Add call Sam to my list | `(add / and / put) <text> (to / on / in) {list}` |
+| Add call Sam to my list | `(add / put) <text> (to / on / in) {list}` |
 | Add a to do to call Sam | `(add / create / make) [a / another] [new] (to do / todo) [item] [to / for / called / saying] <text>` |
 | Take a note call Sam | `(take / make / add / save / write / post) (a / another) [new] note [that / to / saying / of] <text>` |
 | Take note call Sam | `take note [that / to / of] <text>` |
@@ -228,9 +227,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last todos | `{read} {latest} ({todos} / (todo / to do) items) [on / in / from] [discord] {by}` |
 | Do I have any todos? | `(do i have / are there) any [new] ({todos} / (todo / to do) items) [on / in] [discord] {by}` |
 | What todos do I have? | `what ({todos} / (todo / to do) items) (do i have / are there) {by}` |
-| Ask Discord for todos | `{ask} discord for [any / any new / new] ({todos} / (todo / to do) items) {by}` |
-| Ask Discord if I have any todos | `{ask} discord (if / whether) (i have / there are) any [new] ({todos} / (todo / to do) items) {by}` |
-| Ask Discord what todos I have | `{ask} discord what ({todos} / (todo / to do) items) (i have / there are / do i have / are there) {by}` |
+| Ask Discord for todos | `ask discord for [any / any new / new] ({todos} / (todo / to do) items) {by}` |
+| Ask Discord if I have any todos | `ask discord (if / whether) (i have / there are) any [new] ({todos} / (todo / to do) items) {by}` |
+| Ask Discord what todos I have | `ask discord what ({todos} / (todo / to do) items) (i have / there are / do i have / are there) {by}` |
 | Read my last note | `{read} [my / the] {latest} note [on / in / from] [discord] {by}` |
 | Read my last 3 notes | `{read} [my / the] {latest} <count> notes [on / in / from] [discord] {by}` |
 | Read my 3 last notes | `{read} [my / the] <count> {latest} notes [on / in / from] [discord] {by}` |
@@ -238,9 +237,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last notes | `{read} {latest} notes [on / in / from] [discord] {by}` |
 | Do I have any notes? | `(do i have / are there) any [new] notes [on / in] [discord] {by}` |
 | What notes do I have? | `what notes (do i have / are there) {by}` |
-| Ask Discord for notes | `{ask} discord for [any / any new / new] notes {by}` |
-| Ask Discord if I have any notes | `{ask} discord (if / whether) (i have / there are) any [new] notes {by}` |
-| Ask Discord what notes I have | `{ask} discord what notes (i have / there are / do i have / are there) {by}` |
+| Ask Discord for notes | `ask discord for [any / any new / new] notes {by}` |
+| Ask Discord if I have any notes | `ask discord (if / whether) (i have / there are) any [new] notes {by}` |
+| Ask Discord what notes I have | `ask discord what notes (i have / there are / do i have / are there) {by}` |
 | Read my last message | `{read} [my / the] {latest} message [on / in / from] [discord] {by}` |
 | Read my last 3 messages | `{read} [my / the] {latest} <count> messages [on / in / from] [discord] {by}` |
 | Read my 3 last messages | `{read} [my / the] <count> {latest} messages [on / in / from] [discord] {by}` |
@@ -248,9 +247,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last messages | `{read} {latest} messages [on / in / from] [discord] {by}` |
 | Do I have any messages? | `(do i have / are there) any [new] messages [on / in] [discord] {by}` |
 | What messages do I have? | `what messages (do i have / are there) {by}` |
-| Ask Discord for messages | `{ask} discord for [any / any new / new] messages {by}` |
-| Ask Discord if I have any messages | `{ask} discord (if / whether) (i have / there are) any [new] messages {by}` |
-| Ask Discord what messages I have | `{ask} discord what messages (i have / there are / do i have / are there) {by}` |
+| Ask Discord for messages | `ask discord for [any / any new / new] messages {by}` |
+| Ask Discord if I have any messages | `ask discord (if / whether) (i have / there are) any [new] messages {by}` |
+| Ask Discord what messages I have | `ask discord what messages (i have / there are / do i have / are there) {by}` |
 | Read my last post | `{read} [my / the] {latest} (post / discord post / item) [on / in / from] [discord] {by}` |
 | Read my last 3 posts | `{read} [my / the] {latest} <count> (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
 | Read my 3 last posts | `{read} [my / the] <count> {latest} (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
@@ -258,12 +257,12 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last posts | `{read} {latest} (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
 | Do I have any posts? | `(do i have / are there) any [new] (posts / discord posts / items / discord) [on / in] [discord] {by}` |
 | What posts do I have? | `what (posts / discord posts / items / discord) (do i have / are there) {by}` |
-| Ask Discord for posts | `{ask} discord for [any / any new / new] (posts / discord posts / items / discord) {by}` |
-| Ask Discord if I have any posts | `{ask} discord (if / whether) (i have / there are) any [new] (posts / discord posts / items / discord) {by}` |
-| Ask Discord what posts I have | `{ask} discord what (posts / discord posts / items / discord) (i have / there are / do i have / are there) {by}` |
+| Ask Discord for posts | `ask discord for [any / any new / new] (posts / discord posts / items / discord) {by}` |
+| Ask Discord if I have any posts | `ask discord (if / whether) (i have / there are) any [new] (posts / discord posts / items / discord) {by}` |
+| Ask Discord what posts I have | `ask discord what (posts / discord posts / items / discord) (i have / there are / do i have / are there) {by}` |
 | What's on my list? | `{read} (on / in) {list} {by}` |
 | Read my list | `read [me / out] [me] {list} {by}` |
-| Ask Discord for my list | `{ask} discord (for / to read / to read me) {list} {by}` |
+| Ask Discord for my list | `ask discord (for / to read / to read me) {list} {by}` |
 | Read the last 3 items on my list | `{read} [the / my] {latest} <count> (items / things) (on / in / from) {list} {by}` |
 | What did I last post? | `what did i ({latest} / just) post [on / in / to] [discord]` |
 | What did Sam last post? | `what did <sender> ({latest} / just) post [on / in / to] [discord]` |
@@ -306,12 +305,12 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| How do I look up something on Wikipedia? | `how (do / can / would / should) (i / you) (look up / search / search for / find) (something / things / stuff / a topic / topics / articles / an article) (on / in / from / with / using) {wikipedia}` |
-| How do I look something up? | `how (do / can / would / should) (i / you) look (something / things / stuff / a topic / topics) up [(on / in / from / with / using) {wikipedia}]` |
-| How do I use Wikipedia? | `how (do / can / would / should) (i / you) (use / search / ask) {wikipedia}` |
-| How does Wikipedia work here? | `how does {wikipedia} work (here / on this device)` |
-| What can I look up on Wikipedia? | `what can (i / you) (look up / ask) (on / in / from) {wikipedia}` |
-| Can I use Wikipedia? | `can (i / you) (use / search / look things up on / look up things on / look stuff up on) {wikipedia}` |
+| How do I look up something on Wikipedia? | `how (do / can / would / should) (i / you) (look up / search / search for / find) (something / things / stuff / a topic / topics / articles / an article) (on / in / from / with / using) wikipedia` |
+| How do I look something up? | `how (do / can / would / should) (i / you) look (something / things / stuff / a topic / topics) up [(on / in / from / with / using) wikipedia]` |
+| How do I use Wikipedia? | `how (do / can / would / should) (i / you) (use / search / ask) wikipedia` |
+| How does Wikipedia work here? | `how does wikipedia work (here / on this device)` |
+| What can I look up on Wikipedia? | `what can (i / you) (look up / ask) (on / in / from) wikipedia` |
+| Can I use Wikipedia? | `can (i / you) (use / search / look things up on / look up things on / look stuff up on) wikipedia` |
 | What commands stay local? | `(what / which) (commands / requests / questions / things) (stay / are / are kept) (local / private / on <name> / on the device / here)` |
 | What stays local? | `what stays (local / private / on <name> / on the device / here)` |
 | What commands do not go to Gemini? | `(what / which) (commands / requests / questions / things) (do not / never) (go to / leave / use) ({service} / <name> / the device)` |
@@ -331,17 +330,15 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | `{where}` | `(outside / here / at home / at my (home / house) / in <place>)` |
 | `{day}` | `[for] <when>` |
 | `{remind}` | `(remind me / (set / create / make / add) [a] reminder)` |
-| `{todos}` | `(todo / todos / todo's / todas / (to / two / 2) (do / dos / do's / doss / dose / does / doors))` |
+| `{todos}` | `(todo / todos / to do / to dos)` |
 | `{list}` | `((my / the / our) [to do / todo / shopping / grocery] (list / lists) / [my / the / our] {todos})` |
 | `{read}` | `(read / read out / read back / read me / say / tell me / show me / list / what (is / are / was / were) / {ask_discord})` |
-| `{ask}` | `(ask / that is)` |
-| `{ask_discord}` | `{ask} discord (for / to read / to read me / what (is / are / was / were))` |
+| `{ask_discord}` | `ask discord (for / to read / to read me / what (is / are / was / were))` |
 | `{latest}` | `(last / latest / newest / recent / most recent)` |
 | `{by}` | `[(from / by / posted by / sent by) <sender>]` |
 | `{dismiss}` | `(never mind / nevermind / cancel (that / this / it / that request / my request) / forget (it / that / about it) / ignore that / scratch that)` |
 | `{facts}` | `([some / the / any / more] (information / info / facts / details / article / page / entry) (about / on / for / of) / about)` |
-| `{wikipedia}` | `(wikipedia / wiki pedia / wikipedia's)` |
-| `{service}` | `(gemini / google / groq / grok / grock)` |
+| `{service}` | `(gemini / google / groq)` |
 | `{asked}` | `(say / say to you / ask / ask you / ask for / tell you / request)` |
 | `{request}` | `(request / requests / question / questions / command / thing i said)` |
 | `{repeat}` | `(repeat / read back / play back / playback / say / tell me)` |

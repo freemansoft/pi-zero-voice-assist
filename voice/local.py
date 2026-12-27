@@ -194,6 +194,7 @@ def compile_phrase(phrase: str) -> re.Pattern:
     # The words before {text} and the like can have a comma or full stop after them: "Take a note. ..."
     free = any(slot in phrase for slot in ("{text}", "{task}", "{topic}"))
     space = "[,.:;]* " if free else " "
+    phrase = phrase.replace("~", "")  # that only matters to the docs
     count = 0
     result = ""
     for token in re.findall(r"\{\w+\}|[\[\]()|]|[^\s\[\]()|{}]+", phrase):

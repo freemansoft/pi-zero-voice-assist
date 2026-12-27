@@ -108,13 +108,32 @@ def parse(phrase: str):
     return options(None)
 
 
+def to_say(phrase: str) -> str:
+    """The phrase without the mishearings, which have a ~. They work, but nobody should have to say them."""
+    kept, depth, skipping = "", 0, None
+    for letter in phrase:
+        depth += (letter in "([") - (letter in ")]")
+        if skipping is None and letter == "~":
+            skipping = depth
+            kept = kept.removesuffix("|")
+        elif skipping is not None and (depth < skipping or depth == skipping and letter == "|"):
+            skipping = None
+        if skipping is None:
+            kept += letter
+    return kept
+
+
+# Shared words with only one way to say them, which the page writes out.
+SINGLE = {name: only[1] for name, words in WORDS.items() if (only := re.fullmatch(r"\((\w+)\)", to_say(words)))}
+
+
 def example(node) -> str:
     """One natural way of saying a phrase."""
     if isinstance(node, str):
         name = node.strip("{}")
         if name == node:
             return node
-        return SLOTS[name][1] if name in SLOTS else BETTER.get(name) or example(parse(WORDS[name]))
+        return SLOTS[name][1] if name in SLOTS else BETTER.get(name) or example(parse(to_say(WORDS[name])))
     kind, inside = node
     if kind == "all":
         return " ".join(filter(None, map(example, inside)))
@@ -125,14 +144,15 @@ def example(node) -> str:
 
 
 def sentence(phrase: str) -> str:
-    said = BETTER.get(phrase) or example(parse(phrase))
+    phrase = phrase.removeprefix("~")
+    said = BETTER.get(phrase) or example(parse(to_say(phrase)))
     said = " ".join(NAMES.get(word, word) for word in said.replace("a 10 minutes", "a 10 minute").split())
     asks = re.match(r"(what|who|how|will|can|do|did|any)\b", said, re.IGNORECASE)
     return f"{said[0].upper()}{said[1:]}{'?' if asks else ''}"
 
 
 def pattern(phrase: str) -> str:
-    phrase = re.sub(r"\{(\w+)\}", lambda m: f"<{m[1]}>" if m[1] in SLOTS else m[0], phrase)
+    phrase = re.sub(r"\{(\w+)\}", lambda m: f"<{m[1]}>" if m[1] in SLOTS else SINGLE.get(m[1], m[0]), to_say(phrase))
     return f"`{phrase.replace('|', ' / ')}`"
 
 
@@ -143,10 +163,10 @@ def page() -> str:
     lines = [INTRO]
     for title, phrases in sections.items():
         lines += [f"## {title}\n", *([NOTES[title]] if title in NOTES else []), "| For example | Every way |", "|---|---|"]
-        lines += [f"| {sentence(phrase)} | {pattern(phrase)} |" for phrase in dict.fromkeys(phrases)]
+        lines += [f"| {sentence(phrase)} | {pattern(phrase)} |" for phrase in dict.fromkeys(phrases) if to_say(phrase)]
         lines.append("")
     lines += ["## Shared words\n", "| Name | Stands for |", "|---|---|"]
-    lines += [f"| `{{{name}}}` | {pattern(words)} |" for name, words in WORDS.items()]
+    lines += [f"| `{{{name}}}` | {pattern(words)} |" for name, words in WORDS.items() if name not in SINGLE]
     lines += ["", "## Values\n", "| Name | What you can say | For example |", "|---|---|---|"]
     lines += [f"| `<{name}>` | {what} | {such} |" for name, (what, such) in SLOTS.items()]
     return "\n".join(lines) + "\n"

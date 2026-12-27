@@ -13,6 +13,8 @@ many ways as you like, in lower case and without punctuation:
     {task}                  the same, but not if they hold a time
     {topic}                 the same, but only the name of something, not a question
     {name}                  the assistant's own name, from whoami.py
+    ~years                  what Whisper may write by mistake. It works, but the docs leave it out.
+                            It goes before one choice in (), or before a whole phrase
 
 You need not cover "please", "can you", "what's" or "ten" for 10: local.py deals with
 those. The whole request has to match. Anything else goes to the AI service.
@@ -39,19 +41,17 @@ WORDS = {
     "where": "(outside|here|at home|at my (home|house)|in {place})",
     "day": "[for] {when}",
     "remind": "(remind me|(set|create|make|add) [a] reminder)",
-    # What Whisper made of "to-dos", or could.
-    "todos": "(todo|todos|todo's|todas|(to|two|2) (do|dos|do's|doss|dose|does|doors))",
+    "todos": "(todo|todos|to do|to dos|~todo's|~todas|~(to|two|2) (do|dos|do's|doss|dose|does|doors))",
     "list": "((my|the|our) [to do|todo|shopping|grocery] (list|lists)|[my|the|our] {todos})",
     "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were)|{ask_discord})",
-    "ask": "(ask|that is)",  # Whisper wrote "Ask the weather for Denver" as "That's the weather for Denver" on a Pi
+    "ask": "(ask|~that is)",  # Whisper wrote "Ask the weather for Denver" as "That's the weather for Denver" on a Pi
     "ask_discord": "{ask} discord (for|to read|to read me|what (is|are|was|were))",  # it only reads; "tell Discord" posts
     "latest": "(last|latest|newest|recent|most recent)",
     "by": "[(from|by|posted by|sent by) {sender}]",
     "dismiss": "(never mind|nevermind|cancel (that|this|it|that request|my request)|forget (it|that|about it)|ignore that|scratch that)",
     "facts": "([some|the|any|more] (information|info|facts|details|article|page|entry) (about|on|for|of)|about)",
-    "wikipedia": "(wikipedia|wiki pedia|wikipedia's)",
-    # Whisper may write Groq as one of the other two.
-    "service": "(gemini|google|groq|grok|grock)",
+    "wikipedia": "(wikipedia|~wiki pedia|~wikipedia's)",
+    "service": "(gemini|google|groq|~grok|~grock)",
     "asked": "(say|say to you|ask|ask you|ask for|tell you|request)",
     "request": "(request|requests|question|questions|command|thing i said)",
     "repeat": "(repeat|read back|play back|playback|say|tell me)",
@@ -74,8 +74,8 @@ COMMANDS = [
     ("pulse_led", {}, ["pulse {light} [{times}]", "make {light} pulse [{times}]"]),
     ("pulse_led", {"breathe": True}, ["breathe {light} [{times}]", "make {light} breathe [{times}]"]),
 
-    # The ears. Whisper can hear "years".
-    ("wiggle_ears", {}, ["(wiggle|waggle|move|twitch|flap) [your|the] (ears|ear|years)"]),
+    # The ears
+    ("wiggle_ears", {}, ["(wiggle|waggle|move|twitch|flap) [your|the] (ears|ear|~years)"]),
 
     # The volume
     ("set_volume", {}, [
@@ -209,7 +209,7 @@ COMMANDS = [
     # Wikipedia
     ("look_up_topic", {"brief": True}, [
         "ask {wikipedia} (about|for) [{facts}] {topic}",
-        "that's {wikipedia} about [{facts}] {topic}",  # how Whisper wrote "ask" on a Pi
+        "~that's {wikipedia} about [{facts}] {topic}",  # on a Pi, for "ask"
         "(search|check) {wikipedia} for [{facts}] {topic}",
         "(look|search) (on|in) {wikipedia} for [{facts}] {topic}",
         "(look|search) for [{facts}] {topic} (on|in) {wikipedia}",
@@ -234,7 +234,7 @@ COMMANDS = [
 
     # Discord
     ("post_item", {"kind": "todo"}, [
-        "(add|and|put) {text} (to|on|in) {list}",  # Whisper can mistake "add" for "and"
+        "(add|~and|put) {text} (to|on|in) {list}",
         "(add|create|make) [a|another] [new] (to do|todo) [item] [to|for|called|saying] {text}",
     ]),
     ("post_item", {"kind": "note"}, [

@@ -28,6 +28,7 @@ TOO_SMALL = "Alexa needs a Pi with more memory."  # said even if she was set up
 NOT_AVAILABLE = "Alexa isn't available right now."  # she is set up, but something is missing or broken
 NOTHING_ASKED = "What should I ask Alexa?"  # a question, so the loop listens for what to ask
 
+SERVICES = f"{WORDS['wikipedia']}|{WORDS['service']}".replace("~", "")
 WAKING = PHRASES["alexa"].spelling
 NAME = rf"(?:{WAKING}|a\W?lexa)\b(?!['’]s\b)"  # "Alexa's birthday" is not said to Alexa
 POLITELY = (r"(?:(?:do(?=\W+ask\b)|please|okay|ok|so|now|well|just|hey|hi|oh|um|uh|er|hmm|yes|no|actually|and|then|go|let's|can you|could you|will you"
@@ -43,7 +44,7 @@ CALL = re.compile(rf"^\W*{POLITELY}{NAME}(?:\s*[,.!?:;…—]+(?:\s+|$)|\s+-+\s+
                   r"(?!(?:and |or )?(?:siri|google|cortana)\b)(?P<rest>.*)$", re.IGNORECASE)
 # Words for something else, at the start or after the part for Alexa.
 ELSEWHERE = re.compile(rf"(?:^\W*|[.,;!?]\s+|\b(?:and|then|also)\s+){POLITELY}"
-                       rf"(?:(?:ask|tell|search|check|look (?:on|in))\W+(?:{WORDS['wikipedia']}|{WORDS['service']}|discord|{whoami.PATTERN})"
+                       rf"(?:(?:ask|tell|search|check|look (?:on|in))\W+(?:{SERVICES}|discord|{whoami.PATTERN})"
                        rf"|(?:hey|hi|okay|ok) (?:{whoami.PATTERN}))\b", re.IGNORECASE)
 
 SUBJECT = r"(?:it|there|i|you|we|they|he|she|this|that|(?:the|my|our|a|an|any) .+?)"

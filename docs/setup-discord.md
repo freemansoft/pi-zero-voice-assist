@@ -88,8 +88,7 @@ These wordings skip the AI service, with your own words in place of the dots:
 | `note:` | "Take a note, …" or "Take note, …". "Make a note to …" or "Add a note that …". "Note that …" or "Note to self, …" |
 | `message:` | "Tell Discord …", "Post … to Discord" or "Send … to Discord". "Send a message to Discord saying …" |
 
-Common mishearings of "to-dos" work too, such as "todas". With any other wording, the AI service
-chooses the tag and may tidy the text.
+With any other wording, the AI service chooses the tag and may tidy the text.
 
 If you write a bot to read them:
 
