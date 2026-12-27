@@ -2,7 +2,7 @@
 
 If you have a Google AIY Voice Kit in a drawer, get it out. The original board, the Voice HAT v1, still works on current Raspberry Pi OS.
 
-I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) that listens and talks on the Pi itself. Here are the settings, the pins, and a bonus that comes with the board's digital sound: it leaves the Pi's PWM hardware free for other uses.
+I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) that listens and talks on the Pi itself. Here are the settings, the pins, and a bonus that comes with the board's I2S sound: it leaves the Pi's PWM hardware free for other uses.
 
 [PHOTO: the Voice HAT v1 on a Pi, with the microphone board, button and speaker connected]
 
@@ -10,8 +10,8 @@ I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-vo
 
 The Voice HAT v1 sits on the Pi's 40-pin header. It isn't the later Voice Bonnet, which is a different board with different chips.
 
-- **I2S speaker amplifier:** a chip on the HAT. The speaker plugs into the board.
-- **Two I2S digital microphones:** on their own small board, which plugs into the HAT.
+- **Speaker amplifier:** a chip on the HAT. It gets digital sound from the Pi over I2S, and drives an ordinary analog speaker that plugs into the board.
+- **Two microphones:** on their own small board, which plugs into the HAT. Each one turns the analog sound that it picks up into digital data, and sends it to the Pi over I2S.
 - **Arcade button with a light:** one GPIO pin each.
 - **Headers for your own parts:** six for servos, four for small motors and the like, plus I2C, SPI and serial.
 
@@ -53,13 +53,13 @@ Keep the `plughw` part. The HAT only runs at 48 kHz, in 32-bit stereo, and `plug
 
 The recording will probably be very faint. More on that below.
 
-## The bonus: digital sound frees the Pi's PWM
+## The bonus: I2S sound frees the Pi's PWM
 
 The processor in a Pi 3 or a Pi Zero 2 W has two hardware PWM channels. PWM is a stream of pulses, and the length of each pulse sets a servo's angle or an LED's brightness. Making them in hardware keeps them perfectly regular, however busy the Pi is.
 
 The catch is that the Pi's own analog sound is made with that same hardware. [Raspberry Pi's overlay notes](https://github.com/raspberrypi/firmware/blob/master/boot/overlays/README) say that it "uses both PWM channels", and to be careful about mixing the two.
 
-The Voice HAT doesn't need that sound. It uses I2S, which carries sound as digital data between the Pi and the chips on the HAT. The amplifier chip turns it into a signal for the speaker. So when you comment out `dtparam=audio=on`, you aren't giving anything up for the HAT. You're getting two PWM channels back.
+The Voice HAT doesn't need that sound. The microphones and speaker are analog, but the sound travels between them and the Pi as digital data, over I2S. The microphones convert it on the way in, and the amplifier chip converts it back for the speaker. So when you comment out `dtparam=audio=on`, you aren't giving anything up for the HAT. You're getting two PWM channels back.
 
 There's one trap. Each channel can come out on one of two pins on the 40-pin header, and the usual pair is taken:
 
@@ -76,7 +76,7 @@ dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
 
 **Don't shorten that line to `dtoverlay=pwm-2chan`.** Without the pins it takes GPIO 18 and 19, and the HAT's sound stops.
 
-Google had already wired GPIO 12 and 13 to servo headers. With that one line, you get two properly timed servos and digital sound at the same time.
+Google had already wired GPIO 12 and 13 to servo headers. With that one line, you get two properly timed servos and I2S sound at the same time.
 
 ## Why hardware PWM matters
 
