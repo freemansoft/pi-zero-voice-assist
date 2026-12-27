@@ -38,7 +38,7 @@ The ears need a Pi with [1 GB of memory or more](../README.md#memory).
 
 ## Measure your servos first
 
-SG90 copies differ. The head and hubs were drawn for these sizes:
+SG90 copies differ. We drew the head and hubs for these sizes:
 
 | Size | mm |
 |---|---|
@@ -83,9 +83,9 @@ Don't turn a hub by hand. That can strip the servo's gears.
 
 ## What has been tried
 
-- **One set was printed and built** on 26 December 2026. "Wiggle your ears" worked.
+- **We printed and built one set** on 26 December 2026. "Wiggle your ears" worked.
 - **The voltage was not too low** in [the check](../docs/hardware-tools.md#check-the-ears). That was on a Pi 3.
-- **This is untested:** how long the parts last.
+- **We haven't tested** how long the parts last.
 
 ## License
 
@@ -94,11 +94,11 @@ Don't turn a hub by hand. That can strip the servo's gears.
 | `head.stl`, `head.step` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `hub-half.stl`, `hub-half.step` | [MIT](../LICENSE), like the program |
 
-The head is adapted from `av-headh.stl` in "Adabot Google AIY Voice Kit" by Adafruit. That is
+We adapted the head from `av-headh.stl` in "Adabot Google AIY Voice Kit" by Adafruit. That is
 [on Printables](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit), under CC BY 4.0. Adafruit
 has not endorsed this version. These are the changes:
 
-- It was redrawn as a CAD model.
+- We redrew it as a CAD model.
 - It has seats and screw holes for two servos.
 - The ear sockets are wider, and the rings around them are cones.
 - The wide port opening has slanted top corners.

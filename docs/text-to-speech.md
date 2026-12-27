@@ -23,7 +23,7 @@ If Piper fails, RHVoice speaks. If that fails, Flite does.
 
 ## Compare the voices
 
-These were tried on the Pi Zero 2 W, on 23 December 2026.
+We tried these on the Pi Zero 2 W, on 23 December 2026.
 
 | Voice | Sounds like | File | Peak memory | Load | Short reply | Long reply |
 |---|---|---|---|---|---|---|
@@ -61,15 +61,15 @@ These were tried on the Pi Zero 2 W, on 23 December 2026.
 
 ## Fitting Piper into memory
 
-This only matters if Piper speaks on a 512 MB board. It was worked out on the Pi Zero 2 W
+This only matters if Piper speaks on a 512 MB board. We worked it out on the Pi Zero 2 W
 **with Whisper `tiny`**. `--tts piper` chooses `tiny` there by itself.
 
-About 195 MB was free before a voice was loaded. Piper needs nearly all of that at its
+About 195 MB was free before loading a voice. Piper needs nearly all of that at its
 peak. `voice/speech.py` does two things about it.
 
 ### 1. It uses the voice straight from its file
 
-This is in `load_piper()`. It changes how the 60 MB of weights are held. Weights are the
+`load_piper()` changes how the program holds the 60 MB of weights. Weights are the
 numbers that make up the model.
 
 - *Before:* Piper's own loader copied the weights into memory. When memory ran short, Linux
@@ -80,7 +80,7 @@ numbers that make up the model.
 Mapping needs ONNX Runtime's own format. So the first start converts the `.onnx` file to
 `.ort`. That takes about 20 seconds, once, and another 60 MB on the card.
 
-The voice is then loaded with these settings:
+The program then loads the voice with these settings:
 
 | Setting | Does |
 |---|---|
@@ -88,33 +88,33 @@ The voice is then loaded with these settings:
 | `use_ort_model_bytes_for_initializers` | Uses the weights where they are, without copying them |
 | `disable_prepacking` | Stops ONNX Runtime making a second copy, rearranged for speed |
 
-These were measured on the Pi, with Piper alone. The [table above](#compare-the-voices) is from
+We measured these on the Pi, with Piper alone. The [table above](#compare-the-voices) is from
 another test:
 
 | | Copied | Mapped |
 |---|---|---|
-| Memory that can only be freed by swapping | 123 MB | 65 MB |
-| Memory that can simply be dropped | 34 MB | 95 MB |
+| Memory that Linux can only free by swapping | 123 MB | 65 MB |
+| Memory that Linux can simply drop | 34 MB | 95 MB |
 | Peak | 197 MB | 199 MB |
 | Short reply, long reply | 1.3 s, 3.4 s | 1.4 s, 3.6 s |
 
-The peak is the same. But about 60 MB can be given up at once when Whisper needs room.
+The peak is the same, but Linux can free about 60 MB at once when Whisper needs room.
 
 ### 2. It makes long sentences in pieces
 
-It splits them at commas, or before words such as "and". Speech starts sooner, and less
-memory is needed at once.
+It splits them at commas, or before words such as "and". Speech starts sooner, and
+needs less memory at once.
 
-The first phrase matters most, because nothing is heard until it is made. So a long one is also
-split before words such as "has":
+The first phrase matters most, because you hear nothing until it is ready. So the program also
+splits a long one before words such as "has":
 
 > A Raspberry Pi | has 40 GPIO pins | on its header.
 
-- **Each part must be ready in time.** If it wouldn't be, the split is made later, or not at all.
-- **Speech sounds are counted,** not letters. "1889" is short to write, but long to say.
-- **RHVoice** isn't split like this.
+- **Each part must be ready in time.** If it wouldn't be, the program splits later, or not at all.
+- **It counts speech sounds,** not letters. "1889" is short to write, but long to say.
+- **It doesn't split RHVoice's phrases** like this.
 
-These were measured on a Pi 3, on 25 December 2026, without playing the sound:
+We measured these on a Pi 3, on 25 December 2026, without playing the sound:
 
 | Reply | Started after | Now |
 |---|---|---|
@@ -128,7 +128,7 @@ The longest silence that this added between two parts was 0.15 s.
 #### Gaps in the speech
 
 In real use, a Pi 3 had longer gaps in 2 of 21 replies. The speaker ran out of sound for at least 1.2 s and
-1.6 s. Both replies were questions that began with "Do you want". The cause isn't known yet. The
+1.6 s. Both replies were questions that began with "Do you want". We don't know the cause yet. The
 [log](../README.md#now-that-it-is-a-service) says "underrun" when this happens.
 
 ### The result

@@ -3,7 +3,7 @@
 [Back to the README](../README.md#what-stays-on-the-pi)
 
 The Pi handles these requests itself. **Anything else goes to the AI service,** if you use one. It
-often understands other wordings. This page is made from `voice/commands.py`, so change that instead, then run
+often understands other wordings. A script makes this page from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
 
 ## How to read it
@@ -11,13 +11,13 @@ often understands other wordings. This page is made from `voice/commands.py`, so
 | In the "Every way" column | Means |
 |---|---|
 | `(turn / switch)` | Any one of these |
-| `[please]` | May be left out |
+| `[please]` | You can leave it out |
 | `{light}` | One of the [shared words](#shared-words) |
 | `<place>` | A [value that you choose](#values) |
 
-These work everywhere, so they are not listed:
+These work everywhere, so the tables leave them out:
 
-- **A wake phrase, "please", "can you", "thanks"** and similar words are ignored.
+- **The Pi ignores** a wake phrase, "please", "can you", "thanks" and similar words.
 - **"What's"** is the same as "what is", and **"ten"** is the same as "10".
 - **Two requests** can go together: "Turn the light on and set the volume to 50".
 

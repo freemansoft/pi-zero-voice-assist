@@ -82,7 +82,7 @@ Only the AI service asks for a whole week. It gets the data and words the answer
 
 ## Terms
 
-Open-Meteo is free for non-commercial use. Its data is licensed CC BY 4.0.
+Open-Meteo is free for non-commercial use. Its data has a CC BY 4.0 license.
 
 ## Set your home
 

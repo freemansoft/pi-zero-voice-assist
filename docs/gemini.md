@@ -29,7 +29,7 @@ asks several models, in this order:
 | | Model | Why |
 |---|---|---|
 | 1 | `gemini-3-flash-preview` | Better answers, but only 20 requests a day are free |
-| 2 | `gemini-3.5-flash-lite` | Quick and dependable. Handles everything once the first is used up |
+| 2 | `gemini-3.5-flash-lite` | Quick and dependable. Handles everything once the first runs out |
 | 3 | `gemini-3.5-flash-lite` again | A second try is often quicker than waiting |
 | 4 | `gemini-helium` | Clever, but often too busy |
 
@@ -46,11 +46,11 @@ sequenceDiagram
     B-->>Gem: answer (0.6 s later)
     Note over Gem: Used after 1.6 s in all
     A-->>Gem: answer (after 6 s): ignored
-    Note over Gem,B: If the first had refused, the second<br/>would have been asked at once
+    Note over Gem,B: If the first had refused, the program<br/>would have asked the second at once
 ```
 
-- **Nothing happens twice.** Tools only run for the answer that is used.
-- **A model over its limit** is skipped until Google says it is ready.
+- **Nothing happens twice.** Tools only run for the answer that the program uses.
+- **The program skips a model over its limit,** until Google says it is ready.
 - **A bad key** stops the search, because no other model would accept it.
 - **Each round trip** can use up to four requests of your free limits.
 

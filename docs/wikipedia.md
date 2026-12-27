@@ -69,8 +69,8 @@ sequenceDiagram
         Wiki-->>Local: a question, with up to three articles
         Local->>You: The Pi asks which one
         You->>Local: "The planet"
-        Note over Local: chosen() finds the one you meant,<br/>and it is looked up as above
-    else Wikipedia can't be reached
+        Note over Local: chosen() finds the one you meant,<br/>and the Pi looks it up as above
+    else Wikipedia doesn't answer
         Wiki-->>Local: a sentence that says so
         Local->>You: The Pi speaks it
     else No article fits, perhaps from a mishearing
@@ -80,8 +80,8 @@ sequenceDiagram
 ```
 
 - **The name has to be close.** A misheard name shouldn't get you a different article.
-- **Parts in brackets** are left out, such as dates and how to say a name.
-- **If the AI service can't find it either,** it is told to say so. Anything it adds is from memory,
+- **It leaves out parts in brackets,** such as dates and how to say a name.
+- **If the AI service can't find it either,** the Pi tells it to say so. Anything it adds is from memory,
   so it can be wrong.
 - **Without an AI service,** the assistant says that it couldn't find the topic.
 
@@ -92,7 +92,7 @@ sequenceDiagram
 | `voice/wikipedia.py` | Finds the article and shortens its start |
 | `voice/commands.py` | Has the wordings |
 
-**For another language,** change `HOST`, such as to `de.wikipedia.org`. This is untested, and
+**For another language,** change `HOST`, such as to `de.wikipedia.org`. We haven't tested this, and
 the voices speak English.
 
 ## If something goes wrong
@@ -106,7 +106,7 @@ the voices speak English.
 
 ## Terms
 
-Wikipedia's text is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en).
+Wikipedia's text has a [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en) license.
 When the Pi reads an article, it says "From Wikipedia" first. An AI service may not. The log has the address of each article it reads.
 
 Wikipedia allowed 200 requests a minute in December 2026. A program that gives no contact

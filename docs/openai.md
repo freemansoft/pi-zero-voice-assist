@@ -19,8 +19,8 @@ The assistant uses one service at a time, so this takes the place of [Gemini](ge
 
 ## What to say
 
-Ask as usual. There are also local-only commands that tell you the configuration. The Pi answers
-these itself, so nothing is sent:
+Ask as usual. The Pi also answers questions about its setup by itself, and
+sends nothing:
 
 | Say | You hear |
 |---|---|
@@ -40,8 +40,8 @@ This all goes to the service that you choose:
 - **The key,** if you gave one.
 - **Never** the audio, or [your Discord posts](setup-discord.md#reading).
 
-An address that starts with `http` only works on your own network. Others could read what is
-sent. So the assistant refuses to use one on the internet.
+An address that starts with `http` only works on your own network. Others could read what it
+carries, so the assistant refuses to use one on the internet.
 
 ## Model failure and fallback
 
@@ -52,12 +52,12 @@ If you gave several models, the assistant asks the next one when a model:
 
 What to know:
 
-- **They are asked one at a time.** Gemini differs: [its backups](gemini.md#model-failure-and-fallback) start while a slow model still works.
-- **A model over its limit** is skipped until the service says it is ready. That is a minute if it doesn't say.
+- **The assistant asks them one at a time.** Gemini differs: [its backups](gemini.md#model-failure-and-fallback) start while a slow model still works.
+- **It skips a model over its limit** until the service says it is ready. That is a minute if it doesn't say.
 - **A bad key,** or no connection, stops the search. No other model could help.
-- **Tools don't run twice.** Only the answer that is used can run them.
-- **An answer sent twice** is only said once. `gpt-oss-120b` on Groq has done this. The [log](../README.md#now-that-it-is-a-service) says "The answer came twice".
-- **No other service is asked,** only the other models on this one.
+- **Tools don't run twice.** Only the answer that the assistant uses can run them.
+- **If a model sends an answer twice,** the assistant only says it once. `gpt-oss-120b` on Groq has done this. The [log](../README.md#now-that-it-is-a-service) says "The answer came twice".
+- **It never asks another service,** only the other models on this one.
 
 ## How it works
 
@@ -71,13 +71,13 @@ sequenceDiagram
     Local->>Main: a request that isn't simple
     Main->>Open: history, instructions, tools
     Open->>AI: the same, in OpenAI's format
-    Note over Open,AI: If a model refuses or is too slow,<br/>the next one is asked
+    Note over Open,AI: If a model refuses or is too slow,<br/>ask the next one
     AI-->>Open: an answer, or a tool to use
     Open-->>Main: the same, in the program's own format
     opt A tool to use
         Main->>Tools: run it
         Tools-->>Main: result
-        Note over Main,AI: Ask again, unless the result<br/>can be spoken as it is
+        Note over Main,AI: Ask again, unless the Pi can<br/>speak the result as it is
     end
     Main-->>Local: words to speak
 ```
@@ -135,7 +135,7 @@ You need an address, the name of one or more models, and perhaps a key:
 | OpenRouter | `https://openrouter.ai/api/v1` | Yes |
 | Gemini, in this style | `https://generativelanguage.googleapis.com/v1beta/openai` | Your Gemini key |
 
-Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and limits first.
+We have only tried Ollama, Groq and Gemini. Check a cloud service's prices and limits first.
 
 1. Copy the program to the Pi:
 
@@ -149,7 +149,7 @@ Only Ollama, Groq and Gemini have been tried. Check a cloud service's prices and
    scripts/setup-openai.sh zap@sparky
    ```
 
-3. Use it from now on. **Add any other options you use,** because they are not kept:
+3. Use it from now on. **Add any other options you use,** because the script doesn't keep them:
 
    ```bash
    ssh -t zap@sparky "sudo bash voice/install-service.sh --destination openai"
@@ -175,16 +175,16 @@ settings. **Anyone on your network can then use them.** The Mac has to be awake 
 
 ### Choose a model
 
-The model has to be able to use tools. These were tried in Ollama on one Mac, on 24 December
+The model has to be able to use tools. We tried these in Ollama on one Mac, on 24 December
 2026:
 
 | Model | Time for each answer | First answer | Notes |
 |---|---|---|---|
-| `granite4.1:3b` | 1.1 to 2.2 s | 6.8 s | Used the right tools. It also tried to post a joke that it was only asked to tell |
-| `qwen3.5:9b` | 4.5 to 11.6 s | 21.5 s | It thinks first. It also changed the home town without being asked |
+| `granite4.1:3b` | 1.1 to 2.2 s | 6.8 s | Used the right tools. We asked it to tell a joke, and it also tried to post it |
+| `qwen3.5:9b` | 4.5 to 11.6 s | 21.5 s | It thinks first. It also changed the home town, though nobody asked it to |
 | `llama3-chatqa:8b` | | | Can't use tools, so it doesn't work |
 
 On Groq, `openai/gpt-oss-120b` took 0.4 to 2.8 s for each answer. Half took 0.6 s or less. That was 38
-answers, on 24 and 25 December 2026. `openai/gpt-oss-20b` was only asked a few questions. It took at most 1.4 s.
+answers, on 24 and 25 December 2026. We only asked `openai/gpt-oss-20b` a few questions. It took at most 1.4 s.
 
 **Small models make more mistakes with tools.** They can do things that you didn't ask for.

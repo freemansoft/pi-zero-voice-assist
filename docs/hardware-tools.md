@@ -9,7 +9,7 @@ This page covers parts that you connect yourself:
 - **[On any Raspberry Pi](#on-any-raspberry-pi)** has the settings and the example code. The pin numbers
   there suit the HAT, so another board may need different ones.
 
-**The five tools below are not in the program.** They have not been tried with real parts. The
+**The five tools below are not in the program.** We haven't tried them with real parts. The
 [tools table](../README.md#tools) lists what is already there.
 
 | Example | Part to connect | Say, for example |
@@ -22,7 +22,7 @@ This page covers parts that you connect yourself:
 
 To add one:
 
-1. Connect the part to a free pin. The [HAT's are listed here](#pins).
+1. Connect the part to a free pin. [This table](#pins) lists the HAT's.
 2. For I2C or SPI, [turn it on](#what-to-turn-on-in-the-pis-settings) and reboot.
 3. Copy the example's parts into `voice/tools.py`. The comments say where each goes. Indent
    the method like the others in the `Tools` class.
@@ -111,8 +111,8 @@ cat /proc/device-tree/hat/product
 
 ### Servo and driver headers
 
-These details are from [Google's guide to the HAT](https://aiyprojects.withgoogle.com/voice-v1/). Only servo headers 2
-and 4 have been tried here.
+These details are from [Google's guide to the HAT](https://aiyprojects.withgoogle.com/voice-v1/). We have only tried
+servo headers 2 and 4.
 
 | | Servo headers | Driver headers |
 |---|---|---|
@@ -133,12 +133,12 @@ PWM is a stream of pulses. Their length sets a servo's angle or an LED's brightn
 | You want | Use |
 |---|---|
 | One or two servos | Hardware PWM on GPIO 12 and 13 |
-| Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals. This is untried |
+| Three or more servos | An I2C servo board, such as a PCA9685. It makes its own signals. We haven't tried one |
 
 **Don't use software PWM for a servo.** The Pi's processor times those pulses, so they are uneven.
 gpiozero's `Servo` and `AngularServo` work that way here.
 
-These were tried on 25 December 2026, with a Pi 3 and two small servos:
+We tried these on 25 December 2026, with a Pi 3 and two small servos:
 
 | Signal | Servos | Result |
 |---|---|---|
@@ -146,13 +146,13 @@ These were tried on 25 December 2026, with a Pi 3 and two small servos:
 | Software PWM | Both, holding still | Both twitched, and the Pi logged low voltage twice |
 | Hardware PWM | One at a time, holding still | Neither twitched |
 | Hardware PWM | Both, at speeds up to their fastest | No low voltage |
-| Hardware PWM | Both, while Piper spoke | No low voltage, but Piper was already loaded |
+| Hardware PWM | Both, while Piper spoke | No low voltage, but the program had already loaded Piper |
 
 - **The software test used `lgpio`,** not gpiozero.
-- **Nothing was attached** but the servos' own horns.
-- **Printed antennas** were added on 26 December. "Wiggle your ears" worked.
+- **The servos moved** nothing but their own horns.
+- **We added printed antennas** on 26 December. "Wiggle your ears" worked.
   [The check](#check-the-ears) saw no low voltage, with one ear or both.
-- **This is untested:** moving while it turns speech into text.
+- **We haven't tested** moving while it turns speech into text.
 
 The Pi has two channels. Each can use one of two pins:
 
@@ -204,13 +204,13 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 | Middle | 1.5 ms | 1.5 ms |
 | About a quarter turn forward | 0.6 ms | 2.4 ms |
 
-- **It needs a Pi with 1 GB of memory or more.** On a smaller one, the AI service isn't told about ears.
+- **It needs a Pi with 1 GB of memory or more.** On a smaller one, the Pi doesn't tell the AI service about ears.
 - **The servos face opposite ways.** If yours don't, change `DIRECTIONS`.
 - **Each ear goes half as far** as those limits. `WIGGLE` has where they go, and `QUARTER_S` how fast.
 - **The signal is only on while they move.** So they are quiet the rest of the time.
 - **They wait for the reply to end.** Moving them while Piper got ready pulled the voltage too low.
   That happened in two of three requests, on a Pi 3.
-  See [how that was tested](#check-the-power-while-it-speaks).
+  See [how we tested that](#check-the-power-while-it-speaks).
 - **It can't tell if servos are connected.** Without hardware PWM or enough memory, it says "My ears can't move."
 
 ### Check the ears
@@ -264,7 +264,7 @@ So test your power supply with real requests too:
 - **"Undervoltage detected!"** means that it was. Use a better supply, or a second one for the servos.
 - **To see what caused it,** compare the times with `journalctl -u voice`.
 
-This is how the ears' timing was chosen, on 25 December 2026. It was a Pi 3, with no antennas on:
+This is how we chose the ears' timing, on 25 December 2026. We used a Pi 3, with no antennas on:
 
 | Test | When the ears moved | Low voltage |
 |---|---|---|
@@ -275,13 +275,13 @@ This is how the ears' timing was chosen, on 25 December 2026. It was a Pi 3, wit
 | Three real requests | After the reply | None |
 
 - **The first, second and fourth tests** were short scripts. They read `vcgencmd get_throttled` more than 10 times a second.
-- **The real requests** were checked in the system's log, as above.
+- **For the real requests,** we checked the system's log, as above.
 - **Only real requests showed the problem.** The scripts had already loaded Piper.
-- **The real requests with antennas on** worked, but their log was not checked.
+- **The real requests with antennas on** worked, but we didn't check their log.
 
 ### NeoPixels
 
-This has not been tried here. NeoPixels need exact timing, which the Pi can make in three ways:
+We haven't tried this. NeoPixels need exact timing, which the Pi can make in three ways:
 
 | Way | GPIO | Conflicts with |
 |---|---|---|
@@ -314,7 +314,7 @@ This has not been tried here. NeoPixels need exact timing, which the Pi can make
 | For | Setting | `/boot/firmware/config.txt` |
 |---|---|---|
 | Digital input and output | None | |
-| PWM with gpiozero | None: it is done in software | |
+| PWM with gpiozero | None: software does it | |
 | Hardware PWM | `scripts/setup-pi.sh` [sets it up](#servos-and-hardware-pwm), with 1 GB of memory or more | `dtoverlay=pwm-2chan,…` |
 | I2C | `sudo raspi-config nonint do_i2c 0` | `dtparam=i2c_arm=on` |
 | SPI | `sudo raspi-config nonint do_spi 0` | `dtparam=spi=on` |

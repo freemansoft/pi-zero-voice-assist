@@ -21,7 +21,7 @@ flowchart TB
     tool["The Pi uses the tool,<br/>such as the light"]
     enough{"Can the Pi speak<br/>the result as it is?"}
     write["Ask the AI service again,<br/>with the result"]
-    reply(["The reply is spoken"])
+    reply(["The Pi speaks the reply"])
     you --> pi
     pi -->|"yes"| reply
     pi -->|"no"| ai
@@ -34,7 +34,7 @@ flowchart TB
     write --> needs
 ```
 
-Some results can be spoken as they are, such as "The light is on". Others need a second
+The Pi can speak some results as they are, such as "The light is on". Others need a second
 request. For example, you say "Look up how tall the Eiffel Tower is":
 
 1. **First request:** the AI service asks for the Wikipedia article.
@@ -64,7 +64,7 @@ one:
 ssh -t zap@sparky "sudo bash voice/install-service.sh --destination openai"
 ```
 
-**Add any other options you use,** because they are not kept.
+**Add any other options you use,** because the script doesn't keep them.
 
 ## Skip the Pi
 
@@ -119,6 +119,6 @@ down what you say:
 
    Or go back to what you had with `sudo systemctl start voice`, on the Pi.
 
-Every destination but `echo` uses the tools. A new one is given them, as `_tools` above.
+Every destination but `echo` uses the tools. A new one gets them too, as `_tools` above.
 To use them with another kind of AI service, copy how `voice/gemini.py` works with
 `voice/assistant.py`. The top of `assistant.py` says what a service needs.

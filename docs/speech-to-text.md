@@ -24,14 +24,14 @@ unless you choose another model with `--stt`. This page compares the models, and
 
 - **The test,** on 23 December 2026, was 25 requests in 8 computer voices. They were as
   quiet as the HAT hears people.
-- **One wrong word** counts as a miss. Many of the rest are still understood.
+- **One wrong word** counts as a miss. The assistant still understands many of the rest.
 - **`base`** needs about 40 MB more [memory](../README.md#memory).
 - **`tiny`** sometimes gets stuck and repeats itself. [`base` can too](#when-whisper-gets-stuck).
-- **A hint** of words to expect is not used. It made `tiny` worse, and barely helped `base`.
+- **We don't give Whisper a hint** of words to expect. That made `tiny` worse, and barely helped `base`.
 
 ### A phrase that it mishears
 
-`base` often mishears "Wiggle your ears", such as "whether your ears". These settings were tried on 25
+`base` often mishears "Wiggle your ears", such as "whether your ears". We tried these settings on 25
 December 2026. One person said it 5 times to a Zero 2 W:
 
 | Setting | Fully right | Time |
@@ -65,7 +65,7 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 - **The rest** is the same test as above, plus 64 longer recordings.
 - **With a real voice, it did worse.** One person made 10 requests on a Pi 3. It got 4 right and
   3 wrong, and heard no words in 3. Whisper is the better choice so far.
-- **Moonshine tiny** was tried too. It took 0.9 s, but only got 66% right near and 53% far.
+- **We tried Moonshine tiny** too. It took 0.9 s, but only got 66% right near and 53% far.
 - **The code** is in `voice/moonshine.py`. It uses sherpa-onnx.
 
 ## From recording to window
@@ -105,12 +105,12 @@ flowchart TB
 | You | Starts | Ends |
 |---|---|---|
 | Say the wake phrase, pause, then ask | About 0.3 s before your request | After 2 s of quiet |
-| Say the wake phrase and ask in one breath | With the phrase, which is then removed from the text | After 2 s of quiet |
+| Say the wake phrase and ask in one breath | With the phrase, which the assistant then removes from the text | After 2 s of quiet |
 | Tap the button (under 1 s) | About 0.3 s before you speak, or at the press if you speak straight away | After 2 s of quiet |
 | Answer its [question](../README.md#when-it-asks-you-something) | About 0.3 s before you speak | After 2 s of quiet |
 | Hold the button (1 s or more) | When you press | About 0.2 s after you let go |
-| Say nothing after the phrase, a tap or its question | | After 4 s, and Whisper is not used |
-| Tap the button while it listens | | At once, and Whisper is not used |
+| Say nothing after the phrase, a tap or its question | | After 4 s, without using Whisper |
+| Tap the button while it listens | | At once, without using Whisper |
 
 Every recording stops at 10 seconds, even if you are still talking.
 
@@ -133,12 +133,12 @@ flowchart TB
 ```
 
 - **It doesn't cut you off.** The assistant still waits for the full 2 s of quiet.
-- **It hears the same words.** The text is only used if the recording is exactly the same.
-- **A pause means starting again.** An early start can't be stopped. The next one begins when it ends,
+- **It hears the same words.** It only uses the text if the recording is exactly the same.
+- **A pause means starting again.** The assistant can't stop an early start. The next one begins when it ends,
   if you are still quiet.
 - **Holding the button** has no wait, so nothing starts early.
 
-These were measured on 25 December 2026, with Whisper `base` and a real voice. They are for
+We measured these on 25 December 2026, with Whisper `base` and a real voice. They are for
 requests of up to 2.4 s, such as "What time is it?":
 
 | | Zero 2 W | Pi 3 |
@@ -158,7 +158,7 @@ The [log](../README.md#now-that-it-is-a-service) shows how well it works:
 |---|---|
 | "Early start: transcribed in 3.7 s" | How long the early text took |
 | "Early start: transcribed", twice | You paused, and it started again before the wait was over |
-| "Early start: not used" | You said more, so it was done again after the wait |
+| "Early start: not used" | You said more, so it started again after the wait |
 | "Whisper got stuck, so trying again" | It [repeated itself](#when-whisper-gets-stuck) |
 | "Carried on after a pause of 0.8 s" | How long you paused during a request |
 
@@ -184,13 +184,13 @@ repeats itself more in a smaller one.
 Whisper can repeat one letter or word, such as "W W W W". The same recording does that every time. So the
 program does this:
 
-- **It limits the length** of the text, to suit the recording. Then less time is wasted.
+- **It limits the length** of the text to suit the recording, which wastes less time.
 - **It tries once more,** with 0.3 s of silence at the start.
-- **If that gets stuck too,** it counts as hearing nothing. The AI service isn't asked.
+- **If that gets stuck too,** it counts as hearing nothing, and the Pi doesn't ask the AI service.
 
 It takes many repeats to count, so "Stop, stop, stop" still works.
 
-This was tried on a Pi 3, on 26 December 2026. There were 40 recordings of a real voice, from 8 feet away:
+We tried this on a Pi 3, on 26 December 2026. We used 40 recordings of a real voice, from 8 feet away:
 
 | Recordings | Before | Now |
 |---|---|---|
@@ -203,7 +203,7 @@ Deploy and restart after a change. Times are in seconds.
 
 | Setting | Now | Where | Does |
 |---|---|---|---|
-| `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if you are cut off |
+| `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if it cuts you off |
 | `EARLY` | 0.72 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
 | `WAIT_FOR_SPEECH` | 4 | `voice/listening.py` | How long it waits for you to start |
 | `MAX_ANSWERS` | 2 | `voice/voice_loop.py` | How many times in a row it listens after its own questions |

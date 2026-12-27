@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "voice"))
 from tools import DECLARATIONS  # noqa: E402
 
-MAX_WORDS = 15  # in a sentence
+MAX_WORDS = 20  # in a sentence
 README = ROOT / "README.md"
 PAGES = [README, ROOT / "CLAUDE.md", ROOT / "case" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 

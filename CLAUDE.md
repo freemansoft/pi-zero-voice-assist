@@ -16,15 +16,17 @@ An integration's page has these sections, where they apply:
 - How it works, with a diagram
 - Where the code is
 - If something goes wrong
-- How to set it up. This goes last, because it is only used once
+- How to set it up. This goes last, because people only use it once
 
 ### Sentences
 
 These apply to every page, and to the text in tables:
 
-- **At most 15 words** in a sentence.
-- **At most 3 clauses** in a sentence.
-- **Only state measured** timings and results. Say what is untested.
+- **At most 20 words** in a sentence.
+- **At most 3 clauses** in a sentence, so that a longer one doesn't run on.
+- **Active voice.** Write "The Pi sends the text", not "The text is sent". Say "we" for tests that we made.
+  Headings, and states such as "is connected", can stay as they are.
+- **Only state measured** timings and results. Say what we haven't tested.
 - **No machine names,** such as sparky. Write "the assistant" or "the Pi". Commands and examples
   of hostnames can have them.
 
@@ -47,7 +49,7 @@ They need no Pi. `tests/test_docs.py` fails if:
 - An integration has no page.
 - The README lacks a tool or an option.
 - A description has a machine name, outside quotes and code.
-- A sentence has more than 15 words. It can't count clauses, so check those yourself.
+- A sentence has more than 20 words. It can't count clauses or find the passive voice, so check those yourself.
 
 ## Code
 

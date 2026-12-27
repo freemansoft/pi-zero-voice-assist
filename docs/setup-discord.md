@@ -24,16 +24,16 @@ The assistant can post to-dos, notes and messages to a Discord channel. It can r
 | "Read the last ten posts" | The latest ten of any kind |
 | "What are the last three to-dos from sparky2?" | The latest three `todo:` posts from [that device](#more-than-one-device) |
 
-- **Newest first.** You get three unless you say how many, and ten at most. A long answer
-  is cut short.
+- **Newest first.** You get three unless you say how many, and ten at most. The assistant
+  cuts a long answer short.
 - **To finish an item,** react to it with ✅ in Discord, or delete it. The assistant then skips it.
-  It also skips posts that are crossed out with `~~`.
+  It also skips posts that you cross out with `~~`.
 - **What you or a bot write** in the channel counts too. Without a tag, it is a message.
 - **It looks back** through the latest 500 posts.
-- **Nothing is saved.** The assistant asks Discord each time, so this needs the network.
+- **The Pi doesn't save the posts.** The assistant asks Discord each time, so this needs the network.
 - **No AI service gets the posts.** One may have to work out your wording. Then it only
   learns that you want to hear them.
-- **The log on the Pi** includes what was read out, until the Pi reboots.
+- **The log on the Pi** includes what the assistant read out, until the Pi reboots.
 
 ## More than one device
 
@@ -112,13 +112,13 @@ minutes, in the same order. A restart doesn't lose them.
 
 ### Posting
 
-Each item is saved on the Pi before it is sent. The oldest goes first, so the order is kept.
+The Pi saves each item before sending it. The oldest goes first, so they stay in order.
 
 ```mermaid
 flowchart TB
     ask(["post_item, or set_reminder<br/>with no time"])
     check{"Webhook URL saved?<br/>discord_webhook.py"}
-    none(["Nothing is saved"])
+    none(["The Pi saves nothing"])
     save["Save the item<br/>waiting-discord"]
     send["Send the oldest item<br/>outbox.py"]
     discord["Discord webhook"]
@@ -145,12 +145,12 @@ flowchart TB
 - **The shaded box** is the only part outside the Pi.
 - **After a post,** the next item goes 1 second later.
 - **Only HTTP 400 drops an item.** Any other failure keeps it, such as a deleted webhook.
-- **At most 200 items wait.** After that, new ones are not saved.
+- **At most 200 items wait.** After that, the Pi doesn't save new ones.
 - **At start,** the service sends what is still waiting.
 
 ### Reading
 
-The webhook URL tells the reader which channel to read. The bot's token is not sent for that.
+The webhook URL tells the reader which channel to read. That step doesn't send the bot's token.
 
 ```mermaid
 sequenceDiagram
@@ -168,13 +168,13 @@ sequenceDiagram
         Note over Reader: Keep the todo posts,<br/>from the sender if named.<br/>Skip the ones marked done
     end
     Reader-->>Tools: 3 posts
-    Note over Tools: Nothing is saved
+    Note over Tools: Saves nothing
     Tools->>You: The Pi speaks them
 ```
 
 - **`local.py` or the AI model** chooses the tool, as for any request.
-- **If the model chose it,** it is only told "Read aloud to the user."
-- **The model is not asked again,** so it can't add to the answer.
+- **If the model chose it,** the Pi only tells it "Read aloud to the user."
+- **The Pi doesn't ask the model again,** so it can't add to the answer.
 
 ## Where the code is
 
@@ -195,7 +195,7 @@ place of `Discord()` in `voice/tools.py`. The outbox does the rest.
 | Problem | Do this |
 |---|---|
 | "That is not a Discord webhook URL" | Copy it again. It starts with `https://discord.com/api/webhooks/` |
-| "Discord answered 404" or "401" | The webhook was deleted, or part of the URL is missing. Copy it again, or make a new one |
+| "Discord answered 404" or "401" | The webhook is gone, or part of the URL is missing. Copy it again, or make a new one |
 | The assistant says that Discord isn't set up | Run `scripts/setup-discord.sh` |
 | The assistant says that it will post later | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
 | "It needs a bot" | Do [step 5](#5-let-the-pi-read-the-channel) |

@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md)
 
-These five requests show what costs time. The times shown were measured once, so expect small differences from
-[the README's timings](../README.md#how-long-answers-take). Tokyo and France were timed with Whisper `tiny`.
+These five requests show what costs time. We measured each time once, so expect small differences from
+[the README's timings](../README.md#how-long-answers-take). We timed Tokyo and France with Whisper `tiny`.
 `base` is normal now, and takes about 1 second longer. The examples use Gemini. An [OpenAI-style service](openai.md) takes
 the same steps, in its own format.
 
@@ -25,7 +25,7 @@ sequenceDiagram
     Note over Voice: 2 s of quiet: you have finished
     Whisper-->>Voice: text (about 3.7 s after the WAV)
     Voice->>Local: text
-    Note over Local: Matches a phrase in commands.py:<br/>Gemini is not asked
+    Note over Local: Matches a phrase in commands.py:<br/>no need to ask Gemini
     Local->>Tools: call("get_date_time", {"wanted": "date"})
     Tools-->>Local: "Today is Wednesday, December 23."
     Local-->>Voice: the sentence
@@ -66,7 +66,7 @@ sequenceDiagram
     Tools->>Tools: whole_number(3, 1 to 10)
     Tools->>LED: Light.flash(3): off, then blink 3 times
     Tools-->>Gem: "I flashed the light 3 times."
-    Note over Gem,API: This sentence can be spoken as it is,<br/>so no second request is needed
+    Note over Gem,API: The Pi can speak this as it is,<br/>so it needs no second request
     Gem-->>Voice: "I flashed the light 3 times."
     Voice->>LED: on (speaking)
     Voice->>You: speech.py speaks the reply
@@ -75,7 +75,7 @@ sequenceDiagram
 
 If you hold the button instead, Whisper starts when you let go.
 
-This is sent to Gemini, shortened. The key travels in the `x-goog-api-key` header:
+The Pi sends this to Gemini, shortened here. The key travels in the `x-goog-api-key` header:
 
 ```json
 {"systemInstruction": {"parts": [{"text": "You are Sparky, a voice assistant..."}]},
@@ -106,7 +106,7 @@ A second request follows straight away in three cases:
 - You asked for more than one thing.
 
 Reading your Discord posts never causes a second request. The Pi speaks them, and
-[Gemini is not told what they say](setup-discord.md#reading).
+[doesn't tell Gemini what they say](setup-discord.md#reading).
 
 ### How Gemini chooses a tool and its values
 
@@ -151,7 +151,7 @@ sequenceDiagram
     Gem->>API: 2nd trip: the same, plus the call and its result
     API-->>Gem: "It's 11:32 PM in Tokyo." (2.0 s for both trips)
     Gem-->>Voice: the sentence
-    Voice->>You: The reply is spoken (after 1.3 s)
+    Voice->>You: Speaks the reply (after 1.3 s)
 ```
 
 ## Two requests in one: "Turn the light off, and tell me the capital of France"
@@ -178,7 +178,7 @@ sequenceDiagram
     API-->>Gem: "The capital of France is Paris." (2.7 s for both trips)
     Gem-->>Voice: the sentence
     Voice->>LED: off, as the reply starts
-    Voice->>You: The reply is spoken (after 1.2 s)
+    Voice->>You: Speaks the reply (after 1.2 s)
 ```
 
 [Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.
@@ -217,7 +217,7 @@ sequenceDiagram
     Note over Voice: Wait for the wake phrase or a tap
 ```
 
-- **The Pi tries first,** as with any request. So "Never mind" also ends it, and nothing is sent.
+- **The Pi tries first,** as with any request. So "Never mind" also ends it, and the Pi sends nothing.
 - **After two answers in a row,** it can still ask something. But it waits for the wake phrase or a tap.
   `MAX_ANSWERS` in `voice/voice_loop.py` sets this.
 - **Timers and reminders wait** until this is over, then speak.

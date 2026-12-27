@@ -19,7 +19,7 @@ only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs
 |---|---|
 | On | Listening, or speaking. A tap stops it |
 | Slow blinks | Working, on the Pi |
-| Quick blinks | **Waiting for the AI service**, so the text of your request has been sent |
+| Quick blinks | **Waiting for the AI service**, so the Pi has sent the text of your request |
 | Off, or as you last asked | Idle |
 
 **If it asks you something, just answer.** You don't need the wake phrase. See
@@ -99,16 +99,16 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to the AI service** |
 
-- **Your voice** is never sent, only text.
+- **Your voice** never leaves the Pi, only text.
 - **The text goes to one AI service,** the one that you [chose](docs/destinations.md).
-- **The microphone** is always on for the wake phrase. That audio is never saved.
+- **The microphone** is always on for the wake phrase, but the Pi never saves that audio.
 - **After it asks you something,** it treats what it hears next as your answer.
 - **The log** stays on the Pi. It includes the text of your requests.
 - **With Gemini,** Google may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
 - **Follow-ups** work too, such as "And tomorrow?" after the weather.
 - **The AI service doesn't know** about requests that the Pi handled. If it can't use your answer
-  to its own question, that question is sent too.
+  to its own question, it sends that question too.
 - **If the Pi can't do one,** such as an unknown place, it asks the service.
 
 ### Local-only mode
@@ -132,7 +132,7 @@ Use this to tell a mishearing from a poor answer:
 | Ask | What happens |
 |---|---|
 | "What did you hear?" or "What did I last say?" | It says your last request back, and what handled it |
-| "Say that again" or "What did you say?" | It repeats its last answer. Nothing is done again |
+| "Say that again" or "What did you say?" | It repeats its last answer, without doing anything again |
 | "Do it again" | It repeats the last action, such as flashing the light |
 
 It only remembers the last request, and forgets it at a restart. The
@@ -159,11 +159,11 @@ and the assistant says nothing. "Forget it" and "Stop" work too.
 - **It works halfway through:** "Set a timer for, never mind." There has to be a short pause.
 - **It doesn't undo anything.** To stop a timer, say "Cancel my timers".
 - **Saying nothing** works too. The assistant gives up after 4 seconds.
-- **A tap of the button** cancels at any time. While the assistant listens, nothing you said is used.
+- **A tap of the button** cancels at any time. If the assistant is still listening, it ignores what you said.
 - **Once the assistant is thinking or speaking,** it can't hear you, so tap the button. It may already
   have done what you asked.
-- **A reminder** that you cut off in its first moments is said once more.
-- **This is handled on the Pi,** so it doesn't work with `--no-local`. The button still does.
+- **If you cut off a reminder** in its first moments, the assistant says it once more.
+- **The Pi handles this itself,** so it doesn't work with `--no-local`. The button still does.
 
 ### Ask about its setup
 
@@ -202,7 +202,7 @@ Use [`--no-local`](docs/destinations.md#skip-the-pi) to send everything to the A
 
 ### Answering a request
 
-Everything is on the Pi except the three shaded boxes. The Mac is not needed, unless your AI
+Everything is on the Pi except the three shaded boxes. You don't need the Mac, unless your AI
 model runs on it.
 
 ```mermaid
@@ -242,8 +242,8 @@ The diagram leaves out a few things:
 
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
   [Moonshine](docs/speech-to-text.md#moonshine) runs inside it instead.
-- **Some results** go back to the AI service to be put into words.
-- **Discord** is only used if you [set it up](docs/setup-discord.md). It has
+- **Some results** go back to the AI service, which puts them into words.
+- **Discord** only plays a part if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
 
 [How requests are answered](docs/how-requests-are-answered.md) follows five requests step
@@ -251,7 +251,7 @@ by step.
 
 ### Building and deploying
 
-The Mac is only needed to edit, build and deploy.
+You only need the Mac to edit, build and deploy.
 
 ```mermaid
 flowchart TB
@@ -399,7 +399,7 @@ It asks which AI service to use: Gemini, an [OpenAI-style one](docs/openai.md), 
 the question, add `--destination`, such as `--destination gemini`.
 
 Run it again to change the [options](#options), such as `--wake-phrase nabu --tts rhvoice`.
-**Other options are not kept,** so give all the ones you want. It shows the old and new ones.
+**It doesn't keep your other options,** so give all the ones you want. It shows the old and new ones.
 
 It restarts itself after a crash. It gives up after 5 failed starts in 5 minutes.
 
@@ -455,10 +455,10 @@ ssh -t zap@sparky "sudo systemctl start voice"
 | `alexa` | "Alexa" | 42; Amazon devices nearby will answer too |
 
 The clips are computer voices, made as quiet as the HAT hears people. A person tried
-"Hey Jarvis" from up to across the room. It heard 14 of 15 tries. "Okay Nabu" is in use too, but its misses
-weren't counted.
+"Hey Jarvis" from up to across the room. It heard 14 of 15 tries. We use "Okay Nabu" too, but
+didn't count its misses.
 
-**Say "Okay NAH-boo",** not "Hey Nabu", which is heard far less. "OK Jarvis" used to wake `nabu`
+**Say "Okay NAH-boo",** not "Hey Nabu", which it hears far less. "OK Jarvis" used to wake `nabu`
 too, so it is stricter since that test. It still hears as many normal clips. It heard 18 of 22
 very quiet ones, down from 20.
 
@@ -512,7 +512,7 @@ The program looks at the memory that Linux reports, and chooses:
 ### On the Pi Zero 2 W, with 512 MB
 
 Linux reports 415 MB. Its swap is compressed memory, not space on the card, so it adds
-little. These were measured, except the first:
+little. We measured these, except the first:
 
 | Part | Memory |
 |---|---|
@@ -527,12 +527,12 @@ little. These were measured, except the first:
 |---|---|
 | `base` and RHVoice | **Yes.** An estimated 340 MB at the worst moment |
 | `tiny` and Piper | **Just.** See [Fitting Piper into memory](docs/text-to-speech.md#fitting-piper-into-memory) |
-| `base` and Piper | **Not advised,** and not measured. Expect slow replies |
+| `base` and Piper | **We don't advise it,** and haven't measured it. Expect slow replies |
 
 ### With 1 GB
 
 This covers a 1 GB Raspberry Pi, or another board with 1 GB. **`base` and Piper work well on
-a Pi 3 Model B.** These were measured on it, on 24 December 2026:
+a Pi 3 Model B.** We measured these on one, on 24 December 2026:
 
 | On a Pi 3 | Measured |
 |---|---|
@@ -559,14 +559,14 @@ The rest are estimates from the Zero 2 W:
 
 ### On another board, or without the Voice HAT
 
-This is untried. These parts assume a Pi and the HAT:
+We haven't tried this. These parts assume a Pi and the HAT:
 
 | What | Where | Change |
 |---|---|---|
 | HAT | `scripts/setup-pi.sh` | Run it with `--packages-only`. Otherwise it turns off the Pi's own sound |
 | Sound device | `AUDIO_DEVICE` in `voice/listening.py` | Use the name from `arecord -L`, and keep `plughw:`. It serves the microphone and speaker. Two devices need a change to `voice/speech.py` |
 | Microphone level | `GAIN` in `voice/wake.py` | Lower it from 20 for a louder microphone |
-| Button and light | `BUTTON_PIN` and `LED_PIN` in `voice/voice_loop.py` | Both are needed to start. Only a Pi can use gpiozero. Other boards need new code in `main()` and `Light` |
+| Button and light | `BUTTON_PIN` and `LED_PIN` in `voice/voice_loop.py` | The program needs both to start. Only a Pi can use gpiozero. Other boards need new code in `main()` and `Light` |
 | Processor | `scripts/build-whisper.sh` | The build runs on any 64-bit Pi. For Intel or AMD, change `--platform` and remove the ARM settings. Change `PLATFORMS` in `scripts/install-packages.sh` too |
 | System | `scripts/build-whisper.sh`, `scripts/install-packages.sh` | They assume 64-bit Debian trixie and Python 3.13 |
 | RHVoice | `scripts/setup-pi.sh` | It needs Debian's "non-free" packages, which Raspberry Pi OS turns on |
@@ -577,7 +577,7 @@ This is untried. These parts assume a Pi and the HAT:
 ## How long answers take
 
 These run from the end of the recording to the first sound of the reply. Noticing that you
-have stopped adds 2 seconds. They were measured on 23 December 2026.
+have stopped adds 2 seconds. We measured them on 23 December 2026.
 
 **Three things have changed since:**
 
@@ -597,18 +597,18 @@ have stopped adds 2 seconds. They were measured on 23 December 2026.
 | Turn the light off, and tell me the capital of France. | 3.0 s | 2.7 s | 1.2 s | **6.9 s** | 1.3 s | 7.0 s | 2 | `set_led` | 2 |
 | What is the status of this device? | 2.8 s | 1.9 s | 1.5 s | **6.3 s** | 3.6 s | 8.4 s | 1 | `get_device_status` | 1 |
 
-- **Each question** was timed once, with `gemini-3.5-flash-lite`, a computer voice and Piper.
+- **We timed each question** once, with `gemini-3.5-flash-lite`, a computer voice and Piper.
   Expect a second or two either way.
-- **RHVoice** was timed later, on similar replies. Its totals are worked out from that.
+- **We timed RHVoice** later, on similar replies, and worked out its totals from that.
 - **Backups** are extra models asked at the same time, not extra round trips.
 
 What keeps it quick:
 
 - **Transcribing starts early,** while the assistant waits to be sure that you have finished.
 - **No round trip** for simple requests, and one for most others.
-- **Another model** is asked when one is busy. With Gemini, that also happens when one is slow.
-- **Speech starts early,** because long first sentences are split at a comma. With Piper, the first phrase is [split again](docs/text-to-speech.md#2-it-makes-long-sentences-in-pieces).
-- **Piper works ahead,** making the next phrase while one plays. Long phrases are split so that
+- **It asks another model** when one is busy. With Gemini, it also does that when one is slow.
+- **Speech starts early,** because the program splits a long first sentence at a comma. With Piper, it [splits the first phrase again](docs/text-to-speech.md#2-it-makes-long-sentences-in-pieces).
+- **Piper works ahead,** making the next phrase while one plays. The program splits long phrases so that
   it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech. [Gaps](docs/text-to-speech.md#gaps-in-the-speech) still happen.
 - **Piper** warms up while the AI service thinks, because Whisper pushes it out of memory.
 
@@ -668,7 +668,7 @@ in `voice/tools.py`. For example, to roll dice:
 
 To skip the AI service, [add ways of asking](#add-a-way-of-asking) too.
 
-**Check the values you are given.** The model can get them wrong. `whole_number()` refuses
+**Check the values that the model gives you.** It can get them wrong. `whole_number()` refuses
 anything but 1 to 5 here.
 
 **What you return decides who words the reply:**
@@ -702,7 +702,7 @@ On the Pi, [stop the service](#now-that-it-is-a-service) first.
   from the room's level and your voice.
 - **The HAT has no volume control.** It only runs at 48 kHz, 32-bit stereo. The `plughw`
   device converts for us.
-- **IPv6 may not work** on your network, even if it is advertised. So connections try IPv4
+- **IPv6 may not work** on your network, even if your router advertises it. So connections try IPv4
   first, for 3 seconds. The scripts download on the Mac for the same reason.
 
 ## License
