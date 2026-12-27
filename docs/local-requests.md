@@ -174,11 +174,14 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| Look up Ada Lovelace | `{look_up} [{facts}] <topic> [(on / in / from) {wikipedia}]` |
+| Ask Wikipedia about Ada Lovelace | `ask {wikipedia} (about / for) [{facts}] <topic>` |
+| That's Wikipedia about Ada Lovelace | `that's {wikipedia} about [{facts}] <topic>` |
 | Search Wikipedia for Ada Lovelace | `(search / check) {wikipedia} for [{facts}] <topic>` |
 | Look on Wikipedia for Ada Lovelace | `(look / search) (on / in) {wikipedia} for [{facts}] <topic>` |
 | Look for Ada Lovelace on Wikipedia | `(look / search) for [{facts}] <topic> (on / in) {wikipedia}` |
 | Find Ada Lovelace on Wikipedia | `(find / get / get me / find me) [{facts}] <topic> (on / in / from) {wikipedia}` |
+| Ask Wikipedia who is Ada Lovelace | `ask {wikipedia} (who / what) (is / was / are / were) <topic>` |
+| Ask Wikipedia who Ada Lovelace is | `ask {wikipedia} (who / what) <topic> (is / was / are / were)` |
 | What does Wikipedia say about Ada Lovelace? | `what does {wikipedia} (say / know) about <topic>` |
 | Tell me about Ada Lovelace from Wikipedia | `tell me about <topic> (from / on / in / according to / using) {wikipedia}` |
 | Who is Ada Lovelace according to Wikipedia? | `(who / what) (is / was / are / were) <topic> according to {wikipedia}` |
@@ -315,7 +318,6 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | `{latest}` | `(last / latest / newest / recent / most recent)` |
 | `{by}` | `[(from / by / posted by / sent by) <sender>]` |
 | `{dismiss}` | `(never mind / nevermind / cancel (that / this / it / that request / my request) / forget (it / that / about it) / ignore that / scratch that)` |
-| `{look_up}` | `(look up / lookup / look-up)` |
 | `{facts}` | `([some / the / any / more] (information / info / facts / details / article / page / entry) (about / on / for / of) / about)` |
 | `{wikipedia}` | `(wikipedia / wiki pedia / wikipedia's)` |
 | `{service}` | `(gemini / google / groq / grok / grock)` |

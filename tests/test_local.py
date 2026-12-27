@@ -165,14 +165,17 @@ LOCAL = {
     "Note that the light is on and it's late.": post("note", "the light is on and it's late"),
     "Post dinner is ready to Discord.": post("message", "dinner is ready"), "Tell Discord that I'm home.": post("message", "I'm home"),
     "Send a message to Discord saying hello.": post("message", "hello"),
-    "Hey Jarvis, lookup information about Tokyo.": look_up("Tokyo"), "Look up some facts about the Moon.": look_up("the Moon"),
-    "Look up info on black holes on Wikipedia": look_up("black holes"), "Look up the article about Mars": look_up("Mars"),
-    "Look up about Tokyo.": look_up("Tokyo"), "Find information about Tokyo on Wikipedia.": look_up("Tokyo"),
-    "Tell me about Tokyo from Wikipedia.": look_up("Tokyo"), "Look up the Information Age": look_up("the Information Age"),
-    "Look up Ada Lovelace.": look_up("Ada Lovelace"), "Look up, Mercury.": look_up("Mercury"), "Look-up rock and roll": look_up("rock and roll"),
-    "Can you look up the Eiffel Tower on Wikipedia, please?": look_up("the Eiffel Tower"),
+    "Hey Jarvis, ask Wikipedia for information about Tokyo.": look_up("Tokyo"), "Ask Wikipedia for some facts about the Moon.": look_up("the Moon"),
+    "Ask Wikipedia for info on black holes": look_up("black holes"), "Ask Wikipedia for the article about Mars": look_up("Mars"),
+    "Find information about Tokyo on Wikipedia.": look_up("Tokyo"),
+    "Tell me about Tokyo from Wikipedia.": look_up("Tokyo"), "Ask Wikipedia about the Information Age": look_up("the Information Age"),
+    "Ask Wikipedia about Mercury.": look_up("Mercury"), "Ask Wikipedia about rock and roll": look_up("rock and roll"),
+    "Can you ask Wikipedia about the Eiffel Tower, please?": look_up("the Eiffel Tower"),
     "Search Wikipedia for Dr. King.": look_up("Dr. King"), "What does Wikipedia say about black holes?": look_up("black holes"),
     "Who was Ada Lovelace according to Wikipedia?": look_up("Ada Lovelace"),
+    "Ask Wikipedia about Ada Lovelace.": look_up("Ada Lovelace"),
+    "That's Wikipedia about Ada Lovelace.": look_up("Ada Lovelace"),  # heard on a Pi
+    "Ask Wikipedia who Ada Lovelace was.": look_up("Ada Lovelace"), "Can you ask Wikipedia what is a quasar?": look_up("a quasar"),
     "How do I look something up on Wikipedia?": HOW, "How can I look up stuff in Wikipedia?": HOW, "How do I use Wikipedia?": HOW,
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
 }
@@ -197,6 +200,8 @@ GEMINI = [
     "Read my to-dos from Friday.", "Read my last note from sparky2 about Paris.", "What did he just post?",
     "Remind me.", "Remind me to do that.", "Remind me what you said about Paris.", "Remind me to feed the cat before work.",
     "Remind me to stand up every 20 minutes.", "Remind me to call Sam later.",
+    "Look up Ada Lovelace.", "Look up Mars on Wikipedia.", "Ask Wikipedia.", "Ask Wikipedia how tall the Eiffel Tower is.", "Ask Wikipedia about the weather in Paris.",
+    "Ask Wikipedia who she is.", "Ask Wikipedia about me.", "Ask Wikipedia who they were.", "Ask Wikipedia about him.", "That's Wikipedia for you.", "That's Wikipedia.",
     "Look up information.", "Look up information about the weather in Tokyo.", "Tell me about Tokyo.", "Look up how tall the Eiffel Tower is.", "Look up the weather in Paris.", "Look it up.", "Look up.", "Look up at the sky.",
     "Look up something on Wikipedia.", "Who founded Wikipedia?", "How does Wikipedia work?", "What is Wikipedia?", "Who was Ada Lovelace?", "Look up my notes.",
     "What voice does Darth Vader have?", "Again.", "", "...",
@@ -227,7 +232,7 @@ class LocalTest(unittest.TestCase):
         """Look up a name with several meanings."""
         which = WhichOne("Mercury", ["Mercury planet", "Freddie Mercury"])
         with mock.patch.object(self.tools, "call", return_value=which):
-            self.assertEqual(self.ask("Look up Mercury."), which)
+            self.assertEqual(self.ask("Ask Wikipedia about Mercury."), which)
 
     def test_choosing_an_article(self):
         self.ask_which()
@@ -286,11 +291,13 @@ class LocalTest(unittest.TestCase):
         self.assertEqual(local.understand("Turn the light on and add tea to my list."), [ON, post("todo", "tea")])
 
     def test_a_topic_is_not_the_next_request(self):
-        self.assertEqual(local.understand("Look up Mars and turn the light on."), [look_up("Mars"), ON])
-        for text in ("Look up Ada Lovelace and tell me when she died.", "Look up cats on Wikipedia, then what is a dog?"):
+        self.assertEqual(local.understand("Ask Wikipedia about Mars and turn the light on."), [look_up("Mars"), ON])
+        self.assertEqual(local.understand("Ask Wikipedia about Mars and ask Wikipedia about Venus."), [look_up("Mars"), look_up("Venus")])
+        self.assertIsNone(local.understand("Ask Wikipedia about Mars and ask Alexa to turn off the lights."))
+        for text in ("Ask Wikipedia about Ada Lovelace and tell me when she died.", "Ask Wikipedia about cats, then what is a dog?"):
             self.assertIsNone(local.understand(text), text)
         for topic in ("salt and pepper", "Dr. King", "show and tell", "Stop and Shop", "Romeo and Juliet"):
-            self.assertEqual(local.understand(f"Look up {topic}."), [look_up(topic)])
+            self.assertEqual(local.understand(f"Ask Wikipedia about {topic}."), [look_up(topic)])
 
     def test_private_commands_are_explained_here(self):
         self.assertIn("goes to Google", self.ask("What commands stay private?"))

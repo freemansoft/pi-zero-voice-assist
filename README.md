@@ -65,7 +65,7 @@ A tool is one thing that the Pi can do. You don't need exact words. The AI servi
 | `get_setup` | Says which speech model, voice, AI models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
-| `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Look up Ada Lovelace" |
+| `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Ask Wikipedia about Ada Lovelace" |
 | `get_date_time` | Gets the date, time and weekday, here or in another place | `zone`: the time zone of another place | "What time is it?", "What time is it in Tokyo?" |
 | `post_item` | Posts a to-do, note or message to [Discord](#post-to-discord) | `kind`: todo, note or message<br>`text`: the item | "Add milk to my list" |
 | `read_items` | Reads the latest posts in the [Discord](#post-to-discord) channel aloud | `count`: 1 to 10, or none for 3<br>`kind`: todo, note, message, or none for all<br>`sender`: a device or person, or none for all | "What are my last three to-dos?" |
@@ -93,7 +93,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | What it heard | "What did you hear?", "Say that again" | Nothing |
 | [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Set my home to Portland, Maine" | The place, to Open-Meteo |
-| Wikipedia | "Look up Ada Lovelace" | The topic, to Wikipedia |
+| Wikipedia | "Ask Wikipedia about Ada Lovelace" | The topic, to Wikipedia |
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
 | Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |

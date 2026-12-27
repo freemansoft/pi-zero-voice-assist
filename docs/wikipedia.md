@@ -12,20 +12,20 @@ answer. The AI service only gets questions, and topics with no article that fits
 
 | Say | What happens |
 |---|---|
-| "Look up Ada Lovelace" | It reads the first sentence or two |
-| "Look up information about Tokyo" | The same |
+| "Ask Wikipedia about Ada Lovelace" | It reads the first sentence or two |
+| "Ask Wikipedia for information about Tokyo" | The same |
 | "What does Wikipedia say about black holes?" | The same |
-| "Look up Mercury" | It has several meanings, so the assistant names up to three and [asks which one](#choose-from-several-articles) |
-| "Look up Mercury planet" | It reads about the planet |
+| "Ask Wikipedia about Mercury" | It has several meanings, so the assistant names up to three and [asks which one](#choose-from-several-articles) |
+| "Ask Wikipedia about Mercury planet" | It reads about the planet |
 | "How do I look something up on Wikipedia?" | It explains how |
-| "Look up how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
+| "Ask Wikipedia how tall the Eiffel Tower is" | The AI service reads the article's introduction and answers |
 
 **A name is quickest,** because the Pi handles it alone.
 [This page has every wording](local-requests.md#wikipedia).
 
 ### Choose from several articles
 
-"Look up Mercury" gets "Which one: Mercury planet, Freddie Mercury, or Mercury element?" The light comes on, so
+"Ask Wikipedia about Mercury" gets "Which one: Mercury planet, Freddie Mercury, or Mercury element?" The light comes on, so
 just answer:
 
 | Say | What happens |
@@ -54,7 +54,7 @@ sequenceDiagram
     participant Wiki as wikipedia.py
     participant Web as Wikipedia
     participant Gem as AI service
-    You->>Local: "Look up Ada Lovelace"
+    You->>Local: "Ask Wikipedia about Ada Lovelace"
     Local->>Wiki: look_up("Ada Lovelace")
     Wiki->>Web: search for the topic
     Web-->>Wiki: up to 8 articles

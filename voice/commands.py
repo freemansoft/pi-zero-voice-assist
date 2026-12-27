@@ -23,10 +23,10 @@ STAYS_HERE = "Nothing goes to an A I service, so I can't do anything else."  # i
 SUMMARY = ("I handle simple requests for the light, volume, timers, time, date, my status and setup, and the weather by myself. "
            "I can also tell you what I heard, or say my last answer again. "
            "For the weather, only the place is sent, to a service called Open Meteo. "
-           "If you say look up, and then a topic, only the topic is sent, to Wikipedia. "
+           "If you say ask Wikipedia about, and then a topic, only the topic is sent, to Wikipedia. "
            "Notes and to-dos go to Discord, if you have set that up, and I can read them back. "
            + GOES_TO_GOOGLE)
-HOW_TO_LOOK_UP = ("Say look up, and then a name or topic. For example: look up Ada Lovelace. "
+HOW_TO_LOOK_UP = ("Say ask Wikipedia about, and then a name or topic. For example: ask Wikipedia about Ada Lovelace. "
                   "I'll read you the start of the Wikipedia article.")
 
 # Shorthand for wording that is used more than once.
@@ -46,7 +46,6 @@ WORDS = {
     "latest": "(last|latest|newest|recent|most recent)",
     "by": "[(from|by|posted by|sent by) {sender}]",
     "dismiss": "(never mind|nevermind|cancel (that|this|it|that request|my request)|forget (it|that|about it)|ignore that|scratch that)",
-    "look_up": "(look up|lookup|look-up)",
     "facts": "([some|the|any|more] (information|info|facts|details|article|page|entry) (about|on|for|of)|about)",
     "wikipedia": "(wikipedia|wiki pedia|wikipedia's)",
     # Whisper may write Groq as one of the other two.
@@ -204,11 +203,14 @@ COMMANDS = [
 
     # Wikipedia
     ("look_up_topic", {"brief": True}, [
-        "{look_up} [{facts}] {topic} [(on|in|from) {wikipedia}]",
+        "ask {wikipedia} (about|for) [{facts}] {topic}",
+        "that's {wikipedia} about [{facts}] {topic}",  # how Whisper wrote "ask" on a Pi
         "(search|check) {wikipedia} for [{facts}] {topic}",
         "(look|search) (on|in) {wikipedia} for [{facts}] {topic}",
         "(look|search) for [{facts}] {topic} (on|in) {wikipedia}",
         "(find|get|get me|find me) [{facts}] {topic} (on|in|from) {wikipedia}",
+        "ask {wikipedia} (who|what) (is|was|are|were) {topic}",
+        "ask {wikipedia} (who|what) {topic} (is|was|are|were)",
         "what does {wikipedia} (say|know) about {topic}",
         "tell me about {topic} (from|on|in|according to|using) {wikipedia}",
         "(who|what) (is|was|are|were) {topic} according to {wikipedia}",

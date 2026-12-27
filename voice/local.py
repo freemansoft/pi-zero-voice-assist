@@ -44,12 +44,12 @@ NOT_A_PLACE = re.compile(r"\b(" + "|".join([
 NOT_A_NAME = re.compile(r"^(?:the|my|our|his|her|their|a)\b"
                         r"|\b(?:yesterday|last|ago|discord|i|he|she|they|we|people|about|with|on|in|at|to do)\b")
 NOT_A_TOPIC = re.compile(r"^(?:how|what|whats|who|whose|when|where|why|which|whether|if|is|are|do|does|my|your|our|some|any|to|at)\b"
-                         r"|^(?:information|info|facts|details)$|\b(?:weather|forecast|news|today|tonight|tomorrow|yesterday|now|current|latest|price|score|phone number|address"
+                         r"|^(?:information|info|facts|details|i|me|myself|you|yourself|he|him|she|her|we|us|they|them)$|\b(?:weather|forecast|news|today|tonight|tomorrow|yesterday|now|current|latest|price|score|phone number|address"
                          r"|something|things|stuff|a topic|up)\b", re.IGNORECASE)
 # "Mars and turn the light on", but not "salt and pepper" or "show and tell".
 ANOTHER_REQUEST = re.compile(r"(?:[.,;!?]|\b(?:and|then|also))\s+(?:(?:and|then|also|please|can you|could you)\s+)*"
                              r"(?:tell|turn|switch|set|put|add|give|say|read|play|flash|blink|pulse|make|take|post|send|remind|cancel"
-                             r"|stop|start|what|whats|who|when|where|why|how|explain|show|find|look|search|check|compare)\s+\w", re.IGNORECASE)
+                             r"|stop|start|what|whats|who|when|where|why|how|explain|show|find|look|search|check|compare|ask)\s+\w", re.IGNORECASE)
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
 

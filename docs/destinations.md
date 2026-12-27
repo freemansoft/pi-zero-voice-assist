@@ -35,7 +35,7 @@ flowchart TB
 ```
 
 The Pi can speak some results as they are, such as "The light is on". Others need a second
-request. For example, you say "Look up how tall the Eiffel Tower is":
+request. For example, you say "Ask Wikipedia how tall the Eiffel Tower is":
 
 1. **First request:** the AI service asks for the Wikipedia article.
 2. **The Pi gets the start of the article.** That is too long to read out.
