@@ -12,8 +12,29 @@ You choose one destination for each Pi. Most of them work in two steps:
 2. **The AI service gets the rest.** It answers, or asks the Pi to use a [tool](../README.md#tools). A tool
    can turn on the light or get the weather. The Pi uses it, not the AI service.
 
-[Alexa](alexa.md) is not a destination. If you set it up, requests that name Alexa skip both
-steps. That is so with every destination.
+### What isn't a destination
+
+**Weather, Wikipedia, Discord and Alexa are direct integrations, not destinations.** The Pi connects to each
+one itself. They work beside the destination that you chose. With `echo`, only Alexa does.
+
+There are two ways to reach them:
+
+- **Directly.** The Pi knows the wording, so it connects without the AI service. You can start with "Ask" and
+  the name, such as "Ask Wikipedia".
+- **By a tool call.** In other words, the AI service works out what you mean, and asks the Pi to use a
+  [tool](../README.md#tools). Alexa has no tool, so you have to name it.
+
+| Direct integration | Say, for example | Tools that the AI service can call |
+|---|---|---|
+| [Weather](weather.md) | "Ask the weather for tomorrow", "What's the weather?" | `get_weather`, `set_home` |
+| [Wikipedia](wikipedia.md) | "Ask Wikipedia about Ada Lovelace" | `look_up_topic` |
+| [Discord](setup-discord.md) | "Ask Discord for my last note", "Tell Discord I'm home" | `post_item`, `read_items` |
+| [Alexa](alexa.md) | "Ask Alexa to turn off the kitchen lights" | None |
+
+A request that names Alexa skips both steps above, and the AI service never sees it. Alexa only
+[answers with speech](alexa.md#speech-in-speech-out), and never asks the Pi to use a tool.
+
+### The path of a request
 
 ```mermaid
 flowchart TB

@@ -29,6 +29,7 @@ FOR_ALEXA = {
     "Hey Jarvis, ask Alexa to stop the music": "stop the music", "Okay, ask Alexa to please dim the lamp": "dim the lamp",
     # As Whisper may write it.
     "Ask a lecture what time it is.": "what time is it?", "Ask a like, so what time it is.": "what time is it?",  # heard on a Pi
+    "Do ask Alexa what time it is.": "what time is it?",  # a Pi heard "do ask Discord"
     "Ask a lexa to turn it off": "turn it off", "Asked Alexa to turn it off": "turn it off",
     "Ask Elexa too turn it off": "turn it off", "Ask, Alexa, to turn it off": "turn it off", "Ilexa, turn it off": "turn it off",
     # Turned round.

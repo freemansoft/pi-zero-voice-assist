@@ -42,7 +42,9 @@ WORDS = {
     # What Whisper made of "to-dos", or could.
     "todos": "(todo|todos|todo's|todas|(to|two|2) (do|dos|do's|doss|dose|does|doors))",
     "list": "((my|the|our) [to do|todo|shopping|grocery] (list|lists)|[my|the|our] {todos})",
-    "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were))",
+    "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were)|{ask_discord})",
+    "ask": "(ask|that is)",  # Whisper wrote "Ask the weather for Denver" as "That's the weather for Denver" on a Pi
+    "ask_discord": "{ask} discord (for|to read|to read me|what (is|are|was|were))",  # it only reads; "tell Discord" posts
     "latest": "(last|latest|newest|recent|most recent)",
     "by": "[(from|by|posted by|sent by) {sender}]",
     "dismiss": "(never mind|nevermind|cancel (that|this|it|that request|my request)|forget (it|that|about it)|ignore that|scratch that)",
@@ -192,12 +194,15 @@ COMMANDS = [
         "[(what|how) is] [the] weather [like] [{day}] [{where}|for {place}] [{day}]",
         "how (hot|cold|warm) is it [{day}] [{where}] [{day}]",
         "what is the temperature {where} [{day}]",
+        "{ask} [for] [the] weather [[about] {day}] [{where}|for {place}] [[about] {day}]",
     ]),
     ("get_weather", {"when": "today"}, [
         "(what|how) (is|will) the weather [{day}] (going to be|be) [like] [{day}] [{where}] [{day}]",
         "[what is] [the] [weather] forecast [{day}] [{where}|for {place}] [{day}]",
         "(will it|is it going to) (rain|snow) [{day}] [{where}] [{day}]",
         "(do|will) i need an umbrella [{day}] [{where}] [{day}]",
+        "{ask} [the] weather (if it will|if it is going to|will it|is it going to) (rain|snow) [{day}] [{where}] [{day}]",
+        "{ask} [the] weather for (the|a) forecast [{day}] [{where}|for {place}] [{day}]",
     ]),
     ("set_home", {}, ["(set|change) [my] home [town|city] to {place}"]),
 
@@ -254,9 +259,13 @@ COMMANDS = [
               f"{{read}} [my|the] {{count}} {{latest}} {many} [on|in|from] [discord] {{by}}",
               f"{{read}} (my|the) [{{latest}}] {many} [on|in|from] [discord] {{by}}",
               f"{{read}} {{latest}} {many} [on|in|from] [discord] {{by}}",
-              f"(do i have|are there) any [new] {many} [on|in] [discord] {{by}}", f"what {many} (do i have|are there) {{by}}"]),
+              f"(do i have|are there) any [new] {many} [on|in] [discord] {{by}}", f"what {many} (do i have|are there) {{by}}",
+              f"{{ask}} discord for [any|any new|new] {many} {{by}}",
+              f"{{ask}} discord (if|whether) (i have|there are) any [new] {many} {{by}}",
+              f"{{ask}} discord what {many} (i have|there are|do i have|are there) {{by}}"]),
     )],
-    ("read_items", {"kind": "todo", "count": 10}, ["{read} (on|in) {list} {by}", "read [me|out] [me] {list} {by}"]),
+    ("read_items", {"kind": "todo", "count": 10}, ["{read} (on|in) {list} {by}", "read [me|out] [me] {list} {by}",
+                                                 "{ask} discord (for|to read|to read me) {list} {by}"]),
     ("read_items", {"kind": "todo"}, ["{read} [the|my] {latest} {count} (items|things) (on|in|from) {list} {by}"]),
     ("read_items", {"count": 1}, ["what did i ({latest}|just) post [on|in|to] [discord]",
                                   "what did {sender} ({latest}|just) post [on|in|to] [discord]"]),

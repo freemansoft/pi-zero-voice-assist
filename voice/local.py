@@ -180,6 +180,7 @@ def without_politeness(text: str) -> str:
             text = phrase.remove_from(text)
     text = re.sub(rf"^\W*(?:(?:hey |hi |he )?(?:{whoami.PATTERN})\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^do\W+(?=ask\b)", "", text, flags=re.IGNORECASE)  # heard on a Pi, just after "Okay Nabu"
     text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^tell me (?=what|how)", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\W*\b(?:please|for me|thanks|thank you)\W*$", "", text, flags=re.IGNORECASE)

@@ -19,11 +19,13 @@ The assistant can post to-dos, notes and messages to a Discord channel. It can r
 | "What's on my list?" | Up to ten `todo:` posts |
 | "Read my last five notes" | The latest five `note:` posts |
 | "What was my last note?" | One `note:` post |
+| "Ask Discord for my last note" | The same. "Ask Discord" works for most of these |
 | "Any messages?" | The latest three `message:` posts, and posts with no tag |
 | "What did I last post?" | The latest post of any kind, by anyone |
 | "Read the last ten posts" | The latest ten of any kind |
 | "What are the last three to-dos from sparky2?" | The latest three `todo:` posts from [that device](#more-than-one-device) |
 
+- **"Ask Discord" only reads.** To post a message, say "Tell Discord".
 - **Newest first.** You get three unless you say how many, and ten at most. The assistant
   cuts a long answer short.
 - **To finish an item,** react to it with ✅ in Discord, or delete it. The assistant then skips it.

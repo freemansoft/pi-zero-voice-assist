@@ -16,11 +16,14 @@ AI service only gets questions about a whole week, or in unfamiliar words.
 | "Will it rain tomorrow?" | The sky, high, low, and chance of rain or snow |
 | "What's the forecast for Friday?" | The same for that day, up to a week ahead |
 | "What's the weather in Paris?" | The weather now, in another place |
+| "Ask the weather for tomorrow" | The same as "What's the weather tomorrow?" |
 | "And tomorrow?" | A follow-up, straight after another weather request |
 | "What's the nicest day this week?" | The AI service's answer, from the forecast for the week |
 
 The Pi handles all but the last by itself.
 [This page has every wording](local-requests.md#weather-and-home).
+
+**"Ask the weather" only knows some wordings.** The AI service gets others, such as "Ask the weather if I need a coat".
 
 ## What is sent
 

@@ -178,6 +178,19 @@ LOCAL = {
     "Ask Wikipedia who Ada Lovelace was.": look_up("Ada Lovelace"), "Can you ask Wikipedia what is a quasar?": look_up("a quasar"),
     "How do I look something up on Wikipedia?": HOW, "How can I look up stuff in Wikipedia?": HOW, "How do I use Wikipedia?": HOW,
     "Set my home to Washington, D.C.": ("set_home", {"place": "washington, d.c."}),
+    "Ask the weather.": forecast("now"), "Ask for the weather": forecast("now"), "Ask the weather for tomorrow.": forecast("tomorrow"),
+    "Ask the weather about tomorrow.": forecast("tomorrow"), "Ask the weather in Paris.": forecast("now", "paris"),
+    "Can you ask the weather for Portland, Maine on Friday?": forecast("friday", "portland, maine"),
+    "Ask the weather if it will rain tomorrow.": forecast("tomorrow"), "Ask the weather for the forecast.": forecast("today"),
+    "Ask the weather for Denver, Colorado.": forecast("now", "denver, colorado"),
+    "That's the weather for Denver, Colorado.": forecast("now", "denver, colorado"),  # heard on a Pi
+    "do ask discord for my last note.": read("note", 1),  # heard on a Pi
+    "Do ask Wikipedia about Mars.": look_up("Mars"),
+    "That's Discord for my last note.": read("note", 1), "Ask Discord for my last note.": read("note", 1), "Ask Discord what was my last note": read("note", 1),
+    "Ask Discord what's on my list.": read("todo", 10), "Ask Discord for my shopping list.": read("todo", 10),
+    "Ask Discord for the last three messages.": read("message", 3), "Ask Discord to read my last five notes.": read("note", 5),
+    "Ask Discord for my to-dos.": read("todo"), "Ask Discord for messages": read("message"),
+    "Ask Discord if I have any messages.": read("message"), "Ask Discord for new messages from Sam.": read("message", sender="sam"),
 }
 GEMINI = [
     "Can you tell me what time it is?", "What time is it in Tokyo?", "What day is it in Sydney?", "What day is Christmas?", "Why is the sky blue?",
@@ -204,6 +217,9 @@ GEMINI = [
     "Ask Wikipedia who she is.", "Ask Wikipedia about me.", "Ask Wikipedia who they were.", "Ask Wikipedia about him.", "That's Wikipedia for you.", "That's Wikipedia.",
     "Look up information.", "Look up information about the weather in Tokyo.", "Tell me about Tokyo.", "Look up how tall the Eiffel Tower is.", "Look up the weather in Paris.", "Look it up.", "Look up.", "Look up at the sky.",
     "Look up something on Wikipedia.", "Who founded Wikipedia?", "How does Wikipedia work?", "What is Wikipedia?", "Who was Ada Lovelace?", "Look up my notes.",
+    "Ask the weather if I need a coat.", "Ask the Weather Channel.", "Ask the weather for next week.", "Ask whether it will rain.",
+    "Ask the weather in Paris and Rome.", "Ask Discord.", "That's Discord.", "That's the weather channel.", "That's the weather I like.", "Ask Discord for the news.",
+    "Ask Discord to post hello.", "Ask Discord to tell Sam I'm home.", "Ask Discord to add milk to my list.",  # it only reads
     "What voice does Darth Vader have?", "Again.", "", "...",
 ]
 

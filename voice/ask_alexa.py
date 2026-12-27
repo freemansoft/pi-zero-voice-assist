@@ -30,7 +30,7 @@ NOTHING_ASKED = "What should I ask Alexa?"  # a question, so the loop listens fo
 
 WAKING = PHRASES["alexa"].spelling
 NAME = rf"(?:{WAKING}|a\W?lexa)\b(?!['’]s\b)"  # "Alexa's birthday" is not said to Alexa
-POLITELY = (r"(?:(?:please|okay|ok|so|now|well|just|hey|hi|oh|um|uh|er|hmm|yes|no|actually|and|then|go|let's|can you|could you|will you"
+POLITELY = (r"(?:(?:do(?=\W+ask\b)|please|okay|ok|so|now|well|just|hey|hi|oh|um|uh|er|hmm|yes|no|actually|and|then|go|let's|can you|could you|will you"
             r"|would you|i want you to|i'd like you to)\b\W*)*")
 # Whisper wrote "Ask a lecture what time it is" and "Ask a like, so what time it is" on a Pi. Neither
 # makes sense, so they are for her too.

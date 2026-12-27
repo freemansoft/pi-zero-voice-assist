@@ -167,10 +167,13 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | What is the weather like? | `[(what / how) is] [the] weather [like] [{day}] [{where} / for <place>] [{day}]` |
 | How hot is it? | `how (hot / cold / warm) is it [{day}] [{where}] [{day}]` |
 | What is the temperature outside? | `what is the temperature {where} [{day}]` |
+| Ask for the weather | `{ask} [for] [the] weather [[about] {day}] [{where} / for <place>] [[about] {day}]` |
 | What is the weather going to be like? | `(what / how) (is / will) the weather [{day}] (going to be / be) [like] [{day}] [{where}] [{day}]` |
 | What is the forecast? | `[what is] [the] [weather] forecast [{day}] [{where} / for <place>] [{day}]` |
 | Will it rain? | `(will it / is it going to) (rain / snow) [{day}] [{where}] [{day}]` |
 | Do I need an umbrella? | `(do / will) i need an umbrella [{day}] [{where}] [{day}]` |
+| Ask the weather if it will rain | `{ask} [the] weather (if it will / if it is going to / will it / is it going to) (rain / snow) [{day}] [{where}] [{day}]` |
+| Ask the weather for the forecast | `{ask} [the] weather for (the / a) forecast [{day}] [{where} / for <place>] [{day}]` |
 | Set my home to Paris | `(set / change) [my] home [town / city] to <place>` |
 
 ## Wikipedia
@@ -225,6 +228,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last todos | `{read} {latest} ({todos} / (todo / to do) items) [on / in / from] [discord] {by}` |
 | Do I have any todos? | `(do i have / are there) any [new] ({todos} / (todo / to do) items) [on / in] [discord] {by}` |
 | What todos do I have? | `what ({todos} / (todo / to do) items) (do i have / are there) {by}` |
+| Ask Discord for todos | `{ask} discord for [any / any new / new] ({todos} / (todo / to do) items) {by}` |
+| Ask Discord if I have any todos | `{ask} discord (if / whether) (i have / there are) any [new] ({todos} / (todo / to do) items) {by}` |
+| Ask Discord what todos I have | `{ask} discord what ({todos} / (todo / to do) items) (i have / there are / do i have / are there) {by}` |
 | Read my last note | `{read} [my / the] {latest} note [on / in / from] [discord] {by}` |
 | Read my last 3 notes | `{read} [my / the] {latest} <count> notes [on / in / from] [discord] {by}` |
 | Read my 3 last notes | `{read} [my / the] <count> {latest} notes [on / in / from] [discord] {by}` |
@@ -232,6 +238,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last notes | `{read} {latest} notes [on / in / from] [discord] {by}` |
 | Do I have any notes? | `(do i have / are there) any [new] notes [on / in] [discord] {by}` |
 | What notes do I have? | `what notes (do i have / are there) {by}` |
+| Ask Discord for notes | `{ask} discord for [any / any new / new] notes {by}` |
+| Ask Discord if I have any notes | `{ask} discord (if / whether) (i have / there are) any [new] notes {by}` |
+| Ask Discord what notes I have | `{ask} discord what notes (i have / there are / do i have / are there) {by}` |
 | Read my last message | `{read} [my / the] {latest} message [on / in / from] [discord] {by}` |
 | Read my last 3 messages | `{read} [my / the] {latest} <count> messages [on / in / from] [discord] {by}` |
 | Read my 3 last messages | `{read} [my / the] <count> {latest} messages [on / in / from] [discord] {by}` |
@@ -239,6 +248,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last messages | `{read} {latest} messages [on / in / from] [discord] {by}` |
 | Do I have any messages? | `(do i have / are there) any [new] messages [on / in] [discord] {by}` |
 | What messages do I have? | `what messages (do i have / are there) {by}` |
+| Ask Discord for messages | `{ask} discord for [any / any new / new] messages {by}` |
+| Ask Discord if I have any messages | `{ask} discord (if / whether) (i have / there are) any [new] messages {by}` |
+| Ask Discord what messages I have | `{ask} discord what messages (i have / there are / do i have / are there) {by}` |
 | Read my last post | `{read} [my / the] {latest} (post / discord post / item) [on / in / from] [discord] {by}` |
 | Read my last 3 posts | `{read} [my / the] {latest} <count> (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
 | Read my 3 last posts | `{read} [my / the] <count> {latest} (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
@@ -246,8 +258,12 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | Read last posts | `{read} {latest} (posts / discord posts / items / discord) [on / in / from] [discord] {by}` |
 | Do I have any posts? | `(do i have / are there) any [new] (posts / discord posts / items / discord) [on / in] [discord] {by}` |
 | What posts do I have? | `what (posts / discord posts / items / discord) (do i have / are there) {by}` |
+| Ask Discord for posts | `{ask} discord for [any / any new / new] (posts / discord posts / items / discord) {by}` |
+| Ask Discord if I have any posts | `{ask} discord (if / whether) (i have / there are) any [new] (posts / discord posts / items / discord) {by}` |
+| Ask Discord what posts I have | `{ask} discord what (posts / discord posts / items / discord) (i have / there are / do i have / are there) {by}` |
 | What's on my list? | `{read} (on / in) {list} {by}` |
 | Read my list | `read [me / out] [me] {list} {by}` |
+| Ask Discord for my list | `{ask} discord (for / to read / to read me) {list} {by}` |
 | Read the last 3 items on my list | `{read} [the / my] {latest} <count> (items / things) (on / in / from) {list} {by}` |
 | What did I last post? | `what did i ({latest} / just) post [on / in / to] [discord]` |
 | What did Sam last post? | `what did <sender> ({latest} / just) post [on / in / to] [discord]` |
@@ -317,7 +333,9 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | `{remind}` | `(remind me / (set / create / make / add) [a] reminder)` |
 | `{todos}` | `(todo / todos / todo's / todas / (to / two / 2) (do / dos / do's / doss / dose / does / doors))` |
 | `{list}` | `((my / the / our) [to do / todo / shopping / grocery] (list / lists) / [my / the / our] {todos})` |
-| `{read}` | `(read / read out / read back / read me / say / tell me / show me / list / what (is / are / was / were))` |
+| `{read}` | `(read / read out / read back / read me / say / tell me / show me / list / what (is / are / was / were) / {ask_discord})` |
+| `{ask}` | `(ask / that is)` |
+| `{ask_discord}` | `{ask} discord (for / to read / to read me / what (is / are / was / were))` |
 | `{latest}` | `(last / latest / newest / recent / most recent)` |
 | `{by}` | `[(from / by / posted by / sent by) <sender>]` |
 | `{dismiss}` | `(never mind / nevermind / cancel (that / this / it / that request / my request) / forget (it / that / about it) / ignore that / scratch that)` |
