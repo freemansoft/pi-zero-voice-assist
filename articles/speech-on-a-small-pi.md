@@ -96,6 +96,6 @@ The second change is worth making on any Pi, because you hear the first words so
 
 You don't need a big computer or a cloud service to talk to a Raspberry Pi, but you're still limited by the hardware. On either of these boards, it takes 3 to 4 seconds to turn a short request into text, and about another second to start speaking. That's fine for setting a timer. It's slow for a conversation, and more memory doesn't fix that.
 
-You do need to choose the two halves together, and start from the memory you have. 1 GB runs the best of both. 512 MB doesn't, so decide which half matters more to you.
+You do need to choose the speech recognition and the voice together, and start from the memory you have. With 1 GB, you can have the best of both. With 512 MB, you have to decide which matters more: understanding you correctly, or sounding natural. I chose understanding.
 
 All the measurements are on the [speech-to-text](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/speech-to-text.md) and [text-to-speech](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/text-to-speech.md) pages in my GitHub repository, including the other 14 voice options.
