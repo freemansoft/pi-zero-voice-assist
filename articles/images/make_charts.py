@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Joe Freeman
+# SPDX-License-Identifier: MIT
+"""Draw the articles' charts and diagrams as PNG files, next to this script.
+
+It writes SVG, and Google Chrome turns that into a PNG. Set CHROME if yours is somewhere else.
+
+    python3 articles/images/make_charts.py
+"""
+import os
+import subprocess
+import tempfile
+from html import escape
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+WIDTH = 800
+BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#b4b4b4"
+INK, SOFT, GRID = "#191919", "#666666", "#e4e4e4"
+
+
+def text(x, y, words, size=15, color=INK, anchor="start", weight="normal", halo=False):
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" text-anchor="{anchor}" '
+            f'font-weight="{weight}" stroke="#ffffff" stroke-width="{4 if halo else 0}" paint-order="stroke">{escape(words)}</text>')
+
+
+def bar(x, y, width, color, height=22, rounded=True):
+    """A bar with a square start and a rounded end."""
+    r = min(4, width / 2) if rounded else 0
+    return (f'<path d="M{x:.1f},{y} h{width - r:.1f} q{r},0 {r},{r} v{height - 2 * r} q0,{r} -{r},{r} '
+            f'h-{width - r:.1f} z" fill="{color}"/>')
+
+
+def line(x1, y1, x2, y2, color=GRID, width=1, extra=""):
+    return f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{color}" stroke-width="{width}" {extra}/>'
+
+
+def heading(title, subtitle):
+    return [text(30, 38, title, 21, weight="bold"), text(30, 62, subtitle, 14, SOFT)]
+
+
+def legend(entries, y, x=30):
+    parts = []
+    for color, name in entries:
+        parts += [f'<rect x="{x}" y="{y - 11}" width="12" height="12" rx="3" fill="{color}"/>', text(x + 18, y, name, 14, SOFT)]
+        x += 18 + 7.4 * len(name) + 24
+    return parts
+
+
+def save(name, height, parts):
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" '
+           f'font-family="Helvetica Neue, Helvetica, Arial, sans-serif"><defs>'
+           f'<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" '
+           f'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="{SOFT}"/></marker></defs>'
+           f'<rect width="100%" height="100%" fill="#ffffff"/>{"".join(parts)}</svg>')
+    with tempfile.TemporaryDirectory() as folder:
+        page = Path(folder) / "chart.html"
+        page.write_text(f'<!doctype html><meta charset="utf-8"><style>body{{margin:0}}svg{{display:block}}</style>{svg}')
+        subprocess.run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
+                        f"--user-data-dir={folder}/profile", f"--window-size={WIDTH},{height}",
+                        f"--screenshot={HERE / name}", page.as_uri()], check=True, capture_output=True, timeout=60)
+    print(name)
+
+
+def memory_budget():
+    """Peaks from docs/speech-to-text.md, docs/text-to-speech.md and Memory in the README."""
+    base = 156  # Linux about 100, the program and wake word detector about 56
+    rows = [("Whisper base and RHVoice", 140, 40, 340), ("Whisper tiny and Piper", 104, 194, 455), ("Whisper base and Piper", 140, 194, 490)]
+    left, scale, top = 30, 730 / 950, 150
+    parts = heading("What fits in memory", "Every part at its peak at the same moment, in MB. Totals are estimates")
+    parts += legend([(GRAY, "Linux and my program"), (BLUE, "Speech-to-text"), (ORANGE, "Text-to-speech")], 92)
+    bottom = top + 66 * len(rows)
+    for tick in range(0, 1000, 200):
+        parts += [line(left + tick * scale, top - 6, left + tick * scale, bottom), text(left + tick * scale, bottom + 20, str(tick), 13, SOFT, "middle")]
+    for index, (name, hearing, speaking, total) in enumerate(rows):
+        y, x = top + 66 * index + 26, left
+        parts.append(text(left, y - 8, name, 15, halo=True))
+        for part, (size, color) in enumerate([(base, GRAY), (hearing, BLUE), (speaking, ORANGE)]):
+            parts.append(bar(x, y, size * scale - (2 if part < 2 else 0), color, rounded=part == 2))
+            x += size * scale
+        parts.append(text(x + 8, y + 16, str(total), 15, weight="bold"))
+    for limit, name in [(415, "512 MB Pi: 415 usable"), (904, "1 GB Pi: 904 usable")]:
+        x = left + limit * scale
+        parts += [line(x, top - 14, x, bottom, SOFT, 1.5, 'stroke-dasharray="6 4"'), text(x, top - 20, name, 13, SOFT, "middle")]
+    save("memory-budget.png", bottom + 40, parts)
+
+
+def speech_to_text():
+    names = ["Whisper base", "Whisper tiny", "Moonshine base"]
+    panels = [("Fully right, near", [79, 62, 73], 100, "{}%"), ("Longest time", [3.8, 2.5, 2.0], 3.8, "{} s"),
+              ("Peak memory", [140, 104, 285], 285, "{} MB")]
+    parts = heading("Three speech-to-text models on a Pi Zero 2 W", "25 requests in computer voices. The times are for up to 4 seconds of speech")
+    top = 116
+    for row, name in enumerate(names):
+        parts.append(text(30, top + 40 * row + 16, name))
+    for column, (title, values, most, form) in enumerate(panels):
+        x = 160 + 212 * column
+        parts += [text(x, top - 16, title, 14, SOFT), line(x - 0.5, top - 6, x - 0.5, top + 112)]
+        for row, value in enumerate(values):
+            width = value / most * 135
+            parts += [bar(x, top + 40 * row, width, BLUE), text(x + width + 7, top + 40 * row + 16, form.format(value))]
+    save("speech-to-text.png", top + 130, parts)
+
+
+def real_voice():
+    groups = [("Whisper base", 79, 90), ("Moonshine base", 73, 40)]
+    left, scale, top = 160, 5.6, 122
+    parts = heading("With a real person, Moonshine fell behind", "Requests that came out fully right")
+    parts += legend([(BLUE, "Computer voices, near"), (ORANGE, "A real person")], 92)
+    bottom = top + 76 * len(groups)
+    for tick in (0, 25, 50, 75, 100):
+        parts += [line(left + tick * scale, top - 6, left + tick * scale, bottom), text(left + tick * scale, bottom + 20, f"{tick}%", 13, SOFT, "middle")]
+    for index, (name, computer, person) in enumerate(groups):
+        y = top + 76 * index + 8
+        parts.append(text(30, y + 28, name))
+        for value, color, down in [(computer, BLUE, 0), (person, ORANGE, 24)]:
+            parts += [bar(left, y + down, value * scale, color), text(left + value * scale + 7, y + down + 16, f"{value}%")]
+    parts.append(text(30, bottom + 50, "Real person: Whisper got 36 of 40 requests right, and Moonshine 4 of 10. They were different requests.", 13, SOFT))
+    save("real-voice.png", bottom + 68, parts)
+
+
+def voice_memory():
+    groups = [("Flite slt", None, 15), ("RHVoice slt", 8, 20), ("Kitten TTS 2 Pico", 8, 111), ("Piper lessac-low", 63, 194)]
+    left, scale, top = 170, 2.7, 122
+    parts = heading("A small download can need a lot of memory", "Text-to-speech on a Pi Zero 2 W, in MB")
+    parts += legend([(BLUE, "Voice file"), (ORANGE, "Peak memory")], 92)
+    bottom = top + 68 * len(groups)
+    for tick in range(0, 201, 50):
+        parts += [line(left + tick * scale, top - 6, left + tick * scale, bottom), text(left + tick * scale, bottom + 20, str(tick), 13, SOFT, "middle")]
+    for index, (name, size, peak) in enumerate(groups):
+        y = top + 68 * index + 6
+        parts.append(text(30, y + 28, name))
+        if size is None:
+            parts.append(text(left + 7, y + 16, "Built in", 14, SOFT))
+        else:
+            parts += [bar(left, y, size * scale, BLUE), text(left + size * scale + 7, y + 16, str(size))]
+        parts += [bar(left, y + 24, peak * scale, ORANGE), text(left + peak * scale + 7, y + 40, str(peak))]
+    save("voice-memory.png", bottom + 40, parts)
+
+
+def box(x, y, width, height, title, note="", fill="#ffffff", stroke=SOFT, color=INK, extra=""):
+    middle = y + height / 2
+    parts = [f'<rect x="{x}" y="{y}" width="{width}" height="{height}" rx="8" fill="{fill}" stroke="{stroke}" stroke-width="1.5" {extra}/>']
+    parts.append(text(x + width / 2, middle + (-3 if note else 5), title, 15, color, "middle", "bold"))
+    if note:
+        parts.append(text(x + width / 2, middle + 16, note, 13, SOFT, "middle"))
+    return parts
+
+
+def sound_and_pwm():
+    parts = heading("I2S carries the sound, so PWM is free for servos", "How the Raspberry Pi connects to the Voice HAT v1")
+    for x, name in [(30, "Raspberry Pi"), (500, "Voice HAT v1")]:
+        parts += [f'<rect x="{x}" y="86" width="270" height="404" rx="12" fill="#f6f6f6"/>', text(x + 135, 112, name, 16, anchor="middle", weight="bold")]
+    parts += box(50, 128, 230, 138, "I2S", "sound as digital data", "#e6f1fe", BLUE)
+    parts += box(520, 128, 230, 56, "Two microphones", "turn analog sound into data", "#e6f1fe", BLUE)
+    parts += box(520, 210, 230, 56, "Amplifier", "turns data into analog sound", "#e6f1fe", BLUE)
+    parts += box(50, 294, 230, 104, "Hardware PWM", "two channels", "#fdebe2", ORANGE)
+    parts += box(520, 294, 230, 44, "Servo header 4", "", "#fdebe2", ORANGE)
+    parts += box(520, 354, 230, 44, "Servo header 2", "", "#fdebe2", ORANGE)
+    parts += box(50, 418, 230, 56, "The Pi's own analog sound", "turned off: it used both channels", "#ffffff", GRAY, SOFT, 'stroke-dasharray="6 4"')
+    arrow = 'marker-end="url(#arrow)"'
+    for y1, x1, x2, label in [(144, 516, 284, "GPIO 20: sound in"), (250, 284, 516, "GPIO 21: sound out"),
+                              (316, 284, 516, "GPIO 12: PWM0"), (376, 284, 516, "GPIO 13: PWM1")]:
+        parts += [line(x1, y1, x2, y1, SOFT, 1.5, arrow), text(390, y1 - 7, label, 13, anchor="middle")]
+    parts += [line(284, 197, 484, 197, SOFT, 1.5), line(484, 172, 484, 222, SOFT, 1.5), line(484, 172, 516, 172, SOFT, 1.5, arrow),
+              line(484, 222, 516, 222, SOFT, 1.5, arrow), text(384, 190, "GPIO 18 and 19: clocks", 13, anchor="middle")]
+    save("sound-and-pwm.png", 510, parts)
+
+
+def servo_pulses():
+    rows = [("One end: 0.6 ms", 0.6, "duty_cycle 600000"), ("Middle: 1.5 ms", 1.5, "duty_cycle 1500000"), ("The other end: 2.4 ms", 2.4, "duty_cycle 2400000")]
+    left, scale, top = 30, 730 / 24, 92
+    parts = heading("The length of the pulse sets the servo's angle", "One pulse every 20 ms. The two ends are the ones I used for my servos")
+    bottom = top + 84 * len(rows)
+    for tick in range(0, 21, 5):
+        parts += [line(left + tick * scale, top, left + tick * scale, bottom), text(left + tick * scale, bottom + 20, f"{tick} ms", 13, SOFT, "middle" if tick else "start")]
+    for index, (name, pulse, setting) in enumerate(rows):
+        high, low = top + 84 * index + 32, top + 84 * index + 66
+        on, again, off = left + pulse * scale, left + 20 * scale, left + (20 + pulse) * scale
+        path = f"M{left},{low} V{high} H{on:.1f} V{low} H{again:.1f} V{high} H{off:.1f} V{low} H{left + 24 * scale:.1f}"
+        parts += [f'<rect x="{x:.1f}" y="{high}" width="{pulse * scale:.1f}" height="{low - high}" fill="{BLUE}" fill-opacity="0.12"/>' for x in (left, again)]
+        parts += [f'<path d="{path}" fill="none" stroke="{BLUE}" stroke-width="2" stroke-linejoin="round"/>',
+                  text(left + 5.4 * scale, high + 6, name, 15, halo=True), text(left + 5.4 * scale, high + 23, setting, 13, SOFT, halo=True)]
+    save("servo-pulses.png", bottom + 38, parts)
+
+
+if __name__ == "__main__":
+    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses):
+        draw()

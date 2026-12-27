@@ -78,6 +78,8 @@ dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
 
 Google had already wired GPIO 12 and 13 to servo headers. With that one line, you get two properly timed servos and I2S sound at the same time.
 
+![Diagram: I2S carries sound between the Pi and the HAT on GPIO 18 to 21, and hardware PWM drives servo headers 4 and 2 on GPIO 12 and 13](images/sound-and-pwm.png)
+
 ## Why hardware PWM matters
 
 You can also make servo pulses in software, on any pin. I tried both ways, with two small servos on a Pi 3:
@@ -111,6 +113,8 @@ echo 1 > enable
 ```
 
 The numbers are nanoseconds: a pulse of 1.5 ms, every 20 ms. Change `duty_cycle` to move the servo. Mine went from 600000 to 2400000. Write `0` to `enable` to let go. For header 2, export `1` and use `pwm1`.
+
+![Timing diagram: pulses of 0.6, 1.5 and 2.4 ms, each repeated every 20 ms, for one end, the middle and the other end](images/servo-pulses.png)
 
 ## Pin map
 
