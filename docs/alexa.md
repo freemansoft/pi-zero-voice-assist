@@ -12,18 +12,32 @@ with the Alexa Voice Service (AVS). [Check whether you did](#can-you-use-this). 
 **The assistant works fully without it.** If you say "Ask Alexa", it says why it can't.
 It sends that request nowhere.
 
-**It works on a Pi with 1 GB, but we have hardly used it.** On 27 December 2026, it told a joke, gave
-the time, and said whether a light was on. Answers started 2.4 to 3.6 seconds after Whisper finished.
-We haven't tried switching anything on or off.
+**It works on a Pi with 1 GB, but we have hardly used it.** On 27 December 2026, it told a joke and gave
+the time. It also said whether a light was on, and controlled one.
 
+Read the [requirements](#requirements) and [limitations](#limitations) first.
 [Setting it up](#set-it-up) is at the end.
 
-## Can you use this?
+## Requirements
+
+| You need | Details |
+|---|---|
+| An AVS product | You must already have one. [Check whether you do](#can-you-use-this) |
+| The Amazon account that owns it | You log in with it during the set-up |
+| The product's two IDs | The Product ID and the client ID. [Where to find them](#set-it-up) |
+| A Pi with 1 GB of memory or more | With 512 MB, the set-up stops, and Alexa stays off |
+| An internet connection | Every request goes to Amazon |
+| Two extra packages | `h2` and `libsox-fmt-mp3`. The usual install scripts add both |
+| For smart home requests, devices that Alexa controls | Link them in the Alexa app, with the same Amazon account |
+
+You don't need an Echo, the client secret, or an AI service such as Gemini.
+
+### Can you use this?
 
 Amazon says that its AVS developer tools are no longer generally available. It archived their software
 kit in January 2024. You probably can't register a new product. This may also stop working at any time.
 
-You need a Pi with 1 GB of memory or more too. To see whether you have a product:
+To see whether you have a product:
 
 1. Open the [AVS console](https://developer.amazon.com/alexa/console/avs/home). The skills console and
    the AWS console are different places.
@@ -34,6 +48,29 @@ You need a Pi with 1 GB of memory or more too. To see whether you have a product
 |---|---|
 | A product of yours | You can [set it up](#set-it-up). Keep the product, as you may not get another |
 | No products, or no way in | You can't use Alexa here. Skip this page |
+
+## Limitations
+
+This is not a full Alexa device. It passes on one request at a time, and plays the spoken answer.
+
+**What it can't do:**
+
+- **Timers, alarms and reminders.** The Pi does [its own timers](../README.md#tools), so leave out Alexa's name.
+- **Music, radio and audiobooks.** Only Alexa's spoken answers are played.
+- **Announcements, calls and notifications.** The Pi only connects to Amazon while it handles a request.
+- **Alexa's wake word.** Amazon never hears the room, so it can't listen for its name.
+- **Knowing who is speaking.** Alexa only hears the Pi's voice, never yours.
+- **Pictures.** There is no screen for them.
+
+**What to expect:**
+
+- **It has more steps than an Echo.** The Pi turns your voice into text, and then into speech again.
+  In our tests, answers started 2.4 to 3.6 seconds after Whisper finished.
+- **It can mishear you twice.** Whisper may get a word wrong, and Alexa may mishear the Pi's voice.
+- **It only understands English,** because the Pi's speech models do.
+- **Everyone uses one Amazon account.** Anyone near the Pi can control the devices linked to it.
+- **A lost connection leaves doubt.** Alexa may have done it already, so check before you ask again.
+- **Amazon could end it.** This depends on a service that Amazon no longer offers to most people.
 
 ## What to say
 
@@ -56,13 +93,6 @@ Wake the assistant as usual, then name Alexa first:
 - **"Never mind"** sends nothing, as [with any request](../README.md#never-mind).
 - **"What did you hear?"** and "Say that again" work too. Nothing is sent again.
 - **If "Alexa" is your [wake phrase](../README.md#wake-phrase),** the name alone means the Pi. Say "Ask Alexa to …".
-
-### What it can't do
-
-- **Timers, alarms and reminders.** The Pi does [its own timers](../README.md#tools), so leave out Alexa's name.
-- **Music, radio and audiobooks.** Only Alexa's spoken answers are played.
-- **Alexa's wake word.** Amazon never hears the room, so it can't listen for its name.
-- **Pictures.** There is no screen for them.
 
 ## What is sent
 

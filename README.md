@@ -127,6 +127,7 @@ Some things need an AI service, such as the time in Tokyo. So do "Remind me at 5
 other wordings.
 Weather, Wikipedia and Discord still work, so places, topics and to-dos go to them.
 [Alexa](docs/alexa.md) works too, if you already have an Alexa Voice Service product. Most people don't.
+See its [requirements](docs/alexa.md#requirements) and [limitations](docs/alexa.md#limitations).
 It needs a Pi with 1 GB of memory or more. Requests that name it go to Amazon.
 
 ### Check what it heard
