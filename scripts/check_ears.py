@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Check the two servos that move the ears, while you build the head.
 
-  center  holds both servos in the middle until you press Enter, so that you can fit the hubs
+  center  holds both servos in the middle until you press Enter, so that you can fit the adapters
   4 or 2  moves the ear on that servo header of the HAT, back first
   both    moves both ears, as "Wiggle your ears" does
 
@@ -68,7 +68,7 @@ def main() -> int:
     if what != "center":
         return move(ears)
     try:
-        ears.hold_middle(lambda: input("Both servos are in the middle. Fit the hubs, then press Enter. "))
+        ears.hold_middle(lambda: input("Both servos are in the middle. Fit the adapters, then press Enter. "))
     except (KeyboardInterrupt, EOFError):
         print()
     except OSError as error:

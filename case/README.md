@@ -11,7 +11,7 @@ The program for the ears is on [another page](../docs/hardware-tools.md#moving-e
 | File | What | How many |
 |---|---|---|
 | `head.stl` | The head, with servo seats behind the ears | 1 |
-| `hub-half.stl` | Half of a hub. Two of them wrap a servo's horn and hold an antenna | 4 |
+| `hub-half.stl` | Half of a servo antenna mount adapter. Two halves wrap a servo's horn and hold an antenna | 4 |
 | `head.step`, `hub-half.step` | The same shapes, to change in a CAD program | |
 
 Get these from [Adafruit's page](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit):
@@ -22,7 +22,8 @@ Get these from [Adafruit's page](https://www.printables.com/model/7218-adabot-go
 | `av-lid-btm-k.stl` | Bottom lid | 1 |
 | `lid-top-30mm.stl` | Top lid, for a 30 mm button | 1 |
 
-You don't need Adafruit's ear pins. The hubs replace them.
+You don't need Adafruit's ear pins. The servo antenna mount adapters replace them.
+Below, we just call them adapters.
 
 ## Parts to buy
 
@@ -38,7 +39,7 @@ The ears need a Pi with [1 GB of memory or more](../README.md#memory).
 
 ## Measure your servos first
 
-SG90 copies differ. We drew the head and hubs for these sizes:
+SG90 copies differ. We drew the head and adapters for these sizes:
 
 | Size | mm |
 |---|---|
@@ -56,10 +57,10 @@ The servos reach to 23 mm from the middle of the head. Check that your speaker a
 | Part | Which side down | Supports |
 |---|---|---|
 | Head | Bottom | None |
-| Hub half | The flat split side | None |
+| Adapter half | The flat split side | None |
 
 - **Both files are already the right way up.**
-- **Print the hub halves first,** and try them on a horn.
+- **Print the adapter halves first,** and try them on a horn.
 - **The top of the wide port opening** is a 49 mm bridge. It may sag a little.
 
 ## Build
@@ -71,15 +72,15 @@ Wear eye protection when you cut the horns.
 3. Shut the Pi down and unplug it. Plug the servos into [servo headers 2 and 4](../docs/hardware-tools.md#servo-and-driver-headers).
 4. Match the wires to the labels on the HAT. Orange is the signal, red is 5 V and brown is ground.
 5. Cut both arms of each horn 8 mm from the middle.
-6. Close two hub halves around each horn. The horn's flat face goes toward the peg.
+6. Close two adapter halves around each horn. The horn's flat face goes toward the peg.
 7. Start the Pi, and [hold the servos in the middle](../docs/hardware-tools.md#check-the-ears).
-8. Push each hub onto its shaft, with the horn's arms straight up and down.
-9. Fit a 2 × 6 mm screw through each hub. Stop when it is snug, because the shaft is plastic.
-10. Press the antennas onto the pegs. They hold the hub halves shut.
+8. Push each adapter onto its shaft, with the horn's arms straight up and down.
+9. Fit a 2 × 6 mm screw through each adapter. Stop when it is snug, because the shaft is plastic.
+10. Press the antennas onto the pegs. They hold the adapter halves shut.
 11. Move one ear at a time. Stop if it buzzes or rubs.
 12. Shut the Pi down. Move the electronics in, and snap on the lids.
 
-Don't turn a hub by hand. That can strip the servo's gears.
+Don't turn an adapter by hand. That can strip the servo's gears.
 
 ## What has been tried
 

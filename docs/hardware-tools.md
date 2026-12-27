@@ -218,13 +218,13 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 `scripts/check_ears.py` moves the servos without the rest of the program. Use it while you build a head.
 
 1. Copy it to the Pi with `scripts/deploy.sh`.
-2. Before you fit the hubs, hold both servos in the middle:
+2. Before you fit the [servo antenna mount adapters](../case/README.md#files), hold both servos in the middle:
 
    ```bash
    ssh -t zap@sparky "python3 voice/check_ears.py center"
    ```
 
-3. Fit the hubs, then press Enter to turn the signal off.
+3. Fit the adapters, then press Enter to turn the signal off.
 4. Move the ear on servo header 4, then the one on header 2. Each goes back first:
 
    ```bash
