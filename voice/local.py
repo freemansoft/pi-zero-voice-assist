@@ -14,7 +14,7 @@ import time
 from about import setup
 from commands import COMMANDS, GOES_TO_GOOGLE, STAYS_HERE, WORDS
 import whoami
-from phrases import PHRASES
+from phrases import PHRASES, Phrase
 from assistant import SpokenError, speakable
 from tools import THIS_DEVICE
 from weather import WEEKDAYS
@@ -50,6 +50,10 @@ NOT_A_TOPIC = re.compile(r"^(?:how|what|whats|who|whose|when|where|why|which|whe
 ANOTHER_REQUEST = re.compile(r"(?:[.,;!?]|\b(?:and|then|also))\s+(?:(?:and|then|also|please|can you|could you)\s+)*"
                              r"(?:tell|turn|switch|set|put|add|give|say|read|play|flash|blink|pulse|make|take|post|send|remind|cancel"
                              r"|stop|start|what|whats|who|when|where|why|how|explain|show|find|look|search|check|compare|ask)\s+\w", re.IGNORECASE)
+# "Milk and ask Alexa to turn off the fan". Only looked for if she is set up.
+ALSO_ALEXA = re.compile(rf"(?:[.,;!?]|\b(?:and|then|also))\s+(?:(?:and|then|also|please)\s+)*"
+                        rf"(?:(?:ask|tell)\s+(?:{PHRASES['alexa'].spelling})\b|(?:{PHRASES['alexa'].spelling}),)", re.IGNORECASE)
+GOES_TO_ALEXA = "If you say ask Alexa, the rest goes to Amazon, in my voice."  # if she is set up
 NOT_A_LABEL = {"a", "an", "the", "new", "another", "my", "no", "cancel", "stop", "pause", "reset", "delete", "clear",
                "check", "list", "restart", "end"}
 
@@ -113,6 +117,8 @@ def label(words: str) -> str:
 def item(words: str) -> str:
     if re.fullmatch(r"(?:of |do |about )?(?:an? )?(?:it|this|that|item|items|something|note|message|list|to|down)", words, re.IGNORECASE):
         raise ValueError(f"{words} does not say what")
+    if setup.alexa and ALSO_ALEXA.search(words):
+        raise ValueError(f"{words} is partly for Alexa")
     return words.strip(" ,;:")
 
 
@@ -162,10 +168,16 @@ def tidy_words(text: str) -> str:
     return without_politeness(re.sub(r"\b(to|two)-(?=do)", r"\1 ", text.replace("’", "'"), flags=re.IGNORECASE))
 
 
+def means_the_pi(phrase: Phrase) -> bool:
+    """Whether the phrase is for the Pi. "Alexa" isn't if she is set up, unless it wakes the Pi."""
+    return phrase is not PHRASES["alexa"] or not setup.alexa or setup.wake_phrase == phrase.words
+
+
 def without_politeness(text: str) -> str:
     # With the button, people may still say a wake phrase.
     for phrase in PHRASES.values():
-        text = phrase.remove_from(text)
+        if means_the_pi(phrase):
+            text = phrase.remove_from(text)
     text = re.sub(rf"^\W*(?:(?:hey |hi |he )?(?:{whoami.PATTERN})\b\W*)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please|okay|ok|so|now)\b\W*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:can|could|would|will) you\b\W*(?:please\b\W*)?", "", text, flags=re.IGNORECASE)
@@ -258,6 +270,12 @@ def understand(text: str) -> list[tuple[str, dict]] | None:
     return calls if calls and None not in calls else None
 
 
+def i_heard(text: str, handled_by: str) -> str:
+    """The answer to "what did you hear?"."""
+    end = "" if text[-1] in ".?!" else "."
+    return speakable(f"I heard: {text}{end} {handled_by}")
+
+
 class LocalFirst:
     """Handles simple requests itself, and passes the others on.
 
@@ -302,8 +320,11 @@ class LocalFirst:
             return "I haven't heard a request since I started."
         if what == "answer":
             return self.answer
-        end = "" if self.heard[-1] in ".?!" else "."
-        return speakable(f"I heard: {self.heard}{end} {self.handled_by}")
+        return i_heard(self.heard, self.handled_by)
+
+    def forget(self) -> None:
+        """The last request was handled elsewhere, so nothing said next follows on from one here."""
+        self.last = self.asked = None
 
     def handle(self, text: str, calls: list | None) -> str:
         said = []
@@ -332,7 +353,10 @@ class LocalFirst:
         return self.other(text)
 
     def summary(self, text: str) -> str:
-        return text.replace(GOES_TO_GOOGLE, GOES_TO_GOOGLE.replace("Google", setup.service) if self.other else STAYS_HERE)
+        rest = GOES_TO_GOOGLE.replace("Google", setup.service) if self.other else STAYS_HERE
+        if setup.alexa:
+            rest = f"{GOES_TO_ALEXA} {rest}"
+        return text.replace(GOES_TO_GOOGLE, rest)
 
     def question(self) -> str | None:
         """What the user was just asked here, and hasn't answered yet."""

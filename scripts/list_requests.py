@@ -52,9 +52,12 @@ INTRO = """# What you can say without an AI service
 
 [Back to the README](../README.md#what-stays-on-the-pi)
 
-The Pi handles these requests itself. **Anything else goes to the AI service,** if you use one. It
+The Pi handles these requests itself. **Almost anything else goes to the AI service,** if you use one. It
 often understands other wordings. A script makes this page from `voice/commands.py`, so change that instead, then run
 `python3 scripts/list_requests.py`.
+
+**[Alexa](alexa.md) is separate from the AI service.** Requests that start with "Ask Alexa" go to Amazon, if you
+set that up. If not, the Pi says why it can't ask. They aren't in the tables below.
 
 ## How to read it
 

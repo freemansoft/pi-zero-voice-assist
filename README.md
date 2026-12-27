@@ -40,7 +40,7 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 [Speech to text](docs/speech-to-text.md) · [Text to speech](docs/text-to-speech.md) ·
 [Hardware you add: pins, ears and example tools](docs/hardware-tools.md) ·
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
-[Destinations](docs/destinations.md) ·
+[Destinations](docs/destinations.md) · [Alexa](docs/alexa.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
 [What you can say without an AI service](docs/local-requests.md) ·
 [3D-printed head with moving ears](case/README.md)
@@ -97,12 +97,14 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Timed reminders | "Remind me in 20 minutes to check the oven" | Nothing |
 | Notes and to-dos | "Add milk to my list", "Take a note. The plumber comes Tuesday" | The item and the Pi's hostname, to Discord |
 | Reading them back | "What's on my list?", "Read my last five notes" | A request, to Discord |
+| [Alexa](docs/alexa.md), if you set it up | "Ask Alexa to turn off the kitchen lights" | The request, in the Pi's own voice, to Amazon |
 | **Anything else** | "What time is it in Tokyo?", "Why is the sky blue?" | **The text, to the AI service** |
 
-- **Your voice** never leaves the Pi, only text.
+- **Your voice** never leaves the Pi, only text. Alexa gets speech that the Pi makes from the text.
 - **The text goes to one AI service,** the one that you [chose](docs/destinations.md).
 - **The microphone** is always on for the wake phrase, but the Pi never saves that audio.
 - **After it asks you something,** it treats what it hears next as your answer.
+  If Alexa asked, your answer goes to Amazon.
 - **The log** stays on the Pi. It includes the text of your requests.
 - **With Gemini,** Google may use text from the free tier to improve its products. People may review it.
 - **Two simple requests** work together: "Turn the light on and set the volume to 50".
@@ -124,6 +126,8 @@ rest. Nothing goes to an AI service. There are two ways to use it:
 Some things need an AI service, such as the time in Tokyo. So do "Remind me at 5 PM" and most
 other wordings.
 Weather, Wikipedia and Discord still work, so places, topics and to-dos go to them.
+[Alexa](docs/alexa.md) works too, if you already have an Alexa Voice Service product. Most people don't.
+It needs a Pi with 1 GB of memory or more. Requests that name it go to Amazon.
 
 ### Check what it heard
 
@@ -202,7 +206,7 @@ Use [`--no-local`](docs/destinations.md#skip-the-pi) to send everything to the A
 
 ### Answering a request
 
-Everything is on the Pi except the three shaded boxes. You don't need the Mac, unless your AI
+Everything is on the Pi except the four shaded boxes. You don't need the Mac, unless your AI
 model runs on it.
 
 ```mermaid
@@ -213,6 +217,8 @@ flowchart TB
     local{"Simple request?<br/>local.py, commands.py"}
     gem["Ask the AI service<br/>assistant.py, with gemini.py<br/>or openai_style.py"]
     api["Gemini, or an<br/>OpenAI-style service"]
+    alexa["Ask Alexa, if set up<br/>ask_alexa.py, alexa.py"]
+    amazon["Amazon's Alexa"]
     tools["Do it<br/>tools.py, weather.py,<br/>wikipedia.py"]
     discord["Discord"]
     lookups["Open-Meteo<br/>and Wikipedia"]
@@ -222,6 +228,9 @@ flowchart TB
     you -->|"a press or the wake phrase, then your voice"| ears
     ears -->|"recording"| whisper
     whisper -->|"text"| local
+    whisper -->|"text that names Alexa"| alexa
+    alexa <-->|"speech and<br/>answer"| amazon
+    speech <-->|"request as speech,<br/>and Alexa's answer"| alexa
     local -->|"no: text"| gem
     gem -->|"text, never audio"| api
     api -->|"answer or tool to use"| gem
@@ -235,7 +244,7 @@ flowchart TB
     speech -->|"the reply"| out
     out -.->|"after a question,<br/>it listens again"| ears
     classDef cloud fill:#fde7c8,stroke:#b86e00,color:#000
-    class api,discord,lookups cloud
+    class api,discord,lookups,amazon cloud
 ```
 
 The diagram leaves out a few things:
@@ -253,6 +262,8 @@ by step.
 
 You only need the Mac to edit, build and deploy.
 
+Keys and logins go straight to the Pi. They are never in this repository.
+
 ```mermaid
 flowchart TB
     subgraph web["Downloads"]
@@ -260,6 +271,7 @@ flowchart TB
         files["PyPI, Hugging Face and GitHub<br/>Python packages, Whisper and<br/>Moonshine models, Piper voice"]
         debian["Debian<br/>apt packages and<br/>container image"]
     end
+    accounts["Your accounts, all optional<br/>AI service, Discord, Alexa"]
     subgraph mac["Mac"]
         repo["This repository"]
         subgraph colima["Colima (Docker, arm64)"]
@@ -268,11 +280,13 @@ flowchart TB
         build["build/pi<br/>whisper-server, whisper-cli,<br/>whisper-bench"]
         deploy["scripts/deploy.sh"]
         packages["scripts/install-packages.sh"]
+        connect["setup-gemini.sh or<br/>setup-openai.sh,<br/>setup-discord.sh,<br/>setup-alexa.sh"]
     end
     subgraph pi["The Pi"]
         setup["setup-pi.sh<br/>apt packages, sound card,<br/>servo pins with 1 GB"]
         service["install-service.sh"]
         folder["~/voice<br/>programs, binaries, models<br/>and Python environment"]
+        logins["~/.config/voice<br/>keys and logins"]
         systemd["systemd<br/>voice.service"]
         running["voice_loop.py"]
     end
@@ -289,6 +303,9 @@ flowchart TB
     debian --> setup
     debian --> container
     systemd -->|"starts at boot, and after a crash"| running
+    accounts -->|"key, address or IDs,<br/>which you type in"| connect
+    connect -->|"over SSH, once for each"| logins
+    logins -->|"read by"| running
 ```
 
 ## Set up
@@ -644,7 +661,7 @@ A tool is something the AI model can ask the Pi to do. It has two parts with the
 in `voice/tools.py`. For example, to roll dice:
 
 1. **Describe it.** Add this to the `DECLARATIONS` list, before the closing `]`. The
-   model reads it to [choose the tool and its values](docs/how-requests-are-answered.md#how-gemini-chooses-a-tool-and-its-values).
+   model reads it to [choose the tool and its values](docs/how-requests-are-answered.md#how-the-ai-service-chooses-a-tool-and-its-values).
    Leave out `parameters` if there are none:
 
    ```python

@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
+import array
 import io
+import math
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +18,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import speech  # noqa: E402
+from spoken import Spoken  # noqa: E402
 
+SOX_HAS_MP3 = shutil.which("sox") and " mp3 " in subprocess.run(["sox", "--help"], capture_output=True, text=True).stdout
 SENTENCE = SimpleNamespace(sample_rate=16000, audio_int16_bytes=b"\1\0" * 10)
 
 
@@ -204,6 +209,95 @@ class SpeechTest(unittest.TestCase):
                 self.assertTrue(speech.should_use_piper(model))
                 memory.write_text("MemTotal:  425400 kB\nMemFree:  1 kB\n")
                 self.assertFalse(speech.should_use_piper(model))
+
+    def play_mp3(self, decoded, player_status=0):
+        """Speak a reply that has its own sound. Returns what was played, and what was said instead."""
+        speech.stopped.clear()
+        self.addCleanup(speech.stopped.clear)
+        player = mock.Mock(returncode=player_status)
+        with mock.patch.multiple(speech, piper=None, rhvoice=False, speak_with_flite=mock.DEFAULT, on_end=mock.DEFAULT) as made, \
+                mock.patch.object(speech.subprocess, "Popen", return_value=player) as popen, \
+                mock.patch.object(speech.subprocess, "run", side_effect=decoded) as run, \
+                mock.patch.object(speech.volume, "apply", side_effect=lambda pcm: pcm), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.played = speech.speak(Spoken("It is noon.", b"mp3"))
+        made["on_end"].assert_called_once()
+        self.assertIsNone(speech.player)
+        self.assertEqual((run.call_args.args[0][0], run.call_args.kwargs["input"]), ("sox", b"mp3"))
+        if popen.called:
+            self.assertIn(str(speech.MP3_RATE), popen.call_args.args[0])
+        return [c.args[0] for c in player.stdin.write.call_args_list], [c.args[0] for c in made["speak_with_flite"].call_args_list]
+
+    def test_a_reply_with_its_own_sound(self):
+        pcm = b"\1\0" * speech.MP3_RATE + b"\2\0"
+        self.assertEqual(self.play_mp3([SimpleNamespace(stdout=pcm)]), ([b"\1\0" * speech.MP3_RATE, b"\2\0"], []))
+        self.assertTrue(self.played)
+
+    def test_a_sound_that_cannot_be_played(self):
+        for decoded in (FileNotFoundError("sox"), subprocess.TimeoutExpired("sox", 20), [SimpleNamespace(stdout=b"")]):
+            self.assertEqual(self.play_mp3(decoded), ([], [speech.CANNOT_PLAY]))
+            self.assertIs(self.played, False)  # so no answer is listened for
+        self.assertEqual(self.play_mp3([SimpleNamespace(stdout=b"\1\0")], player_status=1)[1], [speech.CANNOT_PLAY])
+
+    def test_stopping_does_not_wait_for_a_sound_to_be_decoded(self):
+        carry_on = threading.Event()
+        self.addCleanup(carry_on.set)
+
+        def decoded(*_, **__):
+            speech.stop()
+            carry_on.wait(5)
+        start = time.monotonic()
+        self.assertEqual(self.play_mp3(decoded), ([], []))
+        self.assertLess(time.monotonic() - start, 2)
+
+    @unittest.skipUnless(SOX_HAS_MP3 and shutil.which("ffmpeg"), "needs ffmpeg, and sox with MP3")
+    def test_decoding_a_real_mp3(self):
+        mp3 = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=440:d=1:r=44100", "-ac", "2", "-f", "mp3", "-"],
+                             stdout=subprocess.PIPE, check=True).stdout
+        rate, pcm = speech.decode(mp3)
+        self.assertAlmostEqual(len(pcm) / 2 / rate, 1, delta=0.1)
+        middle = array.array("h", pcm)[rate // 4:rate * 3 // 4]
+        self.assertAlmostEqual(sum(a < 0 <= b for a, b in zip(middle, middle[1:])), 220, delta=2)
+        self.assertEqual(speech.decode(b"not an MP3")[1], b"")
+
+    def record(self, piper=None, rhvoice=(), flite=()):
+        """rhvoice and flite have what each makes. Without it, they aren't to be used."""
+        with mock.patch.multiple(speech, piper=piper, rhvoice=rhvoice is not None, make_with_rhvoice=mock.Mock(side_effect=rhvoice or self.fail),
+                                 make_with_flite=mock.Mock(side_effect=flite or self.fail)), redirect_stderr(io.StringIO()):
+            return speech.recording("Turn it off.")
+
+    def test_a_recording_uses_the_same_voices(self):
+        broken = RuntimeError("broken")
+        self.assertEqual(self.record(FakePiper(SENTENCE)), SENTENCE.audio_int16_bytes)
+        self.assertEqual(self.record(FakePiper(broken), rhvoice=[(16000, b"rh")]), b"rh")
+        self.assertEqual(self.record(FakePiper(), rhvoice=[(16000, b"rh")]), b"rh")  # no sound
+        self.assertEqual(self.record(rhvoice=broken, flite=[(16000, b"fl")]), b"fl")
+        self.assertEqual(self.record(rhvoice=None, flite=[(16000, b"fl")]), b"fl")
+        self.assertRaises(RuntimeError, self.record, rhvoice=broken, flite=broken)
+
+    def test_a_recording_waits_for_piper(self):
+        def sentences(_):
+            self.assertTrue(speech.in_use.locked())
+            yield SENTENCE
+        self.record(SimpleNamespace(synthesize=sentences))
+        self.assertFalse(speech.in_use.locked())
+
+    def test_changing_the_rate(self):
+        def tone(pitch, rate):
+            return array.array("h", (round(10000 * math.sin(2 * math.pi * pitch * n / rate)) for n in range(rate))).tobytes()
+
+        def loudness(pcm):
+            samples = array.array("h", pcm)
+            return math.sqrt(sum(s * s for s in samples) / len(samples))
+        for rate in (8000, 22050, 24000):
+            made = array.array("h", speech.resample(tone(1000, rate), rate))
+            self.assertEqual(len(made), 16000)
+            self.assertLess(max(abs(a - b) for a, b in zip(made[100:-100], array.array("h", tone(1000, 16000))[100:-100])), 150)
+        # A sound too high for 16 kHz must not turn into a lower one.
+        self.assertLess(loudness(speech.resample(tone(10000, 24000), 24000)), 100)
+        loud = array.array("h", [32767] * 300 + [-32768] * 300).tobytes()  # must not overflow
+        self.assertEqual(max(array.array("h", speech.resample(loud, 24000))), 32767)
+        self.assertEqual(speech.resample(b"\1\0", 16000), b"\1\0")
 
     def test_missing_voice_is_not_fatal(self):
         with redirect_stdout(io.StringIO()) as out:

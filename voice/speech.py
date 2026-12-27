@@ -4,7 +4,9 @@
 
 Flite is used if they fail.
 """
+import array
 import json
+import math
 import re
 import subprocess
 import sys
@@ -13,9 +15,11 @@ import threading
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor, wait
+from operator import mul
 from pathlib import Path
 
-from listening import AUDIO_DEVICE
+from listening import AUDIO_DEVICE, RATE
+from spoken import Spoken
 from volume import Volume
 
 RHVOICE = "RHVoice-test"  # what Debian calls its command
@@ -43,6 +47,10 @@ SHORTEST_FIRST = 10
 # these words, which follow what the sentence is about.
 LONG_OPENING = 40
 VERB = r"(?<!\bthat)(?<!\bwhich)(?<!\bwho)(?<!\bit)(?<!\bthere)\s+(?=(?:is|are|was|were|has|have|had|can|will)\s)"
+
+MP3_RATE = 24000  # what MP3s are turned into, whatever they were
+CANNOT_PLAY = "Sorry, I couldn't play the answer."
+FILTER_LENGTH = 16  # samples used for each one that resample() makes
 
 volume = Volume()
 in_use = threading.Lock()  # Piper can only make one thing at a time
@@ -201,16 +209,27 @@ def stop() -> None:
         playing.kill()  # which drops the sound that aplay still holds
 
 
-def speak(text: str) -> None:
+def speak(text: str) -> bool:
+    """Say it, or play the sound that it came with. False if that sound couldn't be played."""
     start = time.monotonic()  # before splitting, which may have to wait for warm_up()
     try:
-        if piper and play_pieces(make_with_piper, for_piper(text), 1, start):
-            return
-        if rhvoice and play_pieces(make_with_rhvoice, pieces(text), 2, start):  # each piece uses only one core
-            return
-        speak_with_flite(text)
+        if not isinstance(text, Spoken):
+            speak_with_voice(text, start)
+            return True
+        if play_mp3(text.audio, start):
+            return True
+        speak_with_voice(CANNOT_PLAY, start)
+        return False
     finally:
         on_end()
+
+
+def speak_with_voice(text: str, start: float) -> None:
+    if piper and play_pieces(make_with_piper, for_piper(text), 1, start):
+        return
+    if rhvoice and play_pieces(make_with_rhvoice, pieces(text), 2, start):  # each piece uses only one core
+        return
+    speak_with_flite(text)
 
 
 def play_pieces(make, parts: list[str], at_once: int, start: float) -> bool:
@@ -220,6 +239,71 @@ def play_pieces(make, parts: list[str], at_once: int, start: float) -> bool:
         return play(as_made([makers.submit(make, part) for part in parts]), start)
     finally:
         makers.shutdown(wait=False, cancel_futures=True)  # if it was stopped, the rest isn't needed
+
+
+def play_mp3(audio: bytes, start: float) -> bool:
+    """Play a sound that came from elsewhere. False if it failed, but not if stop() was used."""
+    maker = ThreadPoolExecutor(1)  # so that stop() needn't wait for it
+    try:
+        return play(in_seconds(as_made([maker.submit(decode, audio)])), start)
+    finally:
+        maker.shutdown(wait=False)
+
+
+def decode(mp3: bytes) -> tuple[int, bytes]:
+    """Return (samples per second, 16-bit audio). There is no audio if it isn't an MP3."""
+    # sox needs Debian's libsox-fmt-mp3 for this. -V1 hides warnings, and -D adds no noise.
+    made = subprocess.run(["sox", "-V1", "-D", "-t", "mp3", "-", "-t", "raw", "-r", str(MP3_RATE), "-c", "1", "-b", "16",
+                           "-e", "signed-integer", "-L", "-"], input=mp3, stdout=subprocess.PIPE, timeout=20)
+    return MP3_RATE, made.stdout
+
+
+def in_seconds(sounds):
+    """The same sounds, a second at a time, because it takes a while to set the volume of a long one."""
+    for rate, pcm in sounds:
+        for start in range(0, len(pcm), 2 * rate):
+            yield rate, pcm[start:start + 2 * rate]
+
+
+def recording(text: str) -> bytes:
+    """What speak() would say, as 16 kHz 16-bit audio, for something that has to hear it."""
+    for wanted, make in ((piper, make_with_piper), (rhvoice, make_with_rhvoice), (True, make_with_flite)):
+        if not wanted:
+            continue
+        try:
+            rate, pcm = make(text)
+            if pcm:
+                return resample(pcm, rate)
+        except Exception as error:  # the next voice may work
+            print(f"Recording failed: {error}", file=sys.stderr, flush=True)
+    raise RuntimeError("No voice could make the recording")
+
+
+def resample(pcm: bytes, rate: int, wanted: int = RATE) -> bytes:
+    """Change the samples per second of 16-bit audio, without the high sounds that would come out wrong.
+
+    Each new sample is a weighted sum of those around its place. The weights are a windowed sinc,
+    worked out once for each place between two samples that a new one can have.
+    """
+    if rate == wanted:
+        return pcm
+    common = math.gcd(rate, wanted)
+    up, down = wanted // common, rate // common
+    cutoff = 0.9 * min(1, wanted / rate)  # of the highest sound that the old rate can hold
+    half = FILTER_LENGTH // 2
+    weights = []
+    for place in range(up):
+        away = [n - half + 1 - place / up for n in range(FILTER_LENGTH)]
+        raw = [(math.sin(math.pi * cutoff * d) / (math.pi * cutoff * d) if d else 1) * (0.5 + 0.5 * math.cos(math.pi * d / half))
+               for d in away]
+        weights.append([w / sum(raw) for w in raw])
+    samples = array.array("h", bytes(2 * (half - 1)) + pcm[:len(pcm) // 2 * 2] + bytes(2 * (half + 1)))
+    made = array.array("h")
+    for n in range(len(pcm) // 2 * up // down):
+        first, place = divmod(n * down, up)
+        value = int(sum(map(mul, weights[place], samples[first:first + FILTER_LENGTH])))
+        made.append(max(-32768, min(32767, value)))
+    return made.tobytes()
 
 
 def as_made(futures: list):

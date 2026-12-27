@@ -69,6 +69,14 @@ class AboutTest(unittest.TestCase):
         self.assertIn("don't ask an A I service", self.setup.describe("ai_model"))
         self.assertIn("work without an A I service", self.setup.describe("all"))
 
+    def test_alexa_is_mentioned_if_set_up(self):
+        for service in ("Google", ""):
+            self.setup.service = service
+            self.setup.alexa = False
+            self.assertNotIn("Alexa", self.setup.describe("ai_model"))
+            self.setup.alexa = True
+            self.assertTrue(self.setup.describe("ai_model").endswith("I only ask Alexa if you tell me to."))
+
     def test_another_service(self):
         service = openai_style.OpenAIStyle("https://api.openai.com/v1", "openai/gpt-9:mini")
         self.setup.service, self.setup.models = service.name, service.describe()

@@ -12,17 +12,30 @@ You choose one destination for each Pi. Most of them work in two steps:
 2. **The AI service gets the rest.** It answers, or asks the Pi to use a [tool](../README.md#tools). A tool
    can turn on the light or get the weather. The Pi uses it, not the AI service.
 
+[Alexa](alexa.md) is not a destination. If you set it up, requests that name Alexa skip both
+steps. That is so with every destination.
+
 ```mermaid
 flowchart TB
     you(["Your words, as text"])
+    named{"Is it a request<br/>for Alexa?"}
+    ready{"Is Alexa set up, with<br/>1 GB of memory or more?"}
+    alexa["Ask Alexa"]
+    cannot["The Pi says<br/>why it can't"]
     pi{"Can the Pi<br/>handle it?"}
     ai["Ask the AI service<br/>you chose"]
     needs{"Does it want<br/>a tool?"}
     tool["The Pi uses the tool,<br/>such as the light"]
     enough{"Can the Pi speak<br/>the result as it is?"}
     write["Ask the AI service again,<br/>with the result"]
-    reply(["The Pi speaks the reply"])
-    you --> pi
+    reply(["The Pi speaks or<br/>plays the reply"])
+    you --> named
+    named -->|"yes"| ready
+    named -->|"no"| pi
+    ready -->|"yes"| alexa
+    ready -->|"no"| cannot
+    alexa --> reply
+    cannot --> reply
     pi -->|"yes"| reply
     pi -->|"no"| ai
     ai --> needs
@@ -72,6 +85,7 @@ Add `--no-local` to send every request to the AI service, even "Turn the light o
 useful for testing how well a service uses the tools. It works with `gemini` and `openai`.
 
 - **Simple requests take longer,** and no longer stay on the Pi.
+- **Requests that name [Alexa](alexa.md)** still go to Amazon, if you set it up.
 - **Some requests stop working,** such as "Never mind" and "Say that again". A tap still cancels.
 
 ## Write your own

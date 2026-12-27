@@ -16,6 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import moonshine  # noqa: E402
 import voice_loop  # noqa: E402
 from assistant import SpokenError  # noqa: E402
+from spoken import Spoken  # noqa: E402
+
+NO_ALEXA = mock.Mock(**{"load.return_value": None})  # so that main() never finds a real one
 
 
 class FakeWhisper:
@@ -118,7 +121,7 @@ class DestinationTest(unittest.TestCase):
             service = mock.Mock(return_value="Hi.")
             with mock.patch.dict(voice_loop.DESTINATIONS, openai=lambda tools: local_first(tools, service)), \
                     mock.patch("sys.argv", ["voice_loop.py", "--destination", "openai", *options, "--text", "Never mind."]), \
-                    mock.patch.dict(sys.modules, gpiozero=mock.Mock()), mock.patch("voice_loop.signal.signal"), mock.patch("sys.stdout"):
+                    mock.patch.dict(sys.modules, gpiozero=mock.Mock(), alexa=NO_ALEXA), mock.patch("voice_loop.signal.signal"), mock.patch("sys.stdout"):
                 voice_loop.main()
             self.assertEqual(service.call_count, asked)
         with mock.patch("sys.argv", ["voice_loop.py", "--destination", "local", "--no-local"]), \
@@ -311,6 +314,14 @@ class ButtonTest(unittest.TestCase):
                                 ("Why? Nobody knows.", False), ("", False)):
             self.assertEqual(voice_loop.is_question(reply), question, reply)
 
+    def test_a_reply_with_its_own_sound_says_whether_it_is_a_question(self):
+        for words in ("Which one?", "Alexa answered."):
+            for expects_answer in (True, False):
+                self.assertEqual(voice_loop.is_question(Spoken(words, b"mp3", expects_answer)), expects_answer)
+        question = Spoken("Alexa answered.", b"mp3", expects_answer=True)
+        self.assertEqual(self.converse([question, "Set."], [b"ten"]), ([b"request", b"ten"], [question, "Set."]))
+        self.assertEqual(self.converse([Spoken("Which one?", b"mp3")], []), ([b"request"], ["Which one?"]))
+
     def test_no_answer_is_wanted_if_the_question_was_not_heard(self):
         for speak in (lambda _: self.speech.stop(), mock.Mock(side_effect=OSError)):
             with mock.patch.multiple(voice_loop, speak=speak, setup=mock.DEFAULT, print=mock.DEFAULT, create=True):
@@ -365,7 +376,7 @@ class MoonshineTest(unittest.TestCase):
 
     def start(self, *options, small):
         """Which one main() loads."""
-        with mock.patch.dict(sys.modules, gpiozero=mock.MagicMock()), mock.patch.object(sys, "argv", ["voice_loop.py", *options]), \
+        with mock.patch.dict(sys.modules, gpiozero=mock.MagicMock(), alexa=NO_ALEXA), mock.patch.object(sys, "argv", ["voice_loop.py", *options]), \
                 mock.patch.multiple(voice_loop, Moonshine=mock.DEFAULT, Whisper=mock.DEFAULT, run_loop=mock.DEFAULT,
                                     describe_moonshine=mock.DEFAULT, describe_whisper=mock.DEFAULT, Tools=mock.DEFAULT,
                                     choose_model=mock.DEFAULT, load_piper=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \

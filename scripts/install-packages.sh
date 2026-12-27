@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
 # Install the Whisper and Moonshine models, the wake word detector and the Piper voice on the Pi.
-# The detector, Piper and what runs Moonshine go in the program's own Python environment (voice/venv).
+# The detector, Piper, what runs Moonshine and what connects to Alexa go in the program's own
+# Python environment (voice/venv).
 # Run on the Mac. Safe to run again: downloads are kept in build/.
 # Usage: scripts/install-packages.sh user@host
 #
@@ -24,7 +25,7 @@ MOONSHINE=sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2
 MOONSHINE_URL=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
 MOONSHINE_SHA256=43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891
 PACKAGES=(pymicro-wakeword==2.5.0 pymicro-features==2.0.2 numpy==2.5.5 piper-tts==1.9.2 onnxruntime==1.32.0
-          sherpa-onnx==2.0.4)
+          sherpa-onnx==2.0.4 h2==4.4.1 hpack==4.2.0 hyperframe==6.2.1)
 PLATFORMS=(--platform manylinux2014_aarch64)
 for glibc in 17 27 28 34 35; do PLATFORMS+=(--platform "manylinux_2_${glibc}_aarch64"); done
 
@@ -69,4 +70,4 @@ rsync -az --delete "$WHEELS/" "$PI:voice/wheels/"
 # faults among those, which don't matter here.
 ssh "$PI" "PACKAGES='${PACKAGES[*]}'; "'cd voice && python3 -m venv --system-site-packages venv &&
     venv/bin/pip install --quiet --no-warn-conflicts --no-index --find-links wheels $PACKAGES &&
-    rm -r wheels && venv/bin/python -c "import gpiozero, pymicro_wakeword, piper_tts, sherpa_onnx; print(\"Installed.\")"'
+    rm -r wheels && venv/bin/python -c "import gpiozero, pymicro_wakeword, piper_tts, sherpa_onnx, h2.connection, hpack, hyperframe; print(\"Installed.\")"'

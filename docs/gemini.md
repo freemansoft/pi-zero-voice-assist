@@ -61,7 +61,7 @@ works when you start the program by hand.
 ## How it works
 
 [How requests are answered](how-requests-are-answered.md) has diagrams of whole requests. It
-also shows [how Gemini chooses a tool](how-requests-are-answered.md#how-gemini-chooses-a-tool-and-its-values).
+also shows [how the AI service chooses a tool](how-requests-are-answered.md#how-the-ai-service-chooses-a-tool-and-its-values).
 
 ## Where the code is
 

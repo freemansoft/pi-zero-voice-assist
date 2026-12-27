@@ -30,11 +30,13 @@ from pathlib import Path
 import speech
 from about import Request, setup
 from destinations import DESTINATIONS, without_local
+from ask_alexa import with_alexa
 from assistant import SpokenError
 from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_answer, record_until_quiet, wait_for_start
 from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
+from spoken import Spoken
 from ears import Ears
 from tools import Light, Tools
 
@@ -350,6 +352,10 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
     head_start = HeadStart(transcriber)
+    # A destination can have its own way to take an answer, which then also gets the wake phrase, if
+    # that was said again. It is only used straight after a question.
+    take_answer = getattr(destination, "take_answer", None)
+    tidy_answer = phrase.remove_from if phrase and not take_answer else str.strip
     pressed = threading.Event()
     button.when_pressed = lambda: on_press(pressed)
     speak("Ready.")
@@ -382,7 +388,7 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                             print("Cancelled while listening", flush=True)
                             break
                         # As after the wake phrase, a noise gets no reply.
-                        reply = respond_safely(head_start, destination, light, pcm, phrase.remove_from if phrase else str.strip)
+                        reply = respond_safely(head_start, take_answer or destination, light, pcm, tidy_answer)
                         asked = say(reply) and is_question(reply)
                 finally:
                     light.idle()
@@ -396,9 +402,8 @@ def say(reply: str) -> bool:
     if speech.stopped.is_set():
         print("Stopped before the reply", flush=True)
         return False
-    said = True
     try:
-        speak(reply)  # which changes the light when the sound starts
+        said = speak(reply) is not False  # which changes the light when the sound starts
     except Exception as error:
         print(f"Could not speak: {error}", file=sys.stderr, flush=True)
         said = False
@@ -407,6 +412,9 @@ def say(reply: str) -> bool:
 
 
 def is_question(reply: str) -> bool:
+    """Whether to listen for an answer. A reply with its own sound says so itself, whatever its words."""
+    if isinstance(reply, Spoken):
+        return reply.expects_answer
     return reply.rstrip(" \"'”’)").endswith("?")
 
 
@@ -478,6 +486,7 @@ def main() -> int:
     destination = DESTINATIONS[args.destination](tools)
     if args.no_local:
         destination = without_local(destination)
+    destination = with_alexa(destination, light)
     if args.text:
         for text in args.text:
             print(f"\nAsked: {text}", flush=True)

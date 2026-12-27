@@ -4,8 +4,8 @@
 
 These five requests show what costs time. We measured each time once, so expect small differences from
 [the README's timings](../README.md#how-long-answers-take). We timed Tokyo and France with Whisper `tiny`.
-`base` is normal now, and takes about 1 second longer. The examples use Gemini. An [OpenAI-style service](openai.md) takes
-the same steps, in its own format.
+`base` is normal now, and takes about 1 second longer. We used Gemini. An [OpenAI-style service](openai.md),
+such as Groq, takes the same steps in its own format. In the diagrams, "Agent API" is that service.
 
 ## A simple request: "What day is today?"
 
@@ -25,7 +25,7 @@ sequenceDiagram
     Note over Voice: 2 s of quiet: you have finished
     Whisper-->>Voice: text (about 3.7 s after the WAV)
     Voice->>Local: text
-    Note over Local: Matches a phrase in commands.py:<br/>no need to ask Gemini
+    Note over Local: Matches a phrase in commands.py:<br/>no need to ask an AI service
     Local->>Tools: call("get_date_time", {"wanted": "date"})
     Tools-->>Local: "Today is Wednesday, December 23."
     Local-->>Voice: the sentence
@@ -34,7 +34,7 @@ sequenceDiagram
     Speech->>You: "December 23."
 ```
 
-## When Gemini is needed: "Give me three flashes"
+## When an AI service is needed: "Give me three flashes"
 
 This takes one round trip. The Pi knows "Flash the light three times", but not this wording.
 
@@ -43,8 +43,8 @@ sequenceDiagram
     actor You
     participant Voice as voice_loop.py
     participant Whisper as whisper-server
-    participant Gem as assistant.py, gemini.py
-    participant API as Gemini API
+    participant Gem as assistant.py, with<br/>gemini.py or openai_style.py
+    participant API as Gemini API /<br/>Agent API
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", or press the button
@@ -59,8 +59,8 @@ sequenceDiagram
     Note over Voice: local.py: not a simple request
     Voice->>Gem: destination(text)
     Gem->>LED: quick blinks (waiting)
-    Gem->>API: POST generateContent: text, history,<br/>instructions, tool descriptions
-    API-->>Gem: functionCall flash_led, times = 3
+    Gem->>API: POST: text, history,<br/>instructions, tool descriptions
+    API-->>Gem: use the tool flash_led, times = 3
     Gem->>LED: slow blinks (working)
     Gem->>Tools: call("flash_led", {"times": 3})
     Tools->>Tools: whole_number(3, 1 to 10)
@@ -75,7 +75,9 @@ sequenceDiagram
 
 If you hold the button instead, Whisper starts when you let go.
 
-The Pi sends this to Gemini, shortened here. The key travels in the `x-goog-api-key` header:
+### What the Pi sends, and what comes back
+
+This is the format for Gemini. The Pi sends this, shortened here. The key travels in the `x-goog-api-key` header:
 
 ```json
 {"systemInstruction": {"parts": [{"text": "You are Sparky, a voice assistant..."}]},
@@ -96,25 +98,25 @@ Gemini returns this, shortened:
   "finishReason": "STOP"}]}
 ```
 
-Gemini only asks. `tools.py` checks the name and arguments, then does the work. The result
+The AI service only asks. `tools.py` checks the name and arguments, then does the work. The result
 stays in the history, so that "do it again" works.
 
 A second request follows straight away in three cases:
 
-- The tool returned data for Gemini to put into words.
+- The tool returned data for the AI service to put into words.
 - The tool failed.
 - You asked for more than one thing.
 
 Reading your Discord posts never causes a second request. The Pi speaks them, and
-[doesn't tell Gemini what they say](setup-discord.md#reading).
+[doesn't tell the AI service what they say](setup-discord.md#reading).
 
-### How Gemini chooses a tool and its values
+### How the AI service chooses a tool and its values
 
 Every request carries the `DECLARATIONS` list from `voice/tools.py`. It leaves out the ears if they can't
-move. Each tool has a
-name, a description, and the values it takes. Gemini matches your words to the descriptions.
+move. Each tool has a name, a description, and the values it takes. The service matches your words to
+the descriptions.
 
-It gets the values from your words too. These are real examples:
+It gets the values from your words too. These are real examples, from Gemini:
 
 | You say | Gemini asks for | How it got the values |
 |---|---|---|
@@ -125,26 +127,26 @@ It gets the values from your words too. These are real examples:
 
 - **It can choose badly.** "How is your processor holding up?" got the free memory. A clearer
   description helps.
-- **The Pi checks every value.** If one is wrong, the error goes back to Gemini. It can then
+- **The Pi checks every value.** If one is wrong, the error goes back to the service. It can then
   correct the value, or explain the problem to you.
 
 ## A question that needs working out: "What time is it in Tokyo?"
 
-This takes two round trips. Gemini gives the time zone, and the Pi works out the time there. The Pi
+This takes two round trips. The AI service gives the time zone, and the Pi works out the time there. The Pi
 only speaks the time by itself for [simple requests](local-requests.md).
 
 ```mermaid
 sequenceDiagram
     actor You
     participant Voice as voice_loop.py
-    participant Gem as assistant.py, gemini.py
-    participant API as Gemini API
+    participant Gem as assistant.py, with<br/>gemini.py or openai_style.py
+    participant API as Gemini API /<br/>Agent API
     participant Tools as tools.py
     You->>Voice: "What time is it in Tokyo?"
     Note over Voice: 2 s of quiet. Whisper starts during it (2.6 s)
     Voice->>Gem: text
     Gem->>API: 1st trip: text, history, tool descriptions
-    API-->>Gem: functionCall get_date_time, zone = Asia/Tokyo
+    API-->>Gem: use the tool get_date_time, zone = Asia/Tokyo
     Gem->>Tools: call("get_date_time", {"zone": "Asia/Tokyo"})
     Tools-->>Gem: {"now": "Wednesday 23 December 2026, 23:32 JST (UTC+0900)"}
     Note over Gem: Data, not a sentence: ask again
@@ -162,14 +164,14 @@ This takes two round trips. The "and" shows that you wanted more.
 sequenceDiagram
     actor You
     participant Voice as voice_loop.py
-    participant Gem as assistant.py, gemini.py
-    participant API as Gemini API
+    participant Gem as assistant.py, with<br/>gemini.py or openai_style.py
+    participant API as Gemini API /<br/>Agent API
     participant Tools as tools.py
     participant LED as LED (GPIO 25)
     You->>Voice: "Turn the light off, and tell me..."
     Voice->>Gem: the text, from Whisper (3.0 s)
     Gem->>API: 1st trip: text, history, tool descriptions
-    API-->>Gem: functionCall set_led, on = false
+    API-->>Gem: use the tool set_led, on = false
     Gem->>Tools: call("set_led", {"on": false})
     Note over Tools: Only remembers "off" for now
     Tools-->>Gem: "The light is off."
@@ -183,7 +185,7 @@ sequenceDiagram
 
 [Gemini](gemini.md#model-failure-and-fallback) shows what happens when Google is slow.
 
-## When it asks a question: "Set a timer"
+## When the assistant asks a question: "Set a timer"
 
 If a reply ends with a question mark, the program listens again. You don't need the wake phrase.
 
@@ -192,7 +194,7 @@ sequenceDiagram
     actor You
     participant Voice as voice_loop.py
     participant Whisper as whisper-server
-    participant Gem as assistant.py, gemini.py
+    participant Gem as assistant.py, with<br/>gemini.py or openai_style.py
     participant LED as LED (GPIO 25)
     You->>Voice: "Hey Jarvis", then "Set a timer"
     Voice->>Gem: the text, from Whisper
@@ -218,6 +220,8 @@ sequenceDiagram
 ```
 
 - **The Pi tries first,** as with any request. So "Never mind" also ends it, and the Pi sends nothing.
+- **[Alexa](alexa.md) differs.** Amazon says if it wants an answer, whatever the words are. Your answer
+  goes to Alexa, not to the Pi or the AI service. "Never mind" still ends it.
 - **After two answers in a row,** it can still ask something. But it waits for the wake phrase or a tap.
   `MAX_ANSWERS` in `voice/voice_loop.py` sets this.
 - **Timers and reminders wait** until this is over, then speak.

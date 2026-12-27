@@ -31,6 +31,7 @@ class Setup:
     wake_phrase: str = ""  # empty if only the button is used
     service: str = "Google"  # what is asked when the Pi can't answer, or "" for nothing
     models: str = ""  # its models, in words
+    alexa: bool = False  # whether requests can be sent to Alexa too
     current: Request = field(default_factory=Request)
     last: Request | None = None  # the last one that was answered aloud
 
@@ -62,9 +63,10 @@ class Setup:
         return f"I am speaking with {'R H Voice' if speech.rhvoice else 'Flite'}, using the voice {VOICE_NAMES.get(name, name)}."
 
     def ai_model(self) -> str:
+        alexa = " I only ask Alexa if you tell me to." if self.alexa else ""
         if not self.service:
-            return "I answer simple requests myself, and don't ask an A I service for the rest."
-        return f"I answer simple requests myself. For the rest I ask {self.models}."
+            return f"I answer simple requests myself, and don't ask an A I service for the rest.{alexa}"
+        return f"I answer simple requests myself. For the rest I ask {self.models}.{alexa}"
 
     def waking(self) -> str:
         if not self.wake_phrase:

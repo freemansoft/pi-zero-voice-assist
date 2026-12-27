@@ -18,7 +18,8 @@ HAT_PRODUCT="${HAT_PRODUCT:-/proc/device-tree/hat/product}"
 MEMORY_FILE="${MEMORY_FILE:-/proc/meminfo}"
 VOICE_HAT="Google AIY audioHAT Board v1"
 # The last line is for you to use. The others are needed; some come with the system.
-PACKAGES=(alsa-utils rsync libgomp1 sox flite rhvoice rhvoice-english
+# libsox-fmt-mp3 lets sox play Alexa's answers.
+PACKAGES=(alsa-utils rsync libgomp1 sox flite rhvoice rhvoice-english libsox-fmt-mp3
     python3-venv python3-gpiozero python3-lgpio
     git vim tmux)
 
