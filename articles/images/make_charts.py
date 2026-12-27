@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 WIDTH = 800
-BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#b4b4b4"
+BLUE, ORANGE, AQUA, GRAY = "#257de0", "#f47230", "#00b894", "#b4b4b4"
 INK, SOFT, GRID = "#191919", "#666666", "#e4e4e4"
 
 
@@ -185,6 +185,71 @@ def servo_pulses():
     save("servo-pulses.png", bottom + 38, parts)
 
 
+STEPS = [(GRAY, "Waiting for you to finish"), (BLUE, "Speech-to-text"), (ORANGE, "AI service"), (AQUA, "Starting to speak")]
+
+
+def seconds_axis(left, scale, top, bottom, last, step):
+    parts = []
+    for tick in range(0, last + 1, step):
+        x = left + tick * scale
+        parts += [line(x, top, x, bottom), text(x, bottom + 20, f"{tick} s", 13, SOFT, "middle" if tick else "start")]
+    return parts
+
+
+def first_morning():
+    """23 December 2026, from the log. Now is worked out from docs/speech-to-text.md and docs/how-requests-are-answered.md."""
+    rows = [("The first version", [1.0, 5.1, 5.8, 3.4], "15.3 s"), ("Now", [2.0, 2.5, 0, 1.0], "about 5.5 s")]
+    left, scale, top = 30, 660 / 15.3, 112
+    bottom = top + 72 * len(rows)
+    parts = heading('"What day is today?"', "From when you stop talking to the first sound of the reply, on a Pi Zero 2 W") + legend(STEPS, 92)
+    parts += seconds_axis(left, scale, top, bottom, 15, 5)
+    for index, (name, sizes, total) in enumerate(rows):
+        y, x = top + 72 * index + 34, left
+        parts.append(text(left, y - 8, name, 15, halo=True))
+        for step, size in enumerate(sizes):
+            if size:
+                width = size * scale
+                parts += [bar(x, y, width - (0 if step == 3 else 2), STEPS[step][0], rounded=step == 3),
+                          text(x + width / 2 - 1, y + 16, str(size), 13, "#ffffff" if step == 1 else INK, "middle")]
+                x += width
+        parts.append(text(x + 8, y + 16, total, 15, weight="bold", halo=True))
+    parts.append(text(30, bottom + 50, "Now adds up typical times. Speech-to-text starts during the wait, so its 2.5 s is what is left after that.", 13, SOFT))
+    save("first-morning.png", bottom + 68, parts)
+
+
+def early_start():
+    """Typical times on a Pi 3. Speech-to-text from docs/speech-to-text.md, the rest from its log, 25 to 27 December 2026."""
+    left, scale, top = 30, 690 / 8, 112
+    groups = [("Without the early start", 2.0), ("With the early start", 0.7)]
+    bottom = top + 100 * len(groups)
+    parts = heading("Speech-to-text starts before the wait is over", "A short question for an AI service, on a Pi 3. Zero is when you stop talking") + legend(STEPS, 92)
+    parts += seconds_axis(left, scale, top, bottom, 8, 1)
+    for index, (name, begin) in enumerate(groups):
+        y = top + 100 * index + 34
+        parts += [text(left, y - 8, name, 15, halo=True), bar(left, y, 2 * scale, GRAY)]
+        at = begin
+        for step, size in [(1, 3.1), (2, 1.0), (3, 1.4)]:
+            parts.append(bar(left + at * scale, y + 26, size * scale - (0 if step == 3 else 2), STEPS[step][0], rounded=step == 3))
+            at += size
+        parts.append(text(left + at * scale + 7, y + 42, f"{at:.1f} s", 15, weight="bold", halo=True))
+    save("early-start.png", bottom + 38, parts)
+
+
+def first_sound():
+    """From docs/text-to-speech.md."""
+    groups = [("40 GPIO pins", 2.3, 0.9), ("50 states", 2.0, 0.9), ("The Eiffel Tower", 2.5, 1.2), ("Old and new models", 3.8, 1.2)]
+    left, scale, top = 180, 140, 122
+    bottom = top + 68 * len(groups)
+    parts = heading("A shorter first phrase is heard sooner", "Time until the first sound of four replies, with Piper on a Pi 3")
+    parts += legend([(GRAY, "Before"), (BLUE, "With the first phrase split")], 92) + seconds_axis(left, scale, top - 6, bottom, 4, 1)
+    for index, (name, before, after) in enumerate(groups):
+        y = top + 68 * index + 6
+        parts.append(text(30, y + 28, name))
+        for value, color, down in [(before, GRAY, 0), (after, BLUE, 24)]:
+            parts += [bar(left, y + down, value * scale, color), text(left + value * scale + 7, y + down + 16, f"{value} s", halo=True)]
+    save("first-sound.png", bottom + 38, parts)
+
+
 if __name__ == "__main__":
-    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses):
+    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses, first_morning, early_start, first_sound):
         draw()

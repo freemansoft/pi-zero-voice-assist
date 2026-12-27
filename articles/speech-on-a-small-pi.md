@@ -1,6 +1,6 @@
 # Choosing speech recognition and voices to fit your Raspberry Pi's memory
 
-The best speech-to-text and text-to-speech for a Raspberry Pi depend on how much memory it has. A Pi Zero 2 W has 512 MB, and a Pi 3 has 1 GB. Both can do all of the speech processing locally, if we pick the right software for each.
+The best speech-to-text and text-to-speech for a Raspberry Pi depend on how much memory it has. Two of the cheapest are a Pi Zero 2 W, with 512 MB, and a Pi 3, with 1 GB. Both can do all of the speech processing locally, if we pick the right software for each.
 
 My [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) checks the memory when it starts, and picks its text-to-speech to match. I tried three speech-to-text models and 18 voice options to work out what it should pick:
 
