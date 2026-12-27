@@ -22,8 +22,11 @@ from fallback import first_answer, ready
 from net import Connection, NearbyConnection
 
 FILE = Path.home() / ".config" / "voice" / "openai.json"  # address, models and perhaps a key
-REPLY_TIMEOUT_S = 60  # a server at home may have to load the model first
-NEXT_TIMEOUT_S = 20  # in the cloud, when there is another model to ask
+HOME_TIMEOUT_S = 60  # a server at home may have to load the model first
+CLOUD_TIMEOUT_S = 20
+# In the cloud, ask the next model too if there is no answer after this long. The slowest of 38 from
+# Groq took 2.8 s. The first carries on, because some models think for longer than this.
+NEXT_AFTER_S = 3.0
 REST_S = 60  # for a model that is over its limit, if the service doesn't say how long
 MAX_TOKENS = 2048  # which includes any thinking
 NAMES = {"api.openai.com": "OpenAI", "api.groq.com": "Groq", "openrouter.ai": "OpenRouter", "api.mistral.ai": "Mistral",
@@ -107,16 +110,20 @@ class OpenAIStyle:
         self.calls = 0
 
     @property
+    def at_home(self) -> bool:
+        return self.url.scheme == "http"
+
+    @property
     def name(self) -> str:
         """For saying aloud."""
-        if self.url.scheme == "http":
+        if self.at_home:
             return "the A I server on your network"
         return NAMES.get(self.url.hostname, self.url.hostname)
 
-    def post(self, body: dict, timeout: float = REPLY_TIMEOUT_S) -> tuple[int, str, str]:
+    def post(self, body: dict) -> tuple[int, str, str]:
         """The status, the reply, and how long to wait if the service says so."""
         kind = Connection if self.url.scheme == "https" else NearbyConnection
-        connection = kind(self.url.hostname, self.url.port, timeout=timeout)
+        connection = kind(self.url.hostname, self.url.port, timeout=HOME_TIMEOUT_S if self.at_home else CLOUD_TIMEOUT_S)
         headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {self.key}"} if self.key else {})}
         try:
             try:
@@ -139,9 +146,10 @@ class OpenAIStyle:
         request = {"tools": to_functions(tools),
                    "messages": [{"role": "system", "content": instructions}, *(o for m in messages for o in to_openai(m))]}
         models = ready(self.models, self.resting)
-        # One at a time: asking two at once would use up limits, or make a server at home load both.
+        # At home, never two at once, because the server would have to load both.
+        wait = None if self.at_home else NEXT_AFTER_S
         try:
-            status, reply = first_answer([lambda m=m: self.ask_model(m, request, m == models[-1]) for m in models], hopeless)
+            status, reply = first_answer([lambda m=m: self.ask_model(m, request) for m in models], hopeless, wait)
         except (OSError, http.client.HTTPException) as error:
             raise SpokenError(f"I can't reach {self.name} right now.") from error
         except (ValueError, LookupError, TypeError, AttributeError) as error:
@@ -150,16 +158,15 @@ class OpenAIStyle:
             raise SpokenError(self.explain(status, reply))
         return reply
 
-    def ask_model(self, model: str, request: dict, last: bool) -> tuple:
+    def ask_model(self, model: str, request: dict) -> tuple:
         """200 and the message, or another status and what the service said."""
-        timeout = REPLY_TIMEOUT_S if last or self.url.scheme == "http" else NEXT_TIMEOUT_S
         start = time.monotonic()
         try:
             limit = self.limits.get(model, "max_tokens")
-            status, reply, wait = self.post({**request, "model": model, limit: MAX_TOKENS}, timeout)
+            status, reply, wait = self.post({**request, "model": model, limit: MAX_TOKENS})
             if status == 400 and limit == "max_tokens" and "max_completion_tokens" in reply:
                 limit = self.limits[model] = "max_completion_tokens"  # OpenAI's newer models insist on this name
-                status, reply, wait = self.post({**request, "model": model, limit: MAX_TOKENS}, timeout)
+                status, reply, wait = self.post({**request, "model": model, limit: MAX_TOKENS})
         except (OSError, http.client.HTTPException) as error:
             print(f"{model} failed: {error!r}", file=sys.stderr, flush=True)
             if isinstance(error, TimeoutError):

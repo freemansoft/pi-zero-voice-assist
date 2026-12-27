@@ -48,11 +48,13 @@ carries, so the assistant refuses to use one on the internet.
 If you gave several models, the assistant asks the next one when a model:
 
 - **Refuses,** such as when it is over its limit, too busy, or missing.
-- **Takes over 20 s,** for a service in the cloud. A server at home gets 60 s, to load the model. So does the last model.
+- **Takes over 3 s,** for a service in the cloud. The slow model carries on, and the assistant uses the first answer.
+- **Takes over 60 s,** for a server at home. It may have to load the model first.
 
 What to know:
 
-- **The assistant asks them one at a time.** Gemini differs: [its backups](gemini.md#model-failure-and-fallback) start while a slow model still works.
+- **A slow answer can use two requests** of your limits, or more. Each model in the cloud gets 20 s at most.
+- **At home, the assistant asks one model at a time,** so that the server never has to load two.
 - **It skips a model over its limit** until the service says it is ready. That is a minute if it doesn't say.
 - **A bad key,** or no connection, stops the search. No other model could help.
 - **Tools don't run twice.** Only the answer that the assistant uses can run them.

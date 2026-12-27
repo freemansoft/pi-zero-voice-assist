@@ -624,7 +624,7 @@ What keeps it quick:
 
 - **Transcribing starts early,** while the assistant waits to be sure that you have finished.
 - **No round trip** for simple requests, and one for most others.
-- **It asks another model** when one is busy. With Gemini, it also does that when one is slow.
+- **It asks another model** when one is busy, or slow. With Gemini, slow means over 1 second. For other cloud services, it is 3.
 - **Speech starts early,** because the program splits a long first sentence at a comma. With Piper, it [splits the first phrase again](docs/text-to-speech.md#2-it-makes-long-sentences-in-pieces).
 - **Piper works ahead,** making the next phrase while one plays. The program splits long phrases so that
   it keeps up. On a Pi 3, it takes 0.7 s to make each second of speech. [Gaps](docs/text-to-speech.md#gaps-in-the-speech) still happen.

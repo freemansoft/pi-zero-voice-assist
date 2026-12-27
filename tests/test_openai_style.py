@@ -177,6 +177,28 @@ class OpenAIStyleTest(unittest.TestCase):
             self.assertEqual((self.ask("Hi."), self.ask("Hi.")), ("Hello.", "Hello."))
         self.assertEqual([c.args[0]["model"] for c in post.call_args_list], ["best", "next", "next"])
 
+    def test_next_model_is_asked_too_when_one_in_the_cloud_is_slow(self):
+        def post(body):
+            if body["model"] == "best":
+                time.sleep(0.3)
+            return 200, json.dumps(says(f"From {body['model']}.")[1]), ""
+        for address, answer in (("https://api.groq.com/openai/v1", "From next."), (self.address, "From best.")):
+            service = openai_style.OpenAIStyle(address, "best,next", "sekret")
+            with self.subTest(address), mock.patch.object(service, "post", side_effect=post) as asked, \
+                    mock.patch.object(openai_style, "NEXT_AFTER_S", 0.05):
+                self.assertEqual(Assistant(self.tools, service)("Hi."), answer)
+                self.assertEqual(asked.call_count, 1 if service.at_home else 2)
+                time.sleep(0.3)  # for the slow one to end
+
+    def test_a_server_at_home_gets_longer(self):
+        for address, kind, seconds in (("https://api.groq.com/openai/v1", "Connection", openai_style.CLOUD_TIMEOUT_S),
+                                       (self.address, "NearbyConnection", openai_style.HOME_TIMEOUT_S)):
+            with self.subTest(address), mock.patch.object(openai_style, kind) as connection:
+                connection.return_value.connect.side_effect = OSError
+                with self.assertRaises(openai_style.Unreachable):
+                    openai_style.OpenAIStyle(address, "m").post({})
+                self.assertEqual(connection.call_args.kwargs["timeout"], seconds)
+
     def test_a_tool_runs_once_when_the_model_changes(self):
         self.service.models = ["best", "next"]
         self.tools.call.return_value = {"now": "noon"}
