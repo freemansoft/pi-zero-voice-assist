@@ -7,8 +7,8 @@ part "Back cover" {
 
   use body = part("body.part")
   param thick = 3 mm in 2.4..3 mm "Thickness"
-  // why: about the overlap of the user's printed AdaBot lids. More makes a firmer click.
-  param catch = 0.5 mm in 0.3..0.65 mm "How far the bumps reach into the body's walls"
+  // why: the user found 0.5 too small unless it is snug. This nearly fills the body's grooves, so the cover can't shift far enough to let go.
+  param catch = 0.65 mm in 0.3..0.65 mm "How far the bumps reach into the body's walls"
   param play = 0.25 mm in 0.2..0.4 mm "Gap round the lip"
   let lip_long = 7 mm
   let tall = body.back_height

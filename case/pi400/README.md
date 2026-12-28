@@ -54,6 +54,7 @@ Both versions use the same board rail, spacer rings and cut metal plate.
 - **Rail keeps two screws.** Without them, a tug on a plug could pull the back cover off.
 - **Bodies print face down.** Standing on its back end, the Voice HAT body's roof leaned out by 40 degrees. Now it leans in by 32.
 - **Clips follow the AdaBot head.** Its lid has a small bump that overlaps a ridge in the wall by about 0.5 mm.
+- **Back cover grips deeper than that.** Its bumps reach 0.65 mm into grooves 0.75 mm deep. The cover can then shift only about 0.1 mm.
 - **Front has a pattern of six-sided holes.** They go through only at the speaker. Many small round holes made the print slow.
 - **Speaker screws stay short.** Longer ones could break through the front.
 - **Rail and rings are PETG.** They hold the warm metal plate, so PLA could soften.
@@ -81,15 +82,16 @@ We checked the Pi board's sizes against two cases on Printables:
 - **Board rail:** we printed it in PETG, and it fits the board. Our print lacks the two holes for the board's front corners. A 2.1 mm drill can add them.
 - **Heat, with the cut plate on the open rail:** all four cores were busy for 20 minutes. The highest temperature was 67.6 °C, and the Pi didn't slow down.
 - **Older front panel:** we printed one with the hexagon pattern. It doesn't fit the new body.
+- **Tab test:** all three pieces fell out, so it proved nothing. The bracket bends too easily, and nothing holds the foot of a piece. We kept 0.7 mm.
 - **In the design tool only:** the parts don't overlap, and no part needs supports.
 
 ## Still to do
 
 Both versions:
 
-- [ ] Print the tab test. The pieces with 1, 2 and 3 dots catch by 0.5, 0.7 and 0.9 mm. See which clicks best.
 - [ ] Print the back cover, then try the plugs and the USB drive. A drive up to about 12 mm thick should fit.
 - [ ] Print the body. Slide the bare rail under its hooks, and line up its two rear screw holes.
+- [ ] Print the front panel, and try its clips in the body before any electronics go in.
 - [ ] Repeat the heat test in the closed case. Under 70 °C is good. Over 75 °C, stop and check the plate's gray pad.
 - [ ] Ask someone qualified to check the finished build before you use it.
 
@@ -108,17 +110,17 @@ Change these sizes if a click is too loose or too stiff. You can then reprint ju
 |---|---|---|---|---|
 | Panel, top | `tab_catch` | Front panel | 0.7 mm | 0.4 to 0.9 mm |
 | Panel, bottom | `low_catch` | Front panel | 0.5 mm | 0.3 to 0.65 mm |
-| Back cover | `catch` | Back cover | 0.5 mm | 0.3 to 0.65 mm |
+| Back cover | `catch` | Back cover | 0.65 mm | 0.3 to 0.65 mm |
 
 The design tool simulated the force to close and open each part, in newtons. Ten newtons is about 1 kg.
-We haven't tested any clip by hand.
+We haven't tested the clips on a real panel, cover or body.
 
 | Part | Tight print | Usual print | Loose print |
 |---|---|---|---|
 | Voice HAT panel | 98 in, 120 out | 44 in, 60 out | 12 in, 17 out |
 | ReSpeaker panel | 35 in, 45 out | 19 in, 27 out | 8 in, 11 out |
-| Voice HAT cover | 52 in, 49 out | 30 in, 28 out | 7 in, 8 out |
-| ReSpeaker cover | 24 in, 36 out | 13 in, 18 out | 5.5 in, 7.6 out |
+| Voice HAT cover | 62 in, 64 out | 38 in, 38 out | 10 in, 13 out |
+| ReSpeaker cover | 29 in, 49 out | 16 in, 25 out | 7 in, 11 out |
 
 The panel's figures are for setting the bottom in first, then tilting the top home. The tool gave no figure for
 pushing it straight in.
