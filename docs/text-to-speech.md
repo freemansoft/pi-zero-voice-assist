@@ -4,10 +4,10 @@
 
 The Pi makes the assistant's speech by itself. None of the voices uses the cloud.
 
-RHVoice, Flite and Piper are all installed. [Memory](../README.md#memory) decides which one speaks:
+[Memory](../README.md#memory) decides which voice speaks. The install skips Piper on a 512 MB board:
 
-- **512 MB or less:** RHVoice `slt`, which needs about 20 MB a phrase.
-- **More than 512 MB:** Piper `en_US-lessac-low`. It sounds more natural, but needs about
+- **512 MB:** RHVoice `slt`, which needs about 20 MB a phrase.
+- **1 GB or more:** Piper `en_US-lessac-low`. It sounds more natural, but needs about
   200 MB.
 
 If Piper fails, RHVoice speaks. If that fails, Flite does.
@@ -63,6 +63,13 @@ We tried these on the Pi Zero 2 W, on 23 December 2026.
 
 This only matters if Piper speaks on a 512 MB board. We worked it out on the Pi Zero 2 W
 **with Whisper `tiny`**. `--tts piper` chooses `tiny` there by itself.
+
+The install skips both on a 512 MB board. To add them, run this on the Mac:
+
+```bash
+scripts/install-downloads.sh zap@sparky piper tiny
+```
+
 
 About 195 MB was free before loading a voice. Piper needs nearly all of that at its
 peak. `voice/speech.py` does two things about it.

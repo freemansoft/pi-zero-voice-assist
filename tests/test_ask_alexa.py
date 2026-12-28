@@ -95,7 +95,7 @@ class AlexaTestCase(unittest.TestCase):
         self.service = mock.Mock(return_value="The service answered.")
         for patcher in (mock.patch.dict(sys.modules, {"alexa": mock.Mock(**{"load.side_effect": self.load}), "h2": mock.Mock(), "h2.connection": mock.Mock()}),
                         mock.patch.object(ask_alexa, "SETTINGS", Path(__file__)),  # any file
-                        mock.patch.object(speech, "small_system", lambda: self.small),
+                        mock.patch("memory.size", lambda: "small" if self.small else "medium"),
                         mock.patch.object(ask_alexa.setup, "alexa", False), mock.patch.object(ask_alexa.setup, "service", "Google"),
                         mock.patch.object(ask_alexa.setup, "wake_phrase", "Hey Jarvis")):
             patcher.start()
@@ -160,7 +160,7 @@ class RoutingTest(AlexaTestCase):
     def test_h2_is_not_needed_to_start(self):
         """Nor is alexa.py loaded, or anything printed, if she isn't set up."""
         code = ("import sys, pathlib; sys.modules['h2'] = None; import ask_alexa, voice_loop; ask_alexa.SETTINGS = pathlib.Path('/nowhere/alexa.json'); "
-                "ask_alexa.speech.small_system = lambda: False; "
+                "ask_alexa.memory.size = lambda: 'medium'; "
                 "voice_loop.with_alexa(print, None); assert 'alexa' not in sys.modules")
         done = subprocess.run([sys.executable, "-c", code], cwd=VOICE, check=True, capture_output=True)
         self.assertEqual((done.stdout, done.stderr), (b"", b""))

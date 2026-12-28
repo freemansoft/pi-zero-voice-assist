@@ -35,6 +35,7 @@ These apply to every page, and to the text in tables:
 | `voice/commands.py` | Run `python3 scripts/list_requests.py`, which writes `docs/local-requests.md` |
 | A tool in `voice/tools.py` | The Tools table in the README |
 | An option of `voice_loop.py` | Options in the README, and `scripts/install-service.sh` |
+| A memory limit, in `voice/memory.py` | The table in the README's Memory section, and the copy in `scripts/install-system.sh` |
 | What is sent, or where | "What stays on the Pi" in the README, and the integration's page |
 
 ## Tests
@@ -57,4 +58,6 @@ They need no Pi. `tests/test_docs.py` fails if:
 - **Each AI service has its own file,** such as `voice/gemini.py`. All that is particular to it
   goes there. `voice/assistant.py` has what they share, and knows no service's format.
 - **Connect with `Connection` in `voice/net.py`.** The docs test uses that to find integrations.
+- **Only `voice/memory.py` defines the memory limits.** Use its `small()` and `large()`. In the docs, write
+  "1 GB or more" or "2 GB or more", and link to the README's Memory section.
 - **Never print or commit** a key, token or webhook address. This repository is public.

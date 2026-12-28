@@ -11,7 +11,7 @@ A press of under a second counts as a tap.
 **To stop the assistant,** tap the button while it is listening, thinking or speaking. Tap again to
 ask something else.
 
-The Pi turns your speech into text with Whisper. It answers
+The Pi turns your speech into text with Whisper or Parakeet. It answers
 [simple requests](#what-stays-on-the-pi) itself. An AI service answers the rest, from the text
 only. It is Google's [Gemini](docs/gemini.md), or an [OpenAI-style service](docs/openai.md).
 
@@ -91,7 +91,7 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
 | Time and date | "What time is it?", "What day is today?" | Nothing |
 | Device status | "How hot are you?", "What is your status?" | Nothing |
-| Its own setup | "What is your setup?", "What Whisper model are you using?", "How long did that take?" | Nothing |
+| Its own setup | "What is your setup?", "What speech model are you using?", "How long did that take?" | Nothing |
 | [Self-test](docs/self-test.md) | "Run a self-test" | A check of each service, with nothing you said |
 | What it heard | "What did you hear?", "Say that again" | Nothing |
 | [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
@@ -180,7 +180,7 @@ The answers come from the running program, so they match your options.
 | Ask | It says |
 |---|---|
 | "How are you set up?" | A summary, and what else you can ask |
-| "Tell me about your Whisper model" or "How big is your window?" | The speech to text model and its size. Then the [windows](docs/speech-to-text.md#from-recording-to-window), and the longest request |
+| "Tell me about your speech model" or "How big is your window?" | The speech to text model and its size. Then the [windows](docs/speech-to-text.md#from-recording-to-window), and the longest request |
 | "What voice are you using?" | The speaking program and voice |
 | "What AI model are you using?" | The models it asks, in order |
 | "What is your wake word?" | The phrase to say |
@@ -217,7 +217,7 @@ model runs on it.
 flowchart TB
     you(["You: button and microphones"])
     ears["Listen<br/>listening.py, wake.py"]
-    whisper["Speech to text<br/>whisper-server"]
+    whisper["Speech to text<br/>Whisper or Parakeet"]
     local{"Simple request?<br/>local.py, commands.py"}
     gem["Ask the AI service<br/>assistant.py, with gemini.py<br/>or openai_style.py"]
     api["Gemini, or an<br/>OpenAI-style service"]
@@ -254,7 +254,7 @@ flowchart TB
 The diagram leaves out a few things:
 
 - **`voice_loop.py`** runs every step except Whisper, which is a separate program.
-  [Moonshine](docs/speech-to-text.md#moonshine) runs inside it instead.
+  [Parakeet](docs/speech-to-text.md#parakeet) and [Moonshine](docs/speech-to-text.md#moonshine) run inside it.
 - **Some results** go back to the AI service, which puts them into words.
 - **Discord** only plays a part if you [set it up](docs/setup-discord.md). It has
   [its own diagrams](docs/setup-discord.md#how-it-works).
@@ -272,7 +272,7 @@ Keys and logins go straight to the Pi. They are never in this repository.
 flowchart TB
     subgraph web["Downloads"]
         github["GitHub<br/>whisper.cpp source"]
-        files["PyPI, Hugging Face and GitHub<br/>Python packages, Whisper and<br/>Moonshine models, Piper voice"]
+        files["PyPI, Hugging Face and GitHub<br/>Python packages, speech models,<br/>Piper voice"]
         debian["Debian<br/>apt packages and<br/>container image"]
     end
     accounts["Your accounts, all optional<br/>AI service, Discord, Alexa"]
@@ -347,11 +347,13 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 
    It warns you if it can't find the Voice HAT, and carries on.
 
-2. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
+2. Install the wake word detector, and the [speech models and voice that suit the Pi's memory](#memory), once:
 
    ```bash
    scripts/install-downloads.sh zap@sparky
    ```
+
+   To use [another speech model](docs/speech-to-text.md#install-another-model), add its name.
 
 3. Build whisper.cpp for the Pi. Skip this if you built it for another Pi. Set `DOCKER_CONTEXT` if you
    have several Docker engines:
@@ -427,10 +429,11 @@ You can combine these, by hand or [at boot](#start-at-boot).
 |---|---|
 | None | Listens for "Hey Jarvis", uses Gemini, and chooses models by [memory](#memory) |
 | `--tts piper`, `rhvoice` or `flite` | Speaks with that [voice](#text-to-speech). Otherwise, [memory](#memory) decides |
-| `--stt whisper` | Turns [speech into text](#speech-to-text) with Whisper. This is the default |
+| `--stt whisper` | Turns [speech into text](#speech-to-text) with Whisper. Otherwise, [memory](#memory) decides |
 | `--stt whisper-base` or `whisper-tiny` | The same, accurately or quickly |
-| `--stt whisper-small` | The same, more accurately but much more slowly. This is a trial, and needs a [model that you add](docs/speech-to-text.md#a-bigger-whisper-model) |
-| `--stt moonshine` | Uses [Moonshine](docs/speech-to-text.md#moonshine) instead. It needs more than 512 MB |
+| `--stt whisper-small` | The same, more accurately but [much more slowly](docs/speech-to-text.md#a-bigger-whisper-model). This is a trial |
+| `--stt moonshine` | Uses [Moonshine](docs/speech-to-text.md#moonshine) instead. It needs a Pi with 1 GB or more |
+| `--stt parakeet` | Uses [Parakeet](docs/speech-to-text.md#parakeet) instead. It needs a Pi with 2 GB or more, and is the default there |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |
 | `--destination local` | Uses [local-only mode](#local-only-mode): nothing goes to an AI service |
@@ -527,23 +530,29 @@ It ignores the phrase while it is thinking or speaking.
 
 ## Speech to text
 
-Whisper runs on the Pi, so no recording leaves it. Choose a model with `--stt`:
+Whisper or Parakeet runs on the Pi, so no recording leaves it. [Memory](#memory) decides which one:
+
+- **Less than 2 GB:** Whisper `base`.
+- **2 GB or more:** [Parakeet](docs/speech-to-text.md#parakeet). On a Pi 400, it got 85 of 100 test recordings right, and Whisper `base` got 73.
+
+Choose one yourself with `--stt`. We tested these on a Zero 2 W:
 
 | Option | Fully right, near | Time for a short request |
 |---|---|---|
-| `whisper-base` (normal) | 79% | 3.7 s |
+| `whisper-base` | 79% | 3.7 s |
 | `whisper-tiny` | 62% | 2.5 s |
-| `moonshine`, with more than 512 MB | 73% | 1.3 to 2.0 s |
+| `moonshine`, on a Pi with 1 GB or more | 73% | 1.3 to 2.0 s |
 
+The Pi 400 test used other recordings, so don't compare its numbers with this table.
 With a real voice, Moonshine did worse. [Speech to text](docs/speech-to-text.md) has the tests
 and the settings to tune. It also shows how a recording starts and ends.
 
 ## Text to speech
 
-RHVoice, Flite and Piper are all installed. [Memory](#memory) decides which one speaks:
+[Memory](#memory) decides which voice speaks:
 
-- **512 MB or less:** RHVoice, which needs about 20 MB a phrase.
-- **More than 512 MB:** Piper. It sounds more natural, but needs about 200 MB.
+- **512 MB:** RHVoice, which needs about 20 MB a phrase. The install skips Piper.
+- **1 GB or more:** Piper. It sounds more natural, but needs about 200 MB.
 
 Choose one yourself with `--tts`. [Text to speech](docs/text-to-speech.md) compares 18 voices,
 and explains how to change to another.
@@ -552,13 +561,20 @@ and explains how to change to another.
 
 The program looks at the memory that Linux reports, and chooses:
 
-| Memory | Voice | Whisper | [Ears](docs/hardware-tools.md#moving-ears) |
-|---|---|---|---|
-| 512 MB or less | RHVoice | `base` | No |
-| 512 MB or less, with `--tts piper` | Piper | `tiny` | No |
-| More than 512 MB | Piper | `base` | Yes, with servos |
+| Pi's memory | Such as | Speech to text | Voice | [Alexa](docs/alexa.md) and [ears](docs/hardware-tools.md#moving-ears) |
+|---|---|---|---|---|
+| 512 MB | Pi Zero 2 W | Whisper `base` | RHVoice | No |
+| 1 GB | Pi 3 | Whisper `base` | Piper | Yes, if set up |
+| 2 GB or more | Pi 400 | Parakeet | Piper | Yes, if set up |
 
-`--stt` and `--tts` override the voice and Whisper. Moonshine only works above 512 MB.
+- **There are two limits,** 512 MB and 1.5 GB. The Pi has to report more than that to Linux. They are in
+  `voice/memory.py`.
+- **They are below 1 GB and 2 GB,** because Linux always reports less than a Pi has.
+- **Only memory counts,** not the processor.
+- **The install uses the same limits.** It only downloads what the Pi will use, and Whisper `base` as a backup.
+- **`--stt` and `--tts` override this.** You may have to [install](docs/speech-to-text.md#install-another-model) what
+  you choose. Moonshine needs 1 GB or more, and Parakeet needs 2 GB or more.
+- **With `--tts piper` on a 512 MB Pi,** Whisper uses `tiny`, if you installed it.
 
 ### On the Pi Zero 2 W, with 512 MB
 
@@ -605,8 +621,14 @@ The rest are estimates from the Zero 2 W:
 - **Start with no options.** There is plenty of room.
 - **Use a good power supply,** of 5.1 V and 2.5 A for a Pi 3. A weak one slows it down.
 - **A Pi 3** has the same kind of processor as the Zero 2 W. **A Pi 4 or 5** is faster.
-- **A bigger Whisper model** should fit, but will be slower. Add it to `MODELS` in
-  `scripts/install-downloads.sh`, and to `WHISPER_MODELS` in `voice/voice_loop.py`.
+
+### With 2 GB or more
+
+Parakeet and Piper run together. On a Pi 400 with 4 GB, we measured about 1.2 GB in use on 28 December 2026.
+We haven't tried a Pi with 2 GB.
+
+- **Whisper `small`** fits too, but [it took 4.9 s where Parakeet took 1.6 s](docs/speech-to-text.md#parakeet).
+- **If Parakeet can't load,** the Pi uses Whisper `base`. It doesn't do that if you chose `--stt parakeet`.
 
 ### On another board, or without the Voice HAT
 
@@ -632,7 +654,7 @@ have stopped adds 2 seconds. We measured them on 23 December 2026.
 
 **Three things have changed since:**
 
-- Whisper `base` adds about 1 second to most requests.
+- Whisper `base` adds about 1 second to most requests. We haven't timed Parakeet in this way.
 - The Pi now answers simple requests itself. That saves the time in the Gemini column.
 - Transcribing now [starts early](docs/speech-to-text.md#starting-early), before the wait is over. That saves 1.3 to 1.5 seconds on most short requests.
 

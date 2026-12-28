@@ -17,14 +17,14 @@ class Request:
     """How long each part of a request took, in seconds."""
     recorded: float = 0
     window: float = 0
-    whisper: float = 0  # or Moonshine; only the wait after the recording, if it started early
+    whisper: float = 0  # or Moonshine or Parakeet; only the wait after the recording, if it started early
     reply: float = 0
     speech: float = 0
 
 
 @dataclass
 class Setup:
-    engine: str = "Whisper"  # or Moonshine
+    engine: str = "Whisper"  # or Moonshine or Parakeet
     whisper: str = ""  # the name of its model, such as base
     whisper_mb: int = 0
     windows: list = field(default_factory=list)  # (longest recording, window) in seconds

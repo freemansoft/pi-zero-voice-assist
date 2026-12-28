@@ -27,12 +27,14 @@ import uuid
 import wave
 from pathlib import Path
 
+import memory
+import parakeet
 import speech
 from about import Request, setup
 from destinations import DESTINATIONS, without_local
 from ask_alexa import with_alexa
 from assistant import SpokenError
-from listening import BLOCK_S, MAX_RECORD, RATE, Microphone, level, record_after_press, record_answer, record_until_quiet, wait_for_start
+from listening import BLOCK_S, EARLY, EARLY_IF_KEPT, MAX_RECORD, RATE, Microphone, level, record_after_press, record_answer, record_until_quiet, wait_for_start
 from moonshine import Moonshine, size_mb
 from phrases import DEFAULT, PHRASES, Phrase
 from speech import load_piper, speak
@@ -70,10 +72,10 @@ MAX_BOOST = 40.0
 
 BASE = Path.home() / "voice"
 SERVER_BIN = BASE / "bin" / "whisper-server"
-# The first is more accurate. The second is quicker and needs about 40 MB less memory,
-# but repeats itself with a window shorter than the full one.
+# base is normal. tiny is quicker and needs about 40 MB less memory, but makes more mistakes, and
+# repeats itself with a window shorter than the full one. small is more accurate, but much slower.
 WHISPER_MODELS = {"base": "ggml-base.en-q5_1.bin", "tiny": "ggml-tiny.en-q5_1.bin", "small": "ggml-small.en-q5_1.bin"}
-SPEECH_TO_TEXT = ["whisper", *(f"whisper-{name}" for name in WHISPER_MODELS), "moonshine"]
+SPEECH_TO_TEXT = ["whisper", *(f"whisper-{name}" for name in WHISPER_MODELS), "moonshine", "parakeet"]
 VOICES = ["piper", "rhvoice", "flite"]
 SERVER_PORT = 8178
 
@@ -114,7 +116,8 @@ def choose_model(name: str | None, prefer_small: bool = False) -> str:
     wanted = [name] if name else ["tiny", "base"] if prefer_small else ["base", "tiny"]
     if found := next((n for n in wanted if (BASE / "models" / WHISPER_MODELS[n]).exists()), None):
         return found
-    raise RuntimeError(f"Whisper model not found: {name or 'any'}. Run scripts/install-downloads.sh on the Mac.")
+    raise RuntimeError(f"Whisper model not found: {name or 'any'}. "
+                       f"Run scripts/install-downloads.sh USER@HOST{f' {name}' if name not in (None, 'base') else ''} on the Mac.")
 
 
 def describe_whisper(model: str) -> None:
@@ -132,6 +135,11 @@ def describe_moonshine() -> None:
     setup.windows = [(MAX_RECORD * BLOCK_S, 0)]
 
 
+def describe_parakeet() -> None:
+    describe_moonshine()
+    setup.engine, setup.whisper, setup.whisper_mb = "Parakeet", "v2", parakeet.size_mb()
+
+
 class Whisper:
     """A whisper-server process that keeps the model loaded."""
 
@@ -139,8 +147,17 @@ class Whisper:
         self.model = model
         self.url = f"http://127.0.0.1:{SERVER_PORT}"
         self.log = tempfile.TemporaryFile()
+        self.ready_process = None
+        self.start()
+
+    @property
+    def ready(self) -> bool:
+        """Whether this process has said that it is ready, and not one before restart()."""
+        return self.ready_process is self.process
+
+    def start(self) -> None:
         self.process = subprocess.Popen(
-            [str(SERVER_BIN), "-m", str(BASE / "models" / WHISPER_MODELS[model]), "--host", "127.0.0.1",
+            [str(SERVER_BIN), "-m", str(BASE / "models" / WHISPER_MODELS[self.model]), "--host", "127.0.0.1",
              "--port", str(SERVER_PORT), "-t", "4", "-ac", str(FULL_WINDOW),
              "-nt", "-sns", "-bs", "1", "-bo", "1"],
             stdout=self.log, stderr=subprocess.STDOUT)
@@ -149,12 +166,24 @@ class Whisper:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             self.check_running()
+            process = self.process  # another thread may restart it meanwhile
             try:
                 with urllib.request.urlopen(f"{self.url}/health", timeout=2):
+                    self.ready_process = process
+                if self.ready:
                     return
             except (urllib.error.URLError, OSError):
-                time.sleep(0.25)
+                time.sleep(0.05)
         raise RuntimeError("whisper-server did not become ready")
+
+    def restart(self) -> None:
+        """Give up what it is transcribing, which then fails. It returns before the new one is ready.
+
+        Closing the connection isn't enough: the server finishes all the same.
+        """
+        self.process.kill()
+        self.process.wait()
+        self.start()
 
     def check_running(self) -> None:
         if self.process.poll() is not None:
@@ -162,17 +191,21 @@ class Whisper:
             tail = self.log.read().decode(errors="replace")[-800:]
             raise RuntimeError(f"whisper-server stopped:\n{tail}")
 
-    def transcribe(self, wav: bytes) -> str:
-        """The text, or "" if Whisper gets stuck twice."""
-        text = self.request(wav)
+    def transcribe(self, wav: bytes, dropped=lambda: False) -> str:
+        """The text, or "" if Whisper gets stuck twice. It fails if dropped() before it is sent."""
+        text = self.request(wav, dropped)
         if not stuck(text):
             return text
         print(f"Whisper got stuck, so trying again: {text.strip()[:40]}", flush=True)
-        text = self.request(to_wav(LEAD_IN + wav[44:]))  # 44 bytes of header
+        text = self.request(to_wav(LEAD_IN + wav[44:]), dropped)  # 44 bytes of header
         return "" if stuck(text) else text
 
-    def request(self, wav: bytes) -> str:
+    def request(self, wav: bytes, dropped=lambda: False) -> str:
         self.check_running()
+        if not self.ready:
+            self.wait_ready()
+        if dropped():  # or the restarted process would transcribe it
+            raise RuntimeError("dropped")
         boundary = uuid.uuid4().hex
         seconds = (len(wav) - 44) / 2 / RATE  # 44 bytes of header
         settings = {**WHISPER_FIELDS, "audio_ctx": window(seconds, self.model),
@@ -198,14 +231,17 @@ class Whisper:
                 self.process.kill()
 
 
+NOISE_WORDS = ("you", "so", "and")  # which mean nothing when they are all that was heard
+
+
 def clean_transcript(text: str) -> str:
     """Drop sound labels such as [BLANK_AUDIO] or (music); "" means no speech.
 
-    Whisper tiny.en also turns pure silence into the single word "You".
+    Whisper also makes one of NOISE_WORDS out of silence or faint noise.
     """
     text = " ".join(re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text).split())
     words = re.sub(r"[^a-z0-9]", "", text.lower())
-    return "" if words in ("", "you") else text
+    return "" if not words or words in NOISE_WORDS else text
 
 
 def boost(pcm: bytes) -> tuple[bytes, float]:
@@ -240,31 +276,47 @@ class HeadStart:
 
     It stands in for the transcriber. What it made early is only used if the recording turns out
     to be exactly the same. Otherwise the whole recording is transcribed as usual.
+
+    can_drop is whether to restart the transcriber if the user carries on. That is quick where there is
+    enough memory: a Pi 3 or 400 was ready again in 0.5 s. So it can start sooner. So can Parakeet,
+    which often finishes what isn't needed while the user says the rest.
     """
 
-    def __init__(self, transcriber: Whisper | Moonshine):
+    def __init__(self, transcriber: Whisper | Moonshine, can_drop: bool = False):
         self.transcriber = transcriber
+        self.can_drop, self.dropped = can_drop, False
+        self.after = EARLY if can_drop or isinstance(transcriber, parakeet.Parakeet) else EARLY_IF_KEPT  # blocks of quiet
         self.check_running = transcriber.check_running
         self.thread = None
         self.made = None  # the audio, and its text or None if that failed
 
     def begin(self, pcm: bytes) -> bool:
-        """Start on a recording. False if still busy with one, because that can't be stopped."""
+        """Start on a recording. False if still busy with one."""
         if self.thread and self.thread.is_alive():
             return False
-        self.made = None
+        self.made, self.dropped = None, False
         self.thread = threading.Thread(target=self._run, args=(pcm,), daemon=True)
         self.thread.start()
         return True
+
+    def drop(self) -> None:
+        """The user carried on, so what begin() got is no use."""
+        if self.can_drop and self.thread and self.thread.is_alive():
+            print("Early start: dropped", flush=True)
+            self.dropped = True
+            self.transcriber.restart()
 
     def _run(self, pcm: bytes) -> None:
         start = time.monotonic()
         try:
             wav = to_wav(boost(pcm)[0])
-            self.made = wav, self.transcriber.transcribe(wav)
+            if self.dropped:  # before it was sent
+                return
+            self.made = wav, self.transcriber.transcribe(wav, *[lambda: self.dropped] * self.can_drop)
             print(f"Early start: transcribed in {time.monotonic() - start:.1f} s", flush=True)
         except Exception as error:  # transcribe() tries again, and reports it if that fails too
-            print(f"Early start failed: {error!r}", file=sys.stderr, flush=True)
+            if not self.dropped:
+                print(f"Early start failed: {error!r}", file=sys.stderr, flush=True)
 
     def transcribe(self, wav: bytes) -> str:
         if self.thread:
@@ -272,7 +324,8 @@ class HeadStart:
             made, self.thread, self.made = self.made, None, None
             if made and made[0] == wav:
                 return made[1]
-            print("Early start: not used", flush=True)
+            if not self.dropped:
+                print("Early start: not used", flush=True)
         return self.transcriber.transcribe(wav)
 
 
@@ -310,7 +363,7 @@ def answer(transcriber: Whisper | Moonshine | HeadStart, wav: bytes, destination
     start = time.monotonic()
     text = clean_transcript(transcriber.transcribe(wav))
     if tidy:
-        text = tidy(text)
+        text = clean_transcript(tidy(text))  # again, as "Hey Jarvis. So" has only now become "So"
     setup.current.whisper = time.monotonic() - start
     print(f"Heard ({setup.current.whisper:.1f} s): {text or '(no speech)'}", flush=True)
     if not text:
@@ -350,7 +403,7 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
     """Answer requests for ever. phrase is None to use only the button."""
     detector = load_wake_word(phrase) if phrase else None
     setup.wake_phrase = phrase.words if detector else ""
-    head_start = HeadStart(transcriber)
+    head_start = HeadStart(transcriber, can_drop=isinstance(transcriber, Whisper) and not memory.small())
     pressed = threading.Event()
     button.when_pressed = lambda: on_press(pressed)
     speak("Ready.")
@@ -365,10 +418,10 @@ def run_loop(transcriber: Whisper | Moonshine, destination, button, light: Light
                 light.listening()
                 try:
                     if by_button:
-                        pcm, tidy = record_after_press(mic, button, level, recent, speech.stopped.is_set, early=head_start.begin), None
+                        pcm, tidy = record_after_press(mic, button, level, recent, speech.stopped.is_set, early=head_start), None
                     else:
                         print(f"Heard the wake phrase at {max(l for _, l in recent):.0f} dB", flush=True)
-                        pcm, tidy = record_until_quiet(mic, level, recent, speech.stopped.is_set, early=head_start.begin), phrase.remove_from
+                        pcm, tidy = record_until_quiet(mic, level, recent, speech.stopped.is_set, early=head_start), phrase.remove_from
                     mic.close()  # not needed until the reply has been spoken
                     if speech.stopped.is_set():
                         print("Cancelled while listening", flush=True)
@@ -422,7 +475,7 @@ def hear_answer(light: Light, recent, head_start: HeadStart) -> bytes | None:
     print("Listening for an answer", flush=True)
     with Microphone() as mic:
         light.listening()
-        return record_answer(mic, level, recent, speech.stopped.is_set, early=head_start.begin)
+        return record_answer(mic, level, recent, speech.stopped.is_set, early=head_start)
 
 
 def respond_safely(transcriber: Whisper | Moonshine | HeadStart, destination, light: Light, pcm: bytes | None, tidy) -> str:
@@ -443,7 +496,7 @@ def respond(transcriber: Whisper | Moonshine | HeadStart, destination, light: Li
     light.working()
     pcm, gain = boost(pcm)
     seconds = len(pcm) / RATE / 2
-    size = 0 if setup.engine == "Moonshine" else window(seconds, setup.whisper) * STEP_S
+    size = 0 if setup.engine != "Whisper" else window(seconds, setup.whisper) * STEP_S
     setup.current = Request(recorded=seconds, window=size)
     print(f"Recorded {seconds:.1f} s, boosted {gain:.0f}x", flush=True)
     return answer(transcriber, to_wav(pcm), destination, tidy)
@@ -460,11 +513,12 @@ def main() -> int:
     parser.add_argument("--text", nargs="+", metavar="WORDS",
                         help="send these questions in order, printing the replies, without audio")
     parser.add_argument("--tts", choices=VOICES,
-                        help="what speaks. Without this, it is piper with more than 512 MB of memory, or else rhvoice. "
+                        help="what speaks. Without this, it is piper on a Pi with 1 GB or more, or else rhvoice. "
                              "piper sounds the most natural; rhvoice needs little memory; flite is the simplest")
-    parser.add_argument("--stt", choices=SPEECH_TO_TEXT, default="whisper",
-                        help="what turns speech into text. whisper is normal, and chooses a model; whisper-base makes "
-                             "fewer mistakes; whisper-tiny is quicker; whisper-small makes the fewest mistakes, but is slow; moonshine is quick, but needs more than 512 MB of memory")
+    parser.add_argument("--stt", choices=SPEECH_TO_TEXT,
+                        help="what turns speech into text. Without this, it is parakeet on a Pi with 2 GB or more, if that is "
+                             "installed, or else whisper. whisper chooses a model; whisper-base makes "
+                             "fewer mistakes; whisper-tiny is quicker; whisper-small makes the fewest mistakes, but is slow; moonshine is quick, but needs a Pi with 1 GB or more; parakeet needs 2 GB or more")
     waking = parser.add_mutually_exclusive_group()
     waking.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT,
                         help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
@@ -498,16 +552,33 @@ def main() -> int:
 
     speech.rhvoice = args.tts != "flite"
     use_piper = args.tts == "piper" or not args.tts and speech.should_use_piper()
-    if args.stt in ("moonshine", "whisper-small") and speech.small_system():
+    if by_default := not args.stt:
+        args.stt = "parakeet" if parakeet.installed() and memory.large() else "whisper"
+    if args.stt in ("moonshine", "whisper-small") and memory.small():
         # It would leave next to nothing free, so everything would crawl.
-        print(f"{args.stt.capitalize()} needs more than 512 MB of memory, so using the normal Whisper.", flush=True)
+        print(f"{args.stt.capitalize()} needs a Pi with 1 GB of memory or more, so using the normal Whisper.", flush=True)
         args.stt = "whisper"
-    if args.stt == "moonshine":
+    if args.stt == "parakeet" and not memory.large():
+        print("Parakeet needs a Pi with 2 GB of memory or more, so using the normal Whisper.", flush=True)
+        args.stt = "whisper"
+    if args.stt == "parakeet":
+        print("Loading Parakeet...", flush=True)
+        try:
+            transcriber = parakeet.Parakeet()
+            describe_parakeet()
+        except Exception as error:  # such as a model that was only partly copied
+            if not by_default:
+                raise
+            print(f"Parakeet failed, so using the normal Whisper: {error!r}", file=sys.stderr, flush=True)
+            args.stt = "whisper"
+    if args.stt == "parakeet":
+        pass
+    elif args.stt == "moonshine":
         print("Loading Moonshine...", flush=True)
         transcriber = Moonshine()
         describe_moonshine()
     else:
-        model = choose_model(args.stt.removeprefix("whisper").strip("-") or None, prefer_small=use_piper and speech.small_system())
+        model = choose_model(args.stt.removeprefix("whisper").strip("-") or None, prefer_small=use_piper and memory.small())
         print(f"Loading Whisper ({model})...", flush=True)
         transcriber = Whisper(model)
         describe_whisper(model)

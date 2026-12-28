@@ -18,7 +18,7 @@ class EarsTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.chip = Path(folder.name)
         self.log = []
-        for patcher in (mock.patch("ears.time.sleep"), mock.patch("ears.small_system", lambda: self.small)):
+        for patcher in (mock.patch("ears.time.sleep"), mock.patch("memory.size", lambda: "small" if self.small else "medium")):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.small = False

@@ -116,7 +116,7 @@ LOCAL = {
     "Will it rain on Saturday?": forecast("saturday"), "Is it going to snow in Boston tomorrow?": forecast("tomorrow", "boston"),
     "How cold is it outside?": forecast("now"), "How warm is it in Paris right now?": forecast("now", "paris"),
     "What's the forecast for tomorrow?": forecast("tomorrow"), "Do I need an umbrella today?": forecast("today"),
-    "What Whisper model are you using?": SETUP("speech_to_text"), "How big is your Moonshine model?": SETUP("speech_to_text"),
+    "What Whisper model are you using?": SETUP("speech_to_text"), "How big is your Moonshine model?": SETUP("speech_to_text"), "What Parakeet model do you use?": SETUP("speech_to_text"),
     f"He {whoami.SPOKEN}, what is your current configuration?": SETUP("all"), "What's the current setup?": SETUP("all"),
     "Tell me about your configuration.": SETUP("all"), "What are your current settings?": SETUP("all"),
     "Tell me about your Whisper model.": SETUP("speech_to_text"), "Tell me about your voice.": SETUP("voice"),

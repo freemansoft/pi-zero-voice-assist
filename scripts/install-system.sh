@@ -16,6 +16,7 @@ SERVO_OVERLAY="dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4"
 # What the HAT's ID chip says. The Pi reads the chip when it starts.
 HAT_PRODUCT="${HAT_PRODUCT:-/proc/device-tree/hat/product}"
 MEMORY_FILE="${MEMORY_FILE:-/proc/meminfo}"
+MEDIUM_PI_MB=512  # a copy of the one in voice/memory.py, which is not on the Pi yet
 VOICE_HAT="Google AIY audioHAT Board v1"
 # The last line is for you to use. The others are needed; some come with the system.
 # libsox-fmt-mp3 lets sox play Alexa's answers.
@@ -72,9 +73,8 @@ configure_audio() {
 configure_servos() {
     local config="$1" memory=""
 
-    # The same limit as for Piper: SMALL_SYSTEM_MB in voice/speech.py.
     [ ! -r "$MEMORY_FILE" ] || memory=$(awk '/^MemTotal:/ {print $2}' "$MEMORY_FILE")
-    if [ "${memory:-0}" -le $((512 * 1024)) ]; then
+    if [ "${memory:-0}" -le $((MEDIUM_PI_MB * 1024)) ]; then
         echo "Servos are not set up, because they need a Pi with 1 GB of memory or more."
         return
     fi

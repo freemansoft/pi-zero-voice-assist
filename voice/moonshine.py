@@ -4,8 +4,8 @@
 
 On a Pi Zero 2 W it is almost three times as fast as Whisper base, because its time
 depends on the length of the recording. It makes a few more mistakes in short
-requests, and needs about twice the memory, so voice_loop.py only uses it on a system
-with more than 512 MB.
+requests, and needs about twice the memory, so voice_loop.py only uses it on a Pi with
+1 GB or more.
 
 It runs inside this program. It has the same methods as Whisper in voice_loop.py.
 """
@@ -22,16 +22,23 @@ def size_mb() -> int:
     return round(sum((MODEL / file).stat().st_size for file in FILES.values()) / 10**6)
 
 
+def load_library(name: str, model: Path, files):
+    """sherpa_onnx, once it and the model's files are known to be there."""
+    try:
+        import sherpa_onnx
+    except ImportError as error:
+        raise RuntimeError(f"{name} is not installed ({error}). Run scripts/install-downloads.sh USER@HOST {name.lower()} on the Mac.") from error
+    if missing := [file for file in files if not (model / file).exists()]:
+        raise RuntimeError(f"{name} model not found: {', '.join(missing)}. "
+                           f"Run scripts/install-downloads.sh USER@HOST {name.lower()} on the Mac.")
+    return sherpa_onnx
+
+
 class Moonshine:
     def __init__(self):
         """Load the model, which takes about 20 seconds on a Pi Zero 2 W."""
-        try:
-            import sherpa_onnx
-        except ImportError as error:
-            raise RuntimeError(f"Moonshine is not installed ({error}). Run scripts/install-downloads.sh on the Mac.") from error
-        if missing := [file for file in FILES.values() if not (MODEL / file).exists()]:
-            raise RuntimeError(f"Moonshine model not found: {', '.join(missing)}. Run scripts/install-downloads.sh on the Mac.")
-        self.recognizer = sherpa_onnx.OfflineRecognizer.from_moonshine_v2(
+        library = load_library("Moonshine", MODEL, FILES.values())
+        self.recognizer = library.OfflineRecognizer.from_moonshine_v2(
             **{name: str(MODEL / file) for name, file in FILES.items()}, num_threads=4)
 
     def wait_ready(self) -> None:

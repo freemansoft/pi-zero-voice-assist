@@ -25,16 +25,18 @@ The assistant can't know when you're done talking. All it can do is wait for som
 
 The way around that is to start converting before the wait is over. There are two numbers to tune:
 
-- **After 0.7 seconds of quiet,** the Pi starts turning what it has into text, but keeps listening. When I tried a shorter time, ordinary pauses set it off too often.
+- **After 0.4 seconds of quiet,** the Pi starts turning what it has into text, but keeps listening. On the Pi Zero 2 W, it waits 0.7 seconds.
 - **After 2 seconds of quiet,** it decides that you're done, and uses that text. This was 1 second at first, and it cut me off.
 
-If you pick up talking again while Whisper is still converting, that conversion is missing your last words. The Pi ignores the result of the first conversion, and Whisper converts the whole request again when you next go quiet.
+If you pick up talking again while Whisper is still converting, that conversion is missing your last words. It's no use any more, and Whisper has to convert the whole request again when you next go quiet.
 
-![Timeline of a request on a Pi 3, from when you stop talking. Without the early start, the reply begins after 7.5 seconds. With it, speech-to-text overlaps the 2 second wait, and the reply begins after 6.2 seconds](images/early-start.png)
+At first, I let Whisper finish the wasted conversion before it started the new one. A short pause could hold up the answer, so I waited 0.7 seconds to avoid setting it off too often. Now the program stops Whisper as soon as you carry on, and starts it again. That takes about half a second, while you're still talking. A wasted start costs very little, so it can start sooner. I haven't tried that on the Pi Zero 2 W, where memory is tight, so it still works the old way.
 
-That saved 1.3 to 1.5 seconds on most short requests, on both of my Pis. The best part is that the longer wait is now free. Speech-to-text takes over 3 seconds, so it's still busy when the 2 seconds are up. The assistant gives me more time to finish, and still answers sooner.
+![Timeline of a request on a Pi 3, from when you stop talking. Without the early start, the reply begins after 7.5 seconds. With it, speech-to-text overlaps the 2 second wait, and the reply begins after 5.9 seconds](images/early-start.png)
 
-The cost is that an answer comes a little later if you pause partway through.
+The first version of this, at 0.7 seconds, saved 1.3 to 1.5 seconds on most short requests, on both of my Pis. Starting at 0.4 seconds took off another 0.3 when I tried it on the Pi 3. The best part is that the longer wait is now free. Speech-to-text takes over 3 seconds, so it's still busy when the 2 seconds are up. The assistant gives me more time to finish, and still answers sooner.
+
+Pauses cost less now, too. I played the Pi 3 a request with a 1 second pause in it, and the text was ready 3.8 seconds after the last word. It used to take 5.3. That's only one recording, though.
 
 ## Give Whisper less to process
 
@@ -104,7 +106,7 @@ There are quicker speech-to-text models. I started with a smaller Whisper, calle
 
 ## Final thoughts
 
-It still isn't fast. On my Pi 3, a question that goes to an AI service starts getting its answer about 6 seconds after I stop talking. Half of that is speech-to-text. Only a faster processor will fix that without more mistakes.
+It still isn't fast. On my Pi 3, a question that goes to an AI service starts getting its answer about 6 seconds after I stop talking. Half of that is speech-to-text. Only a faster processor will fix that without more mistakes. I've since tried a Pi 400, where Whisper took 1.3 seconds instead of 3.1, and gave exactly the same text.
 
 Everything else was worth doing first, and it was free. Log your steps, overlap the ones you can, skip the ones you don't need, and get the first word out early. Then buy a faster board, if you still want one.
 

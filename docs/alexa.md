@@ -79,7 +79,7 @@ This is not a full Alexa device. It passes on one request at a time, and plays t
 
 - **It has more steps than an Echo.** The Pi turns your voice into text, and then into speech again.
   In our tests, answers started 2.4 to 3.6 seconds after Whisper finished.
-- **It can mishear you twice.** Whisper may get a word wrong, and Alexa may mishear the Pi's voice.
+- **It can mishear you twice.** Whisper or Parakeet may get a word wrong, and Alexa may mishear the Pi's voice.
 - **It only understands English,** because the Pi's speech models do.
 - **Everyone uses one Amazon account.** Anyone near the Pi can control the devices linked to it.
 - **A lost connection leaves doubt.** Alexa may have done it already, so check before you ask again.
@@ -152,7 +152,7 @@ sequenceDiagram
     participant Alexa as alexa.py
     participant Speech as speech.py
     participant Amazon as Amazon
-    You->>Ask: "Ask Alexa to turn off the kitchen lights",<br/>as text from Whisper
+    You->>Ask: "Ask Alexa to turn off the kitchen lights",<br/>as text from Whisper or Parakeet
     Note over Ask: It names Alexa, so nothing else sees it
     alt Alexa isn't set up, or the Pi has too little memory
         Ask->>Speech: speak(): the reason

@@ -4,7 +4,8 @@
 
 These five requests show what costs time. We measured each time once, so expect small differences from
 [the README's timings](../README.md#how-long-answers-take). We timed Tokyo and France with Whisper `tiny`.
-`base` is normal now, and takes about 1 second longer. We used Gemini. An [OpenAI-style service](openai.md),
+`base` takes about 1 second longer, and is normal now on a Pi with less than 2 GB. On a bigger one,
+[Parakeet](speech-to-text.md#parakeet) takes Whisper's place. We used Gemini. An [OpenAI-style service](openai.md),
 such as Groq, takes the same steps in its own format. In the diagrams, "Agent API" is that service.
 
 ## A simple request: "What day is today?"
@@ -20,7 +21,7 @@ sequenceDiagram
     participant Tools as tools.py
     participant Speech as speech.py
     You->>Voice: "What day is today?"
-    Note over Voice: 0.7 s of quiet: you may have finished
+    Note over Voice: 0.4 or 0.7 s of quiet: you may have finished
     Voice->>Whisper: WAV
     Note over Voice: 2 s of quiet: you have finished
     Whisper-->>Voice: text (about 3.7 s after the WAV)
@@ -50,7 +51,7 @@ sequenceDiagram
     You->>Voice: "Hey Jarvis", or press the button
     Voice->>LED: on (listening)
     You->>Voice: Speak, then stop
-    Note over Voice: 0.7 s of quiet: you may have finished
+    Note over Voice: 0.4 or 0.7 s of quiet: you may have finished
     Voice->>Voice: boost() the quiet recording
     Voice->>Whisper: POST /inference (WAV)
     Note over Voice: 2 s of quiet: you have finished
@@ -205,7 +206,7 @@ sequenceDiagram
         Voice->>LED: on (listening)
         alt You answer
             You->>Voice: "Ten minutes"
-            Voice->>Whisper: the recording, after 0.7 s of quiet
+            Voice->>Whisper: the recording, after 0.4 or 0.7 s of quiet
             Voice->>LED: slow blinks (working), after 2 s
             Whisper-->>Voice: "Ten minutes."
             Voice->>Gem: the text. The history has the question

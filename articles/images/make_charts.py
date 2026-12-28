@@ -86,11 +86,9 @@ def memory_budget():
     save("memory-budget.png", bottom + 40, parts)
 
 
-def speech_to_text():
-    names = ["Whisper base", "Whisper tiny", "Moonshine base"]
-    panels = [("Fully right, near", [79, 62, 73], 100, "{}%"), ("Longest time", [3.8, 2.5, 2.0], 3.8, "{} s"),
-              ("Peak memory", [140, 104, 285], 285, "{} MB")]
-    parts = heading("Three speech-to-text models on a Pi Zero 2 W", "25 requests in computer voices. The times are for up to 4 seconds of speech")
+def compare(file, title, subtitle, names, panels):
+    """A bar for each name in each panel, which has a title, the values, the longest bar's value and a format."""
+    parts = heading(title, subtitle)
     top = 116
     for row, name in enumerate(names):
         parts.append(text(30, top + 40 * row + 16, name))
@@ -100,7 +98,20 @@ def speech_to_text():
         for row, value in enumerate(values):
             width = value / most * 135
             parts += [bar(x, top + 40 * row, width, BLUE), text(x + width + 7, top + 40 * row + 16, form.format(value))]
-    save("speech-to-text.png", top + 130, parts)
+    save(file, top + 130, parts)
+
+
+def speech_to_text():
+    compare("speech-to-text.png", "Three speech-to-text models on a Pi Zero 2 W", "25 requests in computer voices. The times are for up to 4 seconds of speech",
+            ["Whisper base", "Whisper tiny", "Moonshine base"],
+            [("Fully right, near", [79, 62, 73], 100, "{}%"), ("Longest time", [3.8, 2.5, 2.0], 3.8, "{} s"), ("Peak memory", [140, 104, 285], 285, "{} MB")])
+
+
+def bigger_models():
+    """27 and 28 December 2026, from docs/speech-to-text.md."""
+    compare("bigger-models.png", "Bigger speech-to-text models on a Pi 400", "100 recordings of requests in computer voices, half near and half far",
+            ["Whisper base", "Whisper small", "Parakeet"],
+            [("Fully right, of 100", [73, 83, 85], 100, "{}"), ("Usual time", [1.3, 4.9, 1.6], 4.9, "{} s"), ("Peak memory", [149, 336, 823], 823, "{} MB")])
 
 
 def real_voice():
@@ -218,9 +229,12 @@ def first_morning():
 
 
 def early_start():
-    """Typical times on a Pi 3. Speech-to-text from docs/speech-to-text.md, the rest from its log, 25 to 27 December 2026."""
+    """Typical times on a Pi 3. Speech-to-text from docs/speech-to-text.md, the rest from its log, 25 to 27 December 2026.
+
+    Whisper starts after 0.4 seconds, as it has since 28 December.
+    """
     left, scale, top = 30, 690 / 8, 112
-    groups = [("Without the early start", 2.0), ("With the early start", 0.7)]
+    groups = [("Without the early start", 2.0), ("With the early start", 0.4)]
     bottom = top + 100 * len(groups)
     parts = heading("Speech-to-text starts before the wait is over", "A short question for an AI service, on a Pi 3. Zero is when you stop talking") + legend(STEPS, 92)
     parts += seconds_axis(left, scale, top, bottom, 8, 1)
@@ -265,7 +279,7 @@ def architecture():
     for x, width, name in [(30, 510, "On the Raspberry Pi"), (610, 160, "On the internet")]:
         parts += [f'<rect x="{x}" y="86" width="{width}" height="376" rx="12" fill="#f6f6f6"/>', text(x + width / 2, 112, name, 16, anchor="middle", weight="bold")]
     for x, y, width, title, note, home in [
-            (50, 132, 190, "Listen", "wake phrase or button", True), (330, 132, 190, "Speech-to-text", "Whisper", True),
+            (50, 132, 190, "Listen", "wake phrase or button", True), (330, 132, 190, "Speech-to-text", "Whisper or Parakeet", True),
             (330, 256, 190, "Request routing", "who responds?", True), (330, 380, 190, "Tools", "timers, light, look-ups", True),
             (50, 380, 190, "Text-to-speech", "and the speaker", True), (625, 256, 130, "LLM", "Gemini or Groq", False),
             (625, 380, 130, "Services", "such as weather", False)]:
@@ -301,6 +315,6 @@ def routes():
 
 
 if __name__ == "__main__":
-    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses, first_morning, early_start, first_sound,
+    for draw in (memory_budget, speech_to_text, bigger_models, real_voice, voice_memory, sound_and_pwm, servo_pulses, first_morning, early_start, first_sound,
                  architecture, routes):
         draw()

@@ -3,24 +3,52 @@
 [Back to the README](../README.md#speech-to-text)
 
 The Pi turns your speech into text by itself. No recording leaves it. Whisper `base` does this,
-unless you choose another model with `--stt`. This page compares the models, and shows what you can tune.
+or Parakeet on a Pi with 2 GB of memory or more. This page compares the models, and shows what you can tune.
 
 ## Choose a model
 
+Without `--stt`, the [Pi's memory](../README.md#memory) decides:
+
+| Memory | Model |
+|---|---|
+| 512 MB or 1 GB | Whisper `base` |
+| 2 GB or more | Parakeet, or Whisper `base` if Parakeet isn't installed or can't load |
+
 | Option | Best for |
 |---|---|
-| `--stt whisper-base` (normal) | Most people. It made the fewest mistakes on short requests |
+| `--stt whisper-base` | A Pi with less than 2 GB. It made the fewest mistakes of those that fit well |
 | `--stt whisper-tiny` | Speed, or leaving room for Piper on a 512 MB board |
-| `--stt whisper-small` | [A trial](#a-bigger-whisper-model) on a Pi 400. It made fewer mistakes than `base`, but took 4 times as long |
-| `--stt moonshine` | Speed, with more than 512 MB. It did worse with a real voice |
+| `--stt whisper-small` | Comparing. [It made fewer mistakes than `base`](#a-bigger-whisper-model), but took 4 times as long |
+| `--stt parakeet` | A Pi with 2 GB or more. [It did as well as `small`](#parakeet), in a third of the time |
+| `--stt moonshine` | Speed, on a Pi with 1 GB or more. It did worse with a real voice |
 
 [Set up the service again](../README.md#start-at-boot) to change it. Give your other options too.
+
+### Install another model
+
+The install downloads `base`, and Parakeet if the Pi has 2 GB or more. For another model, run it again on
+the Mac with the model's name.
+[Piper](text-to-speech.md#fitting-piper-into-memory) works the same way on a 512 MB board:
+
+```bash
+scripts/install-downloads.sh zap@sparky moonshine
+```
+
+| Name | For | Download |
+|---|---|---|
+| `tiny` | `--stt whisper-tiny`, and Piper on a 512 MB board | 32 MB |
+| `small` | `--stt whisper-small` | 190 MB |
+| `moonshine` | `--stt moonshine` | 111 MB |
+| `parakeet` | `--stt parakeet`. A Pi with 2 GB or more gets it anyway | 482 MB |
+
+You can give several names. It doesn't remove any models from the Pi. To free the space, delete them from
+`voice/models/`.
 
 ## Whisper
 
 | Name | Whisper model | Fully right, near | Fully right, far | Time for 2 to 4 s of speech |
 |---|---|---|---|---|
-| `base` (normal) | `ggml-base.en-q5_1` | 79% | 70% | 3.7 s |
+| `base` | `ggml-base.en-q5_1` | 79% | 70% | 3.7 s |
 | `tiny` | `ggml-tiny.en-q5_1` | 62% | 58% | 2.5 s |
 
 - **The test,** on 23 December 2026, was 25 requests in 8 computer voices. They were as
@@ -57,17 +85,13 @@ with 100 quiet recordings of computer voices:
 | `base` | 73 | 1.3 s | 149 MB |
 | `small` | 83 | 4.9 s | 336 MB |
 
-- **We haven't scored it with a real voice.** The program uses `base` instead on 512 MB boards.
-- **Pausing in a request can make it slower still.** The Pi may [start early](#starting-early), and can't stop until that ends.
-
-The install script doesn't download it. Get
-[`ggml-small.en-q5_1.bin`](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin),
-and copy it to `voice/models/` on the Pi. Then use `--stt whisper-small`.
+- **With a real voice,** we only used it for a morning. Parakeet did as well, and is much quicker.
+- **It needs a Pi with 1 GB or more.** The program uses `base` instead on a smaller one.
 
 ## Moonshine
 
-Moonshine is another model that runs on the Pi. Choose it with `--stt moonshine`. **It needs more
-than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
+Moonshine is another model that runs on the Pi. Choose it with `--stt moonshine`. **It needs a Pi
+with 1 GB or more,** so a Pi Zero 2 W uses Whisper instead.
 
 | | Whisper `base` | Moonshine base |
 |---|---|---|
@@ -86,10 +110,32 @@ than 512 MB,** so a Pi Zero 2 W uses Whisper instead.
 - **We tried Moonshine tiny** too. It took 0.9 s, but only got 66% right near and 53% far.
 - **The code** is in `voice/moonshine.py`. It uses sherpa-onnx.
 
+## Parakeet
+
+Parakeet TDT 0.6B v2 is a model from NVIDIA, for English only. It also runs on the Pi. **It needs a Pi with
+2 GB or more,** and is the normal choice there. Other Pis use Whisper instead.
+
+We tested it on a Pi 400 on 28 December 2026, with the same 100 recordings as
+[Whisper `small`](#a-bigger-whisper-model):
+
+| Model | Fully right | Usual time | Longest time | Peak memory |
+|---|---|---|---|---|
+| Whisper `base` | 73 | 1.3 s | 1.6 s | 149 MB |
+| Whisper `small` | 83 | 4.9 s | 6.1 s | 336 MB |
+| Parakeet | 85 | 1.6 s | 2.4 s | 823 MB |
+
+- **With a real voice,** one person made 7 requests on the Pi 400. It only got two names wrong: "Joe Quinn" for
+  "Joaquin", and "Mycraft" for "Mycroft".
+- **For those 7,** the text came 0 to 3.1 s after the 2 s of quiet. Pauses in a request made it slower.
+- **Longer requests take longer.** It took about 0.6 s for each second of speech.
+- **It took 7 to 15 s to load.** So the assistant takes longer to say "Ready".
+- **The code** is in `voice/parakeet.py`. It uses sherpa-onnx.
+- **NVIDIA made the model,** and shares it under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## From recording to window
 
-This is for Whisper `base`. `tiny` always gets the 10.2 s window. Moonshine records in the same
-way, but has no window.
+This is for Whisper `base`. `tiny` always gets the 10.2 s window. Moonshine and Parakeet record in the same
+way, but have no window.
 
 ```mermaid
 flowchart TB
@@ -134,12 +180,12 @@ Every recording stops at 10 seconds, even if you are still talking.
 
 ### Starting early
 
-The assistant doesn't wait idly for that quiet. After about 0.7 s, it starts to turn what you have
-said into text. The microphone keeps listening.
+The assistant doesn't wait idly for that quiet. After 0.4 s, it starts to turn what you have
+said into text. On a 512 MB board, or with Moonshine, that's 0.7 s. The microphone keeps listening.
 
 ```mermaid
 flowchart TB
-    pause["About 0.7 s of quiet"]
+    pause["0.4 or 0.7 s<br/>of quiet"]
     begin["Start on the text,<br/>and keep listening"]
     more{"Do you say<br/>more?"}
     use["Use the text"]
@@ -152,7 +198,9 @@ flowchart TB
 
 - **It doesn't cut you off.** The assistant still waits for the full 2 s of quiet.
 - **It hears the same words.** It only uses the text if the recording is exactly the same.
-- **A pause means starting again.** The assistant can't stop an early start. The next one begins when it ends,
+- **A pause means starting again.** On a Pi with 1 GB or more, the assistant restarts Whisper as soon as you say more.
+  In our tests, a Pi 3 and a Pi 400 were ready again in 0.5 s.
+- **On a 512 MB board, or with Moonshine or Parakeet,** it can't stop an early start. The next one begins when that ends,
   if you are still quiet.
 - **Holding the button** has no wait, so nothing starts early.
 
@@ -170,17 +218,27 @@ requests of up to 2.4 s, such as "What time is it?":
   got stuck on one letter.
 - **Two requests with pauses** started again before the wait was over. The text came 2.9 s and 3.5 s after it.
 
+We compared this with the older way on 28 December 2026, using a recording of "What's the weather in Paris?".
+The older way waited 0.7 s, and couldn't stop. These are the times from the last word to the text:
+
+| Pause in the request | Pi 400, `small`, before | Now | Pi 3, `base`, before | Now |
+|---|---|---|---|---|
+| None | 5.7 s | 5.4 s | 4.0 s | 3.7 s |
+| 0.6 s | 5.7 s | 5.4 s | 4.1 s | 3.8 s |
+| 1.0 s | 8.7 s | 5.4 s | 5.3 s | 3.8 s |
+
 The [log](../README.md#now-that-it-is-a-service) shows how well it works:
 
 | Log | Means |
 |---|---|
 | "Early start: transcribed in 3.7 s" | How long the early text took |
 | "Early start: transcribed", twice | You paused, and it started again before the wait was over |
-| "Early start: not used" | You said more, so it started again after the wait |
+| "Early start: dropped" | You said more, so it restarted Whisper |
+| "Early start: not used" | You said more, but it couldn't stop, so it started again after the wait |
 | "Whisper got stuck, so trying again" | It [repeated itself](#when-whisper-gets-stuck) |
 | "Carried on after a pause of 0.8 s" | How long you paused during a request |
 
-If many pauses are a little longer than `EARLY`, raise it.
+If it often says "not used", raise `EARLY` for Parakeet, or `EARLY_IF_KEPT` for the others.
 
 ### Window sizes
 
@@ -215,6 +273,12 @@ We tried this on a Pi 3, on 26 December 2026. We used 40 recordings of a real vo
 | The one that got stuck | "W W W W", after 10.1 s | "Wiggly your ears", after 7.1 s |
 | The other 39 | | The same text |
 
+### Words made out of noise
+
+Whisper can turn silence or faint noise into a single word. So the program treats "You", "So" or "And"
+as no speech when that is all it heard. After the wake phrase, it then says nothing. After a tap, it says
+"Sorry, I didn't catch that."
+
 ## What you can tune
 
 Deploy and restart after a change. Times are in seconds.
@@ -222,13 +286,14 @@ Deploy and restart after a change. Times are in seconds.
 | Setting | Now | Where | Does |
 |---|---|---|---|
 | `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if it cuts you off |
-| `EARLY` | 0.72 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
+| `EARLY` | 0.4 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
+| `EARLY_IF_KEPT` | 0.72 | `voice/listening.py` | The same, for Whisper on a 512 MB board, or for Moonshine |
 | `WAIT_FOR_SPEECH` | 4 | `voice/listening.py` | How long it waits for you to start |
 | `MAX_ANSWERS` | 2 | `voice/voice_loop.py` | How many times in a row it listens after its own questions |
 | `MAX_RECORD` | 10 | `voice/listening.py` | The longest request. Whisper's largest window has to be longer |
 | `TAP` | 1.0 | `voice/listening.py` | A shorter press is a tap |
 | `WINDOWS` | See above | `voice/voice_loop.py` | Which window each recording gets, in steps of 0.02 |
-| `WHISPER_MODELS` | `base`, `tiny` | `voice/voice_loop.py` | The models. Add the file to `MODELS` in `scripts/install-downloads.sh` too |
+| `WHISPER_MODELS` | `base`, `tiny`, `small` | `voice/voice_loop.py` | The models. Add the name and checksum to `scripts/install-downloads.sh` too |
 
 `python3 voice/bench_whisper.py FILE` times the Whisper models on the Pi. Give it a recording, as a 16 kHz
 mono WAV file.
@@ -240,5 +305,6 @@ mono WAV file.
 | You aren't sure what it heard | Say "What did you hear?" |
 | It cuts you off when you pause | Hold the button while you speak, or raise `END_SILENCE` |
 | It often mishears one phrase | Use other words, or [add a way of asking](../README.md#add-a-way-of-asking) |
+| It answers a noise with a question | Say "What did you hear?" If it's one word, add that to `NOISE_WORDS` in `voice/voice_loop.py` |
 | It repeats itself | Use `base`. `tiny` does this more often. It [tries again](#when-whisper-gets-stuck) by itself |
 | Moonshine hears no words | Use Whisper |

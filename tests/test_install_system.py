@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
-from speech import SMALL_SYSTEM_MB  # noqa: E402
+from memory import MEDIUM_PI_MB  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "install-system.sh"
 
@@ -54,9 +54,9 @@ class SetupPiTest(unittest.TestCase):
         self.assertIn("Servos are not set up", self.run_script(servos=0).stdout)
 
     def test_servos_need_as_much_memory_as_piper(self):
-        self.memory.write_text(f"MemTotal: {SMALL_SYSTEM_MB * 1024} kB\n")
+        self.memory.write_text(f"MemTotal: {MEDIUM_PI_MB * 1024} kB\n")
         self.run_script(servos=0)
-        self.memory.write_text(f"MemTotal: {SMALL_SYSTEM_MB * 1024 + 1} kB\n")
+        self.memory.write_text(f"MemTotal: {MEDIUM_PI_MB * 1024 + 1} kB\n")
         self.run_script(servos=1)
 
     def test_other_pwm_settings_are_kept(self):

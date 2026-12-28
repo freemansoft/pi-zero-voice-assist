@@ -18,7 +18,7 @@ The Pi waits for a wake phrase, such as "Hey Jarvis", or a button press. A small
 
 ## Hearing you
 
-The Pi records you until you go quiet for 2 seconds. Then Whisper, a speech-to-text model that runs on the Pi, turns the recording into text. From here on, everything works with text. No other part knows or cares that you spoke.
+The Pi records you until you go quiet for 2 seconds. Then a speech-to-text model on the Pi turns the recording into text. That's Whisper, or Parakeet on a Pi with more memory. From here on, everything works with text. No other part knows or cares that you spoke.
 
 This separation makes it easy to run test scenarios without having to convert the test data to sound first.
 
@@ -82,7 +82,7 @@ These are the parts I chose, but the design doesn't depend on them.
 | Part | What I've tried | Why you might change it |
 |---|---|---|
 | LLM | Gemini, Groq, a model on my Mac, or none at all | Cost, speed, or keeping requests in your house |
-| Speech-to-text | Whisper and Moonshine | Your Pi's memory, and how well it understands you |
+| Speech-to-text | Whisper, Moonshine and Parakeet | Your Pi's memory, and how well it understands you |
 | Voice | Piper, RHVoice and Flite | Your Pi's memory, and how natural it sounds |
 
 The sound board is currently the only piece that isn't swappable. The program is written for my [Google Voice HAT](LINK-TO-VOICE-HAT-ARTICLE), including its button and light, so using another board means changing the code.

@@ -21,11 +21,12 @@ done
 if [ -z "$PI" ]; then echo "Which Pi? $USAGE" >&2; exit 2; fi
 
 # The IDs are typed on the Pi, so they are never part of a command.
-# The memory limit is SMALL_SYSTEM_MB in voice/speech.py. On a smaller Pi, the program doesn't use Alexa.
+# On a small Pi, the program doesn't use Alexa.
+MEDIUM_PI_MB=$(sed -n 's/^MEDIUM_PI_MB = \([0-9]*\).*/\1/p' "$(dirname "$0")/../voice/memory.py")
 status=0
 ssh -t "$PI" "memory=0
     { read -r _ memory _ < \"\${MEMORY_FILE:-/proc/meminfo}\"; } 2> /dev/null
-    if [ \"\${memory:-0}\" -le $((512 * 1024)) ]; then
+    if [ \"\${memory:-0}\" -le $((MEDIUM_PI_MB * 1024)) ]; then
         echo 'Alexa needs a Pi with 1 GB of memory or more. The rest of the assistant works without it.'; exit 3; fi
     if [ ! -f voice/alexa.py ]; then echo 'Run scripts/deploy-program.sh $PI first.'; exit 1; fi
     if ! voice/venv/bin/python -c 'import h2.connection' 2> /dev/null; then

@@ -201,7 +201,7 @@ class SpeechTest(unittest.TestCase):
     def test_piper_is_chosen_only_with_enough_memory(self):
         with tempfile.TemporaryDirectory() as folder:
             memory, model = Path(folder) / "meminfo", Path(folder) / "voice.onnx"
-            with mock.patch.object(speech, "MEMORY_FILE", memory):
+            with mock.patch("memory.MEMORY_FILE", memory):
                 self.assertFalse(speech.should_use_piper(model))  # unknown memory
                 memory.write_text("MemTotal:  948304 kB\nMemFree:  1 kB\n")
                 self.assertFalse(speech.should_use_piper(model))  # not installed

@@ -134,10 +134,10 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 
 | For example | Every way |
 |---|---|
-| What Whisper model are you using? | `(what / which) [size] (whisper / moonshine / speech / speech to text / speech recognition / listening) model ({using} / do you use)` |
-| What is your Whisper model? | `{about} (whisper / moonshine / speech / speech to text / speech recognition) (model / setup / window / window size)` |
-| How big is your model? | `how (big / large / long) is (your / the) [whisper / moonshine / speech / listening / recording] (model / window)` |
-| What size is your model? | `what size is (your / the) [whisper / moonshine / speech / listening / recording] (model / window)` |
+| What Whisper model are you using? | `(what / which) [size] (whisper / moonshine / parakeet / speech / speech to text / speech recognition / listening) model ({using} / do you use)` |
+| What is your Whisper model? | `{about} (whisper / moonshine / parakeet / speech / speech to text / speech recognition) (model / setup / window / window size)` |
+| How big is your model? | `how (big / large / long) is (your / the) [whisper / moonshine / parakeet / speech / listening / recording] (model / window)` |
+| What size is your model? | `what size is (your / the) [whisper / moonshine / parakeet / speech / listening / recording] (model / window)` |
 | What window are you using? | `(what / which) (window / window size / window sizes) ({using} / do you use)` |
 | How long can I talk? | `how long can (i talk / i speak / a request be / my request be / my requests be / a recording be)` |
 | How do you hear me? | `how do you (hear / understand) (me / speech)` |

@@ -36,7 +36,7 @@ class CheckEarsTest(unittest.TestCase):
         answers = mock.Mock(side_effect=power) if isinstance(power, list) else mock.Mock(return_value=power)
         with mock.patch.object(check_ears, "Ears", lambda numbers: ears.Ears(self.chip, numbers)), \
                 mock.patch.object(ears.Ears, "_write", staticmethod(write)), \
-                mock.patch("ears.time.sleep"), mock.patch("ears.small_system", lambda: False), \
+                mock.patch("ears.time.sleep"), mock.patch("memory.size", lambda: "medium"), \
                 mock.patch.object(check_ears, "power", answers), mock.patch("builtins.input", enter), \
                 mock.patch.object(check_ears.signal, "signal"), mock.patch.object(sys, "argv", ["check_ears.py", what]), \
                 contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):

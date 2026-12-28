@@ -2,14 +2,15 @@
 
 The best speech-to-text and text-to-speech for a Raspberry Pi depend on how much memory it has. Two of the cheapest are a Pi Zero 2 W, with 512 MB, and a Pi 3, with 1 GB. Both can do all of the speech processing locally, if we pick the right software for each.
 
-My [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) checks the memory when it starts, and picks its text-to-speech to match. I tried three speech-to-text models and 18 voice options to work out what it should pick:
+My [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) checks the memory when it starts, and picks its speech-to-text and text-to-speech to match. I tried several speech-to-text models and 18 voice options to work out what it should pick:
 
 | Memory | Speech-to-text | Text-to-speech |
 |---|---|---|
 | 512 MB | Whisper `base` | RHVoice |
 | 1 GB | Whisper `base` | Piper |
+| 2 GB or more | Parakeet | Piper |
 
-Whisper is the same on both. The memory decides which text-to-speech fits next to it.
+Whisper is the same on the two small boards, and the memory decides which text-to-speech fits next to it. With 2 GB or more, there's room for a bigger speech-to-text model called Parakeet.
 
 ## The memory budget
 
@@ -19,7 +20,7 @@ That leaves about 260 MB for everything to do with speech. The swap on Raspberry
 
 **On 512 MB, use Whisper `base` and RHVoice.** I estimate about 340 MB in use at the worst moment, out of 415. It leaves 140 to 160 MB free when nothing is happening.
 
-**On 1 GB, use Whisper `base` and Piper.** On a Pi 3 the whole system uses about 400 MB of 904, so there's plenty of room. About half the memory is still free. A bigger Whisper model should fit in it, but the processor would make you wait much longer for each answer.
+**On 1 GB, use Whisper `base` and Piper.** On a Pi 3 the whole system uses about 400 MB of 904, so there's plenty of room. About half the memory is still free. A bigger Whisper model should fit in it, but you'd wait much longer for each answer. Even on a faster Pi, it took [almost four times as long](#with-2-gb-or-more).
 
 ![Bar chart of estimated memory. Whisper base with RHVoice needs 340 MB, tiny with Piper 455 MB, and base with Piper 490 MB. A 512 MB Pi has 415 MB usable, and a 1 GB Pi has 904 MB](images/memory-budget.png)
 
@@ -50,9 +51,27 @@ Whisper `base` did much better with a real voice. In a later test, with differen
 
 ![Bar chart of requests that came out fully right. Whisper base got 79% with computer voices and 90% with a real person. Moonshine base got 73% and 40%](images/real-voice.png)
 
-So I stayed with Whisper. **Computer voices are fine for ruling a model out, but test with a real voice before you pick one.**
+So I stayed with Whisper on the small boards. **Computer voices are fine for ruling a model out, but test with a real voice before you pick one.**
 
 Whisper has its own quirk. It sometimes gets stuck and repeats itself, and `tiny` does that more often. A request once came out as "W W W W". My program now spots that and tries again.
+
+### With 2 GB or more
+
+Later I got a Pi 400, which has 4 GB and a faster processor, so I tried bigger models. I made a new set of 100 recordings for this, so don't compare these numbers with the ones above.
+
+| | Whisper `base` | Whisper `small` | Parakeet |
+|---|---|---|---|
+| Fully right, of 100 | 73 | 83 | 85 |
+| Usual time | 1.3 s | 4.9 s | 1.6 s |
+| Peak memory | 149 MB | 336 MB | 823 MB |
+
+![Bar charts comparing accuracy, time and memory on a Pi 400. Parakeet and Whisper small are about equally accurate and both beat Whisper base, but Whisper small takes three times as long as Parakeet. Parakeet needs the most memory](images/bigger-models.png)
+
+Parakeet is a model from NVIDIA, and I used the version with 600 million parameters. 85 against 83 is too close to call, but Parakeet got there in a third of the time. The price is memory. With Piper running too, the whole system uses about 1.2 GB, so my program only picks Parakeet on a Pi with 2 GB or more. I've only tried it on my 4 GB Pi 400, not on a 2 GB board.
+
+I took my own advice and tried it with a real voice, though only for 7 requests so far. None of them came out garbled. It spelled two names wrong: "Joe Quinn" for Joaquin, and "Mycraft" for Mycroft.
+
+The faster processor helped Whisper `base` too. It took 3.1 seconds on the Pi 3 and 1.3 on the Pi 400, and gave exactly the same text on both. **A faster board gets you the same answer sooner. A bigger model gets you a better one.**
 
 ## Text-to-speech
 
@@ -94,8 +113,8 @@ The second change is worth making on any Pi, because you hear the first words so
 
 ## Final thoughts
 
-You don't need a big computer or a cloud service to talk to a Raspberry Pi, but you're still limited by the hardware. On either of these boards, it takes 3 to 4 seconds to turn a short request into text, and about another second to start speaking. That's fine for setting a timer. It's slow for a conversation, and more memory doesn't fix that.
+You don't need a big computer or a cloud service to talk to a Raspberry Pi, but you're still limited by the hardware. On a Pi Zero 2 W or a Pi 3, it takes 3 to 4 seconds to turn a short request into text, and about another second to start speaking. That's fine for setting a timer. It's slow for a conversation, and only a faster processor fixes that without more mistakes.
 
-You do need to choose the speech recognition and the voice together, and start from the memory you have. With 1 GB, you can have the best of both. With 512 MB, you have to decide which matters more: understanding you correctly, or sounding natural. I chose understanding.
+You do need to choose the speech recognition and the voice together, and start from the memory you have. With 512 MB, you have to decide which matters more: understanding you correctly, or sounding natural. I chose understanding. With 1 GB, you don't have to choose. With 2 GB or more, you can have a model that understands you better still.
 
 All the measurements are on the [speech-to-text](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/speech-to-text.md) and [text-to-speech](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/text-to-speech.md) pages in my GitHub repository, including the other 14 voice options.

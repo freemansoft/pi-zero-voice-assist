@@ -38,7 +38,8 @@ END_SILENCE = blocks(2.0)
 MARGIN = blocks(0.32)  # kept either side of the speech
 # Transcribing starts after this much quiet, in case that was the end. At least MARGIN, so that it
 # gets the same audio as in the end. More than END_SILENCE turns it off.
-EARLY = blocks(0.72)  # at 0.56, pauses of 0.6 s in a request wasted some
+EARLY = blocks(0.4)
+EARLY_IF_KEPT = blocks(0.72)  # if it can't be dropped when you carry on: at 0.56, pauses of 0.6 s wasted some
 
 
 class Microphone:
@@ -171,9 +172,10 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
     spoken has the positions of any speech so far. If the background level is given
     as quiet, the threshold rises to suit how loud the speaker turns out to be.
 
-    early, if any, is called with what will be returned if the speaker has already stopped. That
-    is a guess, so it can be called again after each pause. It has to return at once. If it returns
-    False, it was busy, so it is called again with the next block.
+    early, if any, is a HeadStart. After early.after blocks of quiet, its begin() gets what will be
+    returned if the speaker has already stopped. If it returns False, it was busy, so it is called again
+    with the next block. If the speaker carries on, that was wrong, so its drop() is called. Both have
+    to return at once.
     """
     after = len(recording)  # where the detector reacted, or the button was released
     # Positions of the first and last loud blocks.
@@ -197,6 +199,8 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
                 print(f"Carried on after a pause of {(len(since) - 1) * BLOCK_S:.1f} s", flush=True)
             last = position
             since.clear()
+            if guessed:
+                early.drop()
             guessed = False
             if position >= after + tail:
                 loudest = sorted([*loudest, loudness])[-3:]
@@ -214,8 +218,8 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
                     print(f"Stopped after {len(since) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
                           f"Speech is above {threshold:.0f} dB", flush=True)
                 return b"".join(recording[start:last + 1 + MARGIN][:MAX_RECORD])
-            if early and not guessed and position - last >= EARLY:
-                guessed = early(b"".join(recording[start:last + 1 + MARGIN])) is not False
+            if early and not guessed and position - last >= early.after:
+                guessed = early.begin(b"".join(recording[start:last + 1 + MARGIN])) is not False
 
 
 def start_of_request(first, after, recording, level, threshold) -> int:

@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from speech import small_system
+import memory
 
 CHIP = Path("/sys/class/pwm/pwmchip0")
 # For each channel, the way that a longer pulse turns the ear: 1 is forward, -1 is back. The
@@ -37,7 +37,7 @@ class Ears:
 
     def can_move(self) -> bool:
         """Whether this Pi is big enough and has hardware PWM. It can't tell if servos are connected."""
-        return (self.chip / "export").exists() and not small_system()
+        return (self.chip / "export").exists() and not memory.small()
 
     def wiggle(self) -> bool:
         """Wiggle once the reply has been spoken. False if they can't move.

@@ -152,10 +152,10 @@ COMMANDS = [
 
     # How it is set up
     ("get_setup", {"about": "speech_to_text"}, [
-        "(what|which) [size] (whisper|moonshine|speech|speech to text|speech recognition|listening) model ({using}|do you use)",
-        "{about} (whisper|moonshine|speech|speech to text|speech recognition) (model|setup|window|window size)",
-        "how (big|large|long) is (your|the) [whisper|moonshine|speech|listening|recording] (model|window)",
-        "what size is (your|the) [whisper|moonshine|speech|listening|recording] (model|window)",
+        "(what|which) [size] (whisper|moonshine|parakeet|speech|speech to text|speech recognition|listening) model ({using}|do you use)",
+        "{about} (whisper|moonshine|parakeet|speech|speech to text|speech recognition) (model|setup|window|window size)",
+        "how (big|large|long) is (your|the) [whisper|moonshine|parakeet|speech|listening|recording] (model|window)",
+        "what size is (your|the) [whisper|moonshine|parakeet|speech|listening|recording] (model|window)",
         "(what|which) (window|window size|window sizes) ({using}|do you use)",
         "how long can (i talk|i speak|a request be|my request be|my requests be|a recording be)",
         "how do you (hear|understand) (me|speech)",

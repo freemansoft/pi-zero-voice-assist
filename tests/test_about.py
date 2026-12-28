@@ -45,6 +45,10 @@ class AboutTest(unittest.TestCase):
                          "I turn speech into text with Moonshine's base English model, which is 141 megabytes. "
                          "It has no fixed window. A request can last 10 seconds.")
         self.assertIn("hear you with Moonshine's base model", self.setup.describe("all"))
+        with mock.patch.object(voice_loop, "setup", self.setup), mock.patch.object(voice_loop, "size_mb", return_value=141), \
+                mock.patch("parakeet.size_mb", return_value=661):
+            voice_loop.describe_parakeet()
+        self.assertIn("with Parakeet's v2 English model, which is 661 megabytes. It has no fixed", self.setup.describe("speech_to_text"))
         self.setup.current = about.Request(recorded=2.04, whisper=1.3, reply=0.5)
         self.setup.finished(1.1)
         self.assertIn("2.0 seconds long. Waiting for the text took 1.3", self.setup.describe("timing"))

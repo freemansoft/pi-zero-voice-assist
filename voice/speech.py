@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from operator import mul
 from pathlib import Path
 
+import memory
 from listening import AUDIO_DEVICE, RATE
 from spoken import Spoken
 from volume import Volume
@@ -25,12 +26,8 @@ from volume import Volume
 RHVOICE = "RHVoice-test"  # what Debian calls its command
 RHVOICE_VOICE = "slt"  # or clb, bdl, alan
 RHVOICE_LOUDNESS = {"slt": 160}  # percent, to match the other voices; 100 if not listed
+# Piper needs about 200 MB, so it is not the first choice on a small Pi.
 PIPER_VOICE = Path.home() / "voice" / "models" / "en_US-lessac-low.onnx"
-
-# Piper needs about 200 MB, so it is only the first choice on systems with more
-# memory than this. A 512 MB system reports a little less than 512.
-SMALL_SYSTEM_MB = 512
-MEMORY_FILE = Path("/proc/meminfo")
 
 # Sentences longer than this are made in pieces, split at commas. Speech starts
 # sooner, and Piper needs less memory at once.
@@ -62,18 +59,9 @@ on_start = on_end = lambda: None  # called when sound starts and ends, to show i
 stopped = threading.Event()  # set by stop(), and cleared by the caller of speak() before the next reply
 
 
-def small_system() -> bool:
-    """Whether memory is too short for Piper, or unknown."""
-    try:
-        memory = dict(line.split(":") for line in MEMORY_FILE.read_text().splitlines())
-        return int(memory["MemTotal"].split()[0]) <= SMALL_SYSTEM_MB * 1024
-    except (OSError, KeyError, ValueError):
-        return True
-
-
 def should_use_piper(model: Path = PIPER_VOICE) -> bool:
     """Whether Piper is installed and the system is big enough for it."""
-    return model.exists() and not small_system()
+    return model.exists() and not memory.small()
 
 
 def load_piper(model: Path = PIPER_VOICE) -> None:

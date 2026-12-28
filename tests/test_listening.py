@@ -109,11 +109,15 @@ class RecordUntilQuietTest(unittest.TestCase):
             self.assertIsNone(record(mic, lambda: mic.reads == 20))
             self.assertEqual(mic.reads, 20)
 
+    @staticmethod
+    def head_start(begin, drop=lambda: None):
+        return mock.Mock(after=EARLY, begin=begin, drop=drop)
+
     def early(self, levels, record=None):
         """What is returned, and what was given to early() before that."""
         given, self.mic = [], FakeMic(levels)
         record = record or (lambda **options: listening.record_until_quiet(self.mic, level, self.recent, **options))
-        pcm = record(early=lambda guess: given.append((self.mic.reads, guess)))
+        pcm = record(early=self.head_start(lambda guess: given.append((self.mic.reads, guess))))
         return pcm, given
 
     def test_early_audio_is_what_is_returned(self):
@@ -136,15 +140,22 @@ class RecordUntilQuietTest(unittest.TestCase):
         def early(guess):
             tries.append((mic.reads, guess))
             return len(tries) == 4
-        pcm = listening.record_until_quiet(mic, level, self.recent, early=early)
+        pcm = listening.record_until_quiet(mic, level, self.recent, early=self.head_start(early))
         self.assertEqual(tries, [(len(levels) + EARLY + i, pcm) for i in range(4)])
 
     def test_busy_when_the_speaker_carries_on(self):
         levels = [QUIET] * 15 + [VOICE] * 6 + [QUIET] * (EARLY + 2) + [VOICE] * 6
         mic, tries = FakeMic(levels), []
-        listening.record_until_quiet(mic, level, self.recent, early=lambda guess: tries.append(mic.reads) or False)
+        listening.record_until_quiet(mic, level, self.recent, early=self.head_start(lambda guess: tries.append(mic.reads) or False))
         self.assertEqual([t for t in tries if t <= len(levels)], [21 + EARLY + i for i in range(3)])
         self.assertEqual(min(t for t in tries if t > len(levels)), len(levels) + EARLY)
+
+    def test_dropped_when_the_speaker_carries_on(self):
+        for pause, calls in ((EARLY + 2, ["begin", "drop", "begin"]), (EARLY - 1, ["begin"])):
+            mic, seen = FakeMic([QUIET] * 15 + [VOICE] * 6 + [QUIET] * pause + [VOICE] * 6), []
+            listening.record_until_quiet(mic, level, self.recent, early=self.head_start(
+                lambda _: seen.append("begin"), lambda: seen.append("drop")))
+            self.assertEqual(seen, calls)
 
     def test_a_shorter_pause_is_not_early(self):
         self.assertEqual(len(self.early([QUIET] * 15 + [VOICE] * 6 + [QUIET] * (EARLY - 1) + [VOICE] * 6)[1]), 1)

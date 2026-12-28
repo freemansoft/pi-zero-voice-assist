@@ -8,12 +8,13 @@ import threading
 import tempfile
 import unittest
 import wave
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import moonshine  # noqa: E402
+import parakeet  # noqa: E402
 import voice_loop  # noqa: E402
 from assistant import SpokenError  # noqa: E402
 from spoken import Spoken  # noqa: E402
@@ -31,14 +32,15 @@ class FakeWhisper:
 
 class VoiceLoopTest(unittest.TestCase):
     def test_sound_labels_are_not_speech(self):
-        for text in ("", " [BLANK_AUDIO]\n", "(wind blowing)", " ... ", " You\n", "you."):
+        for text in ("", " [BLANK_AUDIO]\n", "(wind blowing)", " ... ", " You\n", "you.", "So", " And...\n"):
             self.assertEqual(voice_loop.clean_transcript(text), "")
 
     def test_speech_is_kept_on_one_line(self):
         self.assertEqual(voice_loop.clean_transcript(" Hello\n there. [MUSIC]"), "Hello there.")
 
-    def test_sentences_with_you_are_kept(self):
-        self.assertEqual(voice_loop.clean_transcript("Who are you?"), "Who are you?")
+    def test_sentences_with_noise_words_are_kept(self):
+        for text in ("Who are you?", "So what's the weather?", "And tomorrow?", "So so"):
+            self.assertEqual(voice_loop.clean_transcript(text), text)
 
     def test_wav_format_with_odd_trailing_byte(self):
         with wave.open(io.BytesIO(voice_loop.to_wav(b"\0" * 3201))) as w:
@@ -66,6 +68,10 @@ class VoiceLoopTest(unittest.TestCase):
 
     def test_false_alarm_says_nothing(self):
         self.assertEqual(voice_loop.answer(FakeWhisper("Hey Jarvis."), b"", self.fail, lambda text: ""), "")
+        remove = voice_loop.PHRASES["jarvis"].remove_from
+        for text in ("So", "Hey Jarvis. And"):  # both made out of noise
+            self.assertEqual(voice_loop.answer(FakeWhisper(text), b"", self.fail, remove), "")
+        self.assertIn("didn't catch", voice_loop.answer(FakeWhisper("So"), b"", self.fail))  # after a tap
 
     def test_failing_destination_gives_a_spoken_error(self):
         def broken(_):
@@ -202,6 +208,55 @@ class HeadStartTest(unittest.TestCase):
         threading.Timer(0.05, carry_on.set).start()
         self.assertEqual(self.head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
         self.assertEqual(most, [1, 1])
+
+    def test_dropping_frees_whisper_at_once(self):
+        stopped = threading.Event()
+
+        def transcribe(wav, dropped=None):
+            if len(wav) == 3244:
+                self.assertTrue(stopped.wait(5))
+                self.assertTrue(dropped())
+                raise ConnectionError("stopped")
+            return "all of it"
+        self.whisper.transcribe.side_effect = transcribe
+        self.whisper.restart.side_effect = stopped.set
+        head_start = voice_loop.HeadStart(self.whisper, can_drop=True)
+        self.assertLess(head_start.after, self.head_start.after)
+        head_start.begin(bytes(3200))
+        head_start.drop()
+        head_start.thread.join()
+        self.assertTrue(head_start.begin(bytes(6400)))
+        self.assertEqual(head_start.transcribe(self.wav(bytes(6400))), "all of it")
+        head_start.drop()  # nothing is running
+        self.whisper.restart.assert_called_once()
+
+    def test_dropped_and_then_nothing_more_begins(self):
+        """The rest is transcribed after the wait, as with no early start."""
+        stopped = threading.Event()
+        self.whisper.transcribe.side_effect = lambda wav, dropped=None: stopped.wait(5) and f"{len(wav)} bytes"
+        self.whisper.restart.side_effect = stopped.set
+        head_start = voice_loop.HeadStart(self.whisper, can_drop=True)
+        head_start.begin(bytes(3200))
+        head_start.drop()
+        self.assertEqual(head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
+
+    def test_dropped_before_it_was_sent(self):
+        go = threading.Event()
+        head_start = voice_loop.HeadStart(self.whisper, can_drop=True)
+        with mock.patch.object(voice_loop, "boost", side_effect=lambda pcm: go.wait(5) and (pcm, 1.0)):
+            head_start.begin(bytes(3200))
+            head_start.drop()
+            go.set()
+            head_start.thread.join()
+        self.whisper.transcribe.assert_not_called()
+
+    def test_not_dropped_if_restarting_is_slow(self):
+        go = threading.Event()
+        self.whisper.transcribe.side_effect = lambda wav: go.wait(5) and ""
+        self.head_start.begin(bytes(3200))
+        self.head_start.drop()
+        go.set()
+        self.whisper.restart.assert_not_called()
 
     def test_a_stopped_whisper_is_still_noticed(self):
         self.whisper.transcribe.side_effect = OSError("refused")
@@ -374,18 +429,36 @@ class MoonshineTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, sherpa_onnx=None), self.assertRaisesRegex(RuntimeError, "install-downloads"):
             moonshine.Moonshine()
 
-    def start(self, *options, small):
+    def test_parakeet(self):
+        with mock.patch("parakeet.MODEL", self.model):
+            for file in parakeet.FILES.values():
+                (self.model / file).touch()
+            with self.assertRaisesRegex(RuntimeError, "Parakeet model not found: encoder.int8.weights.*install-downloads.sh USER@HOST parakeet"):
+                parakeet.Parakeet()
+            with mock.patch("parakeet.find_spec"):
+                self.assertFalse(parakeet.installed())
+                (self.model / parakeet.WEIGHTS).touch()
+                self.assertTrue(parakeet.installed())
+            made = self.library.OfflineRecognizer.from_transducer
+            made.return_value.create_stream.return_value.result.text = " Hi."
+            hears = parakeet.Parakeet()
+            self.assertEqual(hears.transcribe(voice_loop.to_wav(bytes(3200))), " Hi.")
+            self.assertEqual(made.call_args.kwargs["joiner"], str(self.model / "joiner.int8.onnx"))
+        self.assertEqual(voice_loop.HeadStart(hears).after, voice_loop.EARLY)
+
+    def start(self, *options, small, size="large", parakeet_installed=False, parakeet_error=None):
         """Which one main() loads."""
         with mock.patch.dict(sys.modules, gpiozero=mock.MagicMock(), alexa=NO_ALEXA), mock.patch.object(sys, "argv", ["voice_loop.py", *options]), \
+                mock.patch("parakeet.Parakeet", side_effect=parakeet_error) as heavy, mock.patch("parakeet.installed", return_value=parakeet_installed), mock.patch.object(voice_loop, "describe_parakeet"), \
                 mock.patch.multiple(voice_loop, Moonshine=mock.DEFAULT, Whisper=mock.DEFAULT, run_loop=mock.DEFAULT,
                                     describe_moonshine=mock.DEFAULT, describe_whisper=mock.DEFAULT, Tools=mock.DEFAULT,
                                     choose_model=mock.DEFAULT, load_piper=mock.DEFAULT, print=mock.DEFAULT, create=True) as made, \
-                mock.patch("voice_loop.signal.signal"), mock.patch("speech.small_system", return_value=small), \
+                mock.patch("voice_loop.signal.signal"), mock.patch("memory.size", return_value="small" if small else size), \
                 mock.patch("speech.should_use_piper", return_value=not small), mock.patch("speech.rhvoice", True):
             voice_loop.main()
             self.voices = [name for name, used in (("piper", made["load_piper"].called), ("rhvoice", voice_loop.speech.rhvoice)) if used]
         self.model_asked_for = made["choose_model"].call_args and made["choose_model"].call_args.args[0]
-        return [name for name in ("Moonshine", "Whisper") if made[name].called]
+        return [name for name in ("Moonshine", "Whisper") if made[name].called] + ["Parakeet"] * heavy.called
 
     def test_voices(self):
         """RHVoice is also there in case Piper fails."""
@@ -406,12 +479,59 @@ class MoonshineTest(unittest.TestCase):
     def test_only_with_enough_memory(self):
         self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=False), ["Moonshine"])
         self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=True), ["Whisper"])
+        self.assertEqual(self.start("--destination", "echo", "--stt", "parakeet", small=False), ["Parakeet"])
+        self.assertEqual(self.start("--destination", "echo", "--stt", "parakeet", small=True), ["Whisper"])
+        for options in ((), ("--stt", "parakeet")):
+            self.assertEqual(self.start("--destination", "echo", *options, small=False, size="medium", parakeet_installed=True), ["Whisper"])
+        for options, small, installed, used in (((), False, True, "Parakeet"), ((), False, False, "Whisper"), ((), True, True, "Whisper"),
+                                                (("--stt", "whisper"), False, True, "Whisper")):
+            with self.subTest(options=options, small=small, installed=installed):
+                self.assertEqual(self.start("--destination", "echo", *options, small=small, parakeet_installed=installed), [used])
+        broken = {"small": False, "parakeet_installed": True, "parakeet_error": RuntimeError("half a model")}
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(self.start("--destination", "echo", **broken), ["Whisper", "Parakeet"])
+        with self.assertRaises(RuntimeError):  # because it was asked for
+            self.start("--destination", "echo", "--stt", "parakeet", **broken)
         self.start("--destination", "echo", "--stt", "whisper-small", small=True)
         self.assertIsNone(self.model_asked_for)
         self.assertEqual(self.start("--destination", "echo", small=False), ["Whisper"])
 
 
 class WhisperTest(unittest.TestCase):
+    def test_restart(self):
+        with mock.patch.object(voice_loop.subprocess, "Popen", side_effect=[mock.Mock(), mock.Mock()]) as made:
+            whisper = voice_loop.Whisper("base")
+            first = whisper.ready_process = whisper.process
+            self.assertTrue(whisper.ready)
+            whisper.restart()
+        first.kill.assert_called_once()
+        self.assertIsNot(whisper.process, first)
+        self.assertFalse(whisper.ready)  # so the next request waits until it is
+        self.assertEqual(made.call_args_list[0], made.call_args_list[1])
+
+    def test_the_old_process_does_not_make_the_new_one_ready(self):
+        """If it is restarted while it says that it is ready."""
+        whisper, polled = object.__new__(voice_loop.Whisper), []
+        whisper.url, whisper.ready_process = "http://127.0.0.1", None
+        whisper.process, new = (mock.Mock(**{"poll.return_value": None}) for _ in range(2))
+
+        def health(*_, **__):
+            polled.append(whisper.process)
+            whisper.process = new
+            return mock.MagicMock()
+        with mock.patch.object(voice_loop.urllib.request, "urlopen", health):
+            whisper.wait_ready()
+        self.assertEqual(len(polled), 2)
+        self.assertIs(whisper.ready_process, new)
+
+    def test_dropped_audio_is_not_sent_to_the_new_process(self):
+        whisper, dropped = object.__new__(voice_loop.Whisper), []
+        whisper.process, whisper.ready_process = mock.Mock(**{"poll.return_value": None}), None
+        whisper.wait_ready = lambda: dropped.append(True)  # meanwhile
+        with mock.patch.object(voice_loop.urllib.request, "urlopen") as send, self.assertRaises(RuntimeError):
+            whisper.transcribe(voice_loop.to_wav(bytes(3200)), lambda: bool(dropped))
+        send.assert_not_called()
+
     def hears(self, *texts):
         whisper = object.__new__(voice_loop.Whisper)
         whisper.request = mock.Mock(side_effect=texts)

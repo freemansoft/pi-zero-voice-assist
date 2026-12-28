@@ -6,13 +6,14 @@ If Alexa is set up, these go to Amazon whatever the destination is, and before t
 handle them itself. alexa.py does the asking. All other requests go on as if this wasn't here.
 When it is unclear whether a request is for Alexa, it isn't sent to her.
 
-Most people can't set Alexa up, and she needs a Pi with more than 512 MB of memory. Without either,
+Most people can't set Alexa up, and she needs a Pi with 1 GB of memory or more. Without either,
 "ask Alexa" gets a short reply from the Pi, and goes nowhere.
 """
 import re
 import sys
 from pathlib import Path
 
+import memory
 import speech
 import whoami
 from about import setup
@@ -263,7 +264,7 @@ def load_alexa() -> tuple:
     """What can ask Alexa, or None, and what to say then."""
     alexa, problem = None, NOT_AVAILABLE
     try:
-        if speech.small_system():
+        if memory.small():
             problem = TOO_SMALL
         elif SETTINGS.exists():
             import h2.connection  # noqa: F401  so that a request needn't wait for it, or fail
