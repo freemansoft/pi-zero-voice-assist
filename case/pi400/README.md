@@ -125,6 +125,23 @@ We haven't tested the clips on a real panel, cover or body.
 The panel's figures are for setting the bottom in first, then tilting the top home. The tool gave no figure for
 pushing it straight in.
 
+## Files to print
+
+These match the design files as of December 28, 2026.
+
+| Part | Voice HAT | ReSpeaker |
+|---|---|---|
+| Body | [voice-hat-body-clips.3mf](voice-hat-body-clips.3mf) | [respeaker-body-clips.3mf](respeaker-body-clips.3mf) |
+| Front panel | [voice-hat-front-panel-clips.3mf](voice-hat-front-panel-clips.3mf) | [respeaker-front-panel-clips.3mf](respeaker-front-panel-clips.3mf) |
+| Back cover | [voice-hat-back-cover-clips-065.3mf](voice-hat-back-cover-clips-065.3mf) | [respeaker-back-cover-clips-065.3mf](respeaker-back-cover-clips-065.3mf) |
+| Board rail | [board-rail.3mf](board-rail.3mf) | The same file |
+| Two spacer rings | [spacer-rings.3mf](spacer-rings.3mf) | The same file |
+
+- The two back covers have the same shape, so you can print either one.
+- The ReSpeaker version also needs a button cap and a light bar. They have no files yet.
+- Measure the ReSpeaker's button before you print its front panel.
+- These files don't follow a change to the design. Export them again after each one.
+
 ## Print settings
 
 We used Bambu Studio's standard 0.20 mm profile for the P2S, with a 0.4 mm nozzle and no supports. The times
@@ -141,7 +158,6 @@ and weights are the slicer's estimates.
 - Set a 5 mm outer brim for the bodies. The 3MF files don't include it.
 - Give the spacer rings a small brim too.
 - The design files list PLA for the body and back cover. We changed the exported files to PETG.
-- The ReSpeaker version also needs a button cap and a light bar. We haven't sliced those.
 - Print the body, front panel and back cover as a set. Files from before December 28, 2026 don't fit them.
 
 ## How to change a design
@@ -152,8 +168,8 @@ is one part, with its adjustable sizes and the reasons for them. Lines that star
 1. Ask Claude to open the design by its name in the table at the top. It is a 3D Builds artifact on claude.ai.
 2. Point Claude at this page, and say what to change.
 3. If the online design is gone, ask for a new 3D Builds design from the folder's files.
-4. Export new 3MF files from the design's Build it tab.
-5. Copy the changed source files here, and update this page.
+4. Export new 3MF files from the design's Build it tab. Set the body and back cover to PETG.
+5. Copy the changed source files and 3MF files here, and update this page.
 
 We rebuilt both designs from copies of these folders, and their checks for overlapping parts passed. The
 folders leave out the `.mesh.txt` files, which the design tool makes again.
