@@ -133,7 +133,7 @@ You need an address, the name of one or more models, and perhaps a key:
 | Ollama on your Mac | `http://your-mac.local:11434/v1` | None |
 | LM Studio on your Mac | `http://your-mac.local:1234/v1` | None |
 | OpenAI | `https://api.openai.com/v1` | Yes |
-| Groq | `https://api.groq.com/openai/v1` | Yes |
+| Groq | `https://api.groq.com/openai/v1` | Yes, [from here](https://console.groq.com/keys) |
 | OpenRouter | `https://openrouter.ai/api/v1` | Yes |
 | Gemini, in this style | `https://generativelanguage.googleapis.com/v1beta/openai` | Your Gemini key |
 
