@@ -1,0 +1,16 @@
+partdown 3
+part "Cable plug, pins" {
+  // rough: length and width are scaled from Adafruit's photo, and the height is a guess. It goes over the voice board's socket.
+  mass 8 g
+  color "#232426"
+  bought
+  // why: a male-to-female cable keeps pin 1 on pin 1. A female-to-female one with a pin strip swaps the two rows.
+  designation "40-pin GPIO extension cable, socket to plug, with about 170 mm of ribbon between its connectors"
+
+  // A wall stands around the pins. The voice board's socket goes inside it.
+  sketch wall_plan on xy(-6.3 mm) { ring = rect(61.4 mm, 8.6 mm, corner: 0.6 mm) - rect(57 mm, 6.6 mm) }
+  walls = extrude(wall_plan, 6.8 mm)
+  sketch body_plan on xy { body = rect(61.4 mm, 8.6 mm, corner: 0.6 mm) }
+  body = extrude(body_plan, 7.7 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

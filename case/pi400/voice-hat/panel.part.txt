@@ -1,0 +1,154 @@
+partdown 3
+part "Front panel" {
+  material "PLA"
+  color "#c51a4a"
+  made by print(walls: 3, infill: 20)
+  or made by print(process: "SLS"), material "PA12"
+
+  use body = part("body.part")
+  param play = 0.3 mm in 0.2..0.5 mm "Gap round the edge"
+  param thick = 3 mm in 2.8..3 mm "Thickness"
+  // why: a guess until the small test piece is printed. More makes a firmer click.
+  param tab_catch = 0.7 mm in 0.4..0.9 mm "How far the tabs reach into the roof"
+  // why: smaller than the top ones, so that the whole panel still goes in and comes out by hand.
+  param low_catch = 0.5 mm in 0.3..0.65 mm "How far the bottom tabs reach into the floor"
+  // why: lines the voice board up with the Pi 400's 40 pins, so the ribbon runs straight, with no fold or twist.
+  param hat_x = 55.2 mm in 53..60 mm "Middle of the voice board"
+  // why: the button's and microphone board's plugs go into the voice board's front, side by side. The user judged that they need about 18 mm with their wires, and this leaves 2 mm more.
+  param hat_gap = 20 mm in 16..20 mm "Gap to the voice board"
+  // why: high enough for the ribbon's 170 mm to lie in a soft curve behind it, and for the speaker's wires to leave its lower edge and bend above the floor.
+  param hat_y = 43 mm in 42..43 mm "Middle of the voice board, up the lean"
+  // why: measured in the user's own printed head, which holds this same speaker.
+  param speaker_screw_gap = 58.6 mm in 50..64 mm "Between the speaker's screws"
+  // why: the user asked for deeper screw holes, so that no screw can come through the front. An M3 x 8 mm screw stops at least 2.5 mm behind it, if the frame is 1 mm thick or more.
+  param speaker_gap = 6.5 mm in 6..7 mm "Gap to the speaker"
+  // rough: the microphone board. These come from a printed lid made for this kit.
+  param mic_gap = 67.8 mm in 50..75 mm "Between the two microphones"
+  param mic_screw_long = 69.8 mm in 55..76 mm "Microphone board's screws, along it"
+  param mic_screw_tall = 9.7 mm in 6..12 mm "Microphone board's screws, across it"
+  param mic_lift = 4.5 mm in 2..6 mm "Gap to the microphone board"
+  // why: right above the voice board, since the user measured the microphone board's cable at only 122 mm.
+  let mic_x = 63 mm
+  let mic_y = 79 mm
+  // why: the user suggested moving the speaker toward the voice board, for its short wire. It stops here to leave about 3 mm round the button, whose depth is still a guess.
+  // why: this also puts the holes at equal distances from both microphones.
+  let speaker_x = -49.5 mm
+  let speaker_y = 46.5 mm
+
+  let us = sin(body.lean)
+  let uc = cos(body.lean)
+  let ceiling = body.height - body.wall
+  // How far up the lean a point is that lies d behind the front, at the height z.
+  let up = formula(d, z, is: (z + d * us) / uc)
+
+  // The plate. x is along the body, y is up the lean, and z points out of the front.
+  // why: the lower edge almost touches the floor, so the panel can't sink and let the top tabs loose.
+  let low = up(thick, body.wall) + 0.1 mm
+  let high = up(0 mm, ceiling) - play
+  sketch plate_plan on xy { outline = rect(body.width - 2 * body.wall - 2 * play, high - low, center: [0, (high + low) / 2], corner: 5.7 mm) }
+  plate = extrude(plate_plan, thick, down: true)
+  rim = chamfer(edges(plate.top, plate.sides), 0.6 mm)
+
+  // Four low tabs along the top edge, which click into the body's grooves.
+  // why: the long slope behind lets them slide in easily. The short one in front holds, and prints face down without supports.
+  let tab_side = [[high - 2.2 mm, -1.5 mm], [high - 0.05 mm, -0.8 mm], [up(1.25 mm, ceiling), -1.25 mm], [up(1.25 mm + 1.17 * tab_catch, ceiling + tab_catch), -1.25 mm - 1.17 * tab_catch], [up(1.75 mm + 1.17 * tab_catch, ceiling + tab_catch), -1.75 mm - 1.17 * tab_catch], [up(5 mm, ceiling - 0.6 mm), -5 mm], [high - 2.2 mm, -5 mm]]
+  sketch tab_plan on yz(-body.tab_outer) { tab = polygon(tab_side) }
+  tab = extrude(tab_plan, body.tab_wide, both: true)
+  tabs = repeat(tab, at: [[-body.tab_outer, 0, 0], [-body.tab_inner, 0, 0], [body.tab_inner, 0, 0], [body.tab_outer, 0, 0]])
+
+  // Four smaller tabs along the bottom edge click into the floor. The body's stops hold the panel from behind.
+  // why: the user wants clips in place of screws, so nothing shows in front or underneath.
+  let low_side = [[low + 2.2 mm, -1.5 mm], [low + 0.05 mm, -0.65 mm], [up(1.25 mm, body.wall), -1.25 mm], [up(1.25 mm + 1.17 * low_catch, body.wall - low_catch), -1.25 mm - 1.17 * low_catch], [up(1.75 mm + 1.17 * low_catch, body.wall - low_catch), -1.75 mm - 1.17 * low_catch], [up(5 mm, body.wall + 0.6 mm), -5 mm], [low + 2.2 mm, -5 mm]]
+  sketch low_tab_plan on yz(-body.low_tab_outer) { tab = polygon(low_side) }
+  low_tab = extrude(low_tab_plan, body.tab_wide, both: true)
+  low_tabs = repeat(low_tab, at: [[-body.low_tab_outer, 0, 0], [-body.low_tab_inner, 0, 0], [body.low_tab_inner, 0, 0], [body.low_tab_outer, 0, 0]])
+  // Two skids that slide on the floor, so that the panel goes in level.
+  let skid = [[low + 2.2 mm, -1.5 mm], [low + 0.05 mm, -0.65 mm], [up(1.1 mm, body.wall + 0.1 mm), -1.1 mm], [up(5.5 mm, body.wall + 0.1 mm), -5.5 mm], [low + 2.2 mm, -5.5 mm]]
+  sketch skid_left_plan on yz(-27 mm) { skid = polygon(skid) }
+  skid_left = extrude(skid_left_plan, 12 mm)
+  sketch skid_right_plan on yz(15 mm) { skid = polygon(skid) }
+  skid_right = extrude(skid_right_plan, 12 mm)
+
+  // The plate's back edges are beveled at the body's six stops, whose fronts slope.
+  let top_bevel = [[up(3.4 mm, ceiling - 1.94 mm), -3.4 mm], [up(0.95 mm, ceiling + 0.1 mm), -0.95 mm], [up(3.4 mm, ceiling + 0.1 mm), -3.4 mm]]
+  let low_bevel = [[up(3.4 mm, body.wall + 1.94 mm), -3.4 mm], [up(0.95 mm, body.wall - 0.1 mm), -0.95 mm], [up(3.4 mm, body.wall - 0.1 mm), -3.4 mm]]
+  sketch bevel_right_plan on yz(108 mm) { cut = polygon(top_bevel) }
+  bevel_right = cut(bevel_right_plan, depth: 12 mm)
+  sketch bevel_left_plan on yz(-96 mm) { cut = polygon(top_bevel) }
+  bevel_left = cut(bevel_left_plan, depth: 12 mm)
+  sketch bevel_mid_plan on yz(35 mm) { cut = polygon(top_bevel) }
+  bevel_mid = cut(bevel_mid_plan, depth: 12 mm)
+  sketch low_bevel_right_plan on yz(110 mm) { cut = polygon(low_bevel) }
+  low_bevel_right = cut(low_bevel_right_plan, depth: 12 mm)
+  sketch low_bevel_left_plan on yz(-98 mm) { cut = polygon(low_bevel) }
+  low_bevel_left = cut(low_bevel_left_plan, depth: 12 mm)
+  sketch low_bevel_mid_plan on yz(6 mm) { cut = polygon(low_bevel) }
+  low_bevel_mid = cut(low_bevel_mid_plan, depth: 12 mm)
+
+  // Four stand-offs for the voice board. Its screws go in from behind.
+  let hat_screws = grid(center: [hat_x, hat_y], count: [2, 2], step: [58 mm, 49 mm])
+  // why: thick for most of their height, since the 40-pin plug is pushed on against them. The upper two are flat on top, to clear the microphone board. Their ends are slim, to clear the parts on the board.
+  sketch hat_post_plan on xy(-2.5 mm) { posts = repeat(circle(d: 8 mm), at: hat_screws) - rect(80 mm, 5 mm, center: [hat_x, mic_y - 5.9 mm]) }
+  hat_posts = extrude(hat_post_plan, hat_gap - 3.5 mm, down: true)
+  sketch hat_tip_plan on xy(-3 mm) { tips = repeat(circle(d: 6 mm), at: hat_screws) }
+  hat_tips = extrude(hat_tip_plan, hat_gap, down: true)
+
+  // Posts for the microphone board. Its two openings let the sound in.
+  let mic_screws = grid(center: [mic_x, mic_y], count: [2, 2], step: [mic_screw_long, mic_screw_tall])
+  sketch mic_post_plan on xy(-2.5 mm) { posts = repeat(circle(d: 5.6 mm), at: mic_screws) }
+  mic_posts = extrude(mic_post_plan, mic_lift + 0.5 mm, down: true)
+  mic_holes = hole(plate.top, at: [[mic_x - mic_gap / 2, mic_y], [mic_x + mic_gap / 2, mic_y]], d: 3.4 mm, countersink_d: 6 mm)
+
+  // Posts for the speaker's four screws.
+  let speaker_screws = grid(center: [speaker_x, speaker_y], count: [2, 2], step: [speaker_screw_gap, speaker_screw_gap])
+  sketch speaker_post_plan on xy(-2.5 mm) { posts = repeat(circle(d: 7 mm), at: speaker_screws) }
+  speaker_posts = extrude(speaker_post_plan, speaker_gap + 0.5 mm, down: true)
+  // A low ring round the grille. A strip of foam on it stops buzzing.
+  sketch ring_plan on xy(-2.5 mm) { ring = circle(d: 76.8 mm, center: [speaker_x, speaker_y]) - circle(d: 72 mm, center: [speaker_x, speaker_y]) }
+  ring = extrude(ring_plan, speaker_gap - 0.5 mm, down: true)
+
+  // One grid of holes runs across the whole front, centered on the speaker.
+  // why: the user asked for a pattern all the way across. The holes go through only over the speaker. Elsewhere they are shallow, so no light shows and the front prints face down without supports.
+  param dimple = 0.6 mm in 0.6..1.2 mm "Depth of the pattern"
+  // why: six-sided and 6.5 apart, since 730 small round holes made a 4 hour print and a big file. Corner to corner.
+  let hole_d = 4.6 mm
+  let hole_step = 6.5 mm
+  let hexagon = [[0, hole_d / 2], [hole_d * 0.433, hole_d / 4], [hole_d * 0.433, -hole_d / 4], [0, -hole_d / 2], [-hole_d * 0.433, -hole_d / 4], [-hole_d * 0.433, hole_d / 4]]
+  let sound_r = 32.5 mm
+  sketch grille_plan on xy {
+    holes = repeat(polygon(hexagon), at: spread(circle(d: 2 * sound_r + hole_d, center: [speaker_x, speaker_y]), step: hole_step, margin: hole_d / 2, stagger: true, center: [speaker_x, speaker_y]))
+  }
+  grille = cut(grille_plan)
+  // Only whole dimples, with a plain border and a plain ring round each microphone's opening.
+  let plain = 3.5 mm
+  let plain_low = low + 0.2 mm
+  let mic_clear = 4.95 mm
+  sketch dimple_plan on xy {
+    dimples = repeat(polygon(hexagon), at: spread(rect(body.width - 2 * body.wall - 2 * play - 2 * plain, high - plain_low - 2 * plain, center: [0, (high + plain_low) / 2]) - circle(r: sound_r + 0.1 mm - hole_d / 2, center: [speaker_x, speaker_y]) - repeat(circle(r: mic_clear), at: [[mic_x - mic_gap / 2, mic_y], [mic_x + mic_gap / 2, mic_y]]), step: hole_step, margin: hole_d / 2, stagger: true, center: [speaker_x, speaker_y]))
+  }
+  dimples = cut(dimple_plan, depth: dimple)
+
+  // Pilot holes for self-cutting screws, from behind.
+  sketch speaker_pilot_plan on xy(-2.5 mm) { pilots = repeat(circle(d: 2.6 mm), at: speaker_screws) }
+  speaker_pilots = cut(speaker_pilot_plan, depth: 12 mm)
+  // why: these start deeper than the pattern, so no pilot opens into a dimple.
+  sketch mic_pilot_plan on xy(-2.2 mm) { pilots = repeat(circle(d: 2.1 mm), at: mic_screws) }
+  mic_pilots = cut(mic_pilot_plan, depth: 10 mm)
+  sketch hat_pilot_plan on xy(-11 mm) { pilots = repeat(circle(d: 2.1 mm), at: hat_screws) }
+  hat_pilots = cut(hat_pilot_plan, depth: 14 mm)
+
+  // why: the user asked about the Pi 400's connector. This marks the end where pin 1 and the cable's stripe go.
+  frame from_behind = place(origin: [0, 0, -thick], z: [0, 0, -1], x: [-1, 0, 0])
+  sketch pin_plan on from_behind {
+    words = text("PIN 1", height: 4 mm, font: bold, at: [-9 mm, hat_y + 28.5 mm], align: center)
+    arrow = polygon([[-17 mm, hat_y + 22.5 mm], [-11 mm, hat_y + 25.5 mm], [-11 mm, hat_y + 23.3 mm], [-2 mm, hat_y + 23.3 mm], [-2 mm, hat_y + 21.7 mm], [-11 mm, hat_y + 21.7 mm], [-11 mm, hat_y + 19.5 mm]])
+  }
+  pin_mark = extrude(pin_plan, 0.8 mm)
+
+  frame front = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame hat_seat = place(origin: [hat_x, hat_y, -3 mm - hat_gap], z: [0, 0, 1], x: [1, 0, 0])
+  frame speaker_seat = place(origin: [speaker_x, speaker_y, -3 mm - speaker_gap], z: [0, 0, 1], x: [1, 0, 0])
+  frame mic_seat = place(origin: [mic_x, mic_y, -3 mm - mic_lift], z: [0, 0, 1], x: [1, 0, 0])
+  // The good face lies on the bed.
+  frame print_bed = place(plate.top, at: [105 mm, 40 mm])
+}

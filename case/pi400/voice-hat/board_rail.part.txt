@@ -1,0 +1,87 @@
+partdown 3
+part "Board rail" {
+  // why: the case prints standing on its back end, so its walls can't carry posts. The Pi board screws to this rail on the bench, and the rail slides into the body.
+  material "PETG"
+  color "#c9ccd0"
+  made by print(walls: 4, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+
+  // rough: the board's sizes were read off photos, and agree with two printed cases to about 0.5 mm.
+  // Measure these holes, then print this small part first.
+  param board_shift = 4.3 mm in -5..12 mm "Large holes, off the board's middle"
+  param hole_gap = 70.5 mm in 66..75 mm "Between the board's two large holes"
+  param hole_up = 25.2 mm in 22..29 mm "Large holes, in from the port edge"
+  param plate_level = 4.5 mm in 3.5..6 mm "Metal plate, above the board's underside"
+  param screw_pilot = 2.1 mm in 1.6..2.8 mm "Pilot for the Pi 400's own screws"
+  param corner_gap = 219 mm in 217..221 mm "Between the board's front corner holes"
+  param corner_up = 42.2 mm in 41..43.5 mm "Front corner holes, in from the port edge"
+  param port_y = 65 mm in 64..66 mm "Where the port edge sits"
+
+  let hole_y = port_y - hole_up
+  // why: the ribbon curves under the board and stands up in front of it. This height gives it room, and leaves space over the processor for a heat sink up to 15 tall in place of the plate.
+  let board_z = 22 mm
+
+  // A flat bar that lies on the body's floor. The ribbon runs over its solid end, and air rises through its two windows.
+  sketch bar_plan on xy {
+    bar = rect(210 mm, 32 mm, center: [0, 33 mm], corner: 6 mm) + repeat(slot(from: [0, 9.5 mm], to: [0, 24 mm], width: 13 mm), at: [[-94 mm, 0], [94 mm, 0]]) + repeat(rect(9 mm, 24 mm, center: [0, 50 mm], corner: 2 mm), at: [[-100.5 mm, 0], [100.5 mm, 0]])
+    windows = rect(41 mm, 20 mm, center: [-7.2 mm, 33 mm], corner: 3 mm) + rect(36 mm, 20 mm, center: [-68.4 mm, 33 mm], corner: 3 mm)
+    outline = bar - windows
+  }
+  bar = extrude(bar_plan, 3 mm)
+
+  // Two posts hold the board at its large holes. They get thinner under the board, clear of its solder joints.
+  let left_hole = [-board_shift - hole_gap / 2, hole_y]
+  let right_hole = [-board_shift + hole_gap / 2, hole_y]
+  sketch post_plan on xy(2.5 mm) { left = circle(d: 13 mm, center: left_hole) }
+  posts = extrude(post_plan, board_z - 5.5 mm)
+  // why: this post leans over, to keep out of the ribbon's way.
+  let post_x = right_hole[0]
+  sketch lean_post_plan on xz(-hole_y - 4.5 mm) {
+    side = polygon([[post_x - 15 mm, 2.5 mm], [post_x - 3 mm, 2.5 mm], [post_x - 3 mm, board_z - 10.5 mm], [post_x + 4.5 mm, board_z - 3 mm], [post_x - 6 mm, board_z - 3 mm]])
+  }
+  lean_post = extrude(lean_post_plan, 9 mm)
+  sketch shoulder_plan on xy(board_z - 3.5 mm) { middle = repeat(circle(d: 9 mm), at: [left_hole, right_hole]) }
+  shoulders = extrude(shoulder_plan, 3.5 mm)
+
+  // Rests under the board's ends. The front pair touch it. The back pair sit 0.3 lower, and catch it if a plug pushes it down.
+  // why: they lean out above the cover's lower screw blocks, so that the rail slides past those and the case stays narrow.
+  let rest = formula(top, out, is: [[96.5 mm, 2.5 mm], [104.5 mm, 2.5 mm], [104.5 mm, 9.5 mm], [out, out - 95 mm], [out, top], [105.5 mm, top], [105.5 mm, 19 mm], [96.5 mm, 10 mm]])
+  sketch front_rest_plan on xz(-26.8 mm) {
+    right = polygon(rest(board_z, 113.5 mm))
+    left = mirror(polygon(rest(board_z, 113.5 mm)), across: y)
+  }
+  front_rests = extrude(front_rest_plan, 8 mm)
+  sketch back_rest_plan on xz(-61.5 mm) {
+    right = polygon(rest(board_z - 0.3 mm, 112 mm))
+    left = mirror(polygon(rest(board_z - 0.3 mm, 112 mm)), across: y)
+  }
+  back_rests = extrude(back_rest_plan, 7 mm)
+
+  // Pegs pass through the board's large holes and meet the metal plate. A spacer ring sits round each, between the two.
+  // why: without the plate, the same screws and rings hold the board on its own.
+  sketch peg_plan on xy(board_z - 1 mm) { pegs = repeat(circle(d: 4.6 mm), at: [left_hole, right_hole]) }
+  pegs = extrude(peg_plan, plate_level + 1 mm)
+
+  // Thicker spots for the four screws that come up through the body's floor.
+  let floor_screws = [[-94 mm, 10 mm], [94 mm, 10 mm], [-97 mm, 40 mm], [97 mm, 40 mm]]
+  sketch boss_plan on xy(2.5 mm) { bosses = repeat(circle(d: 9 mm), at: floor_screws) }
+  bosses = extrude(boss_plan, 6.5 mm)
+  sketch rail_pilot_plan on xy(8 mm) { pilots = repeat(circle(d: 2.6 mm), at: floor_screws) }
+  rail_pilots = cut(rail_pilot_plan)
+
+  // Pilots for two of the screws that came with the Pi 400.
+  sketch pilot_plan on xy(board_z + plate_level) { pilots = repeat(circle(d: screw_pilot), at: [left_hole, right_hole]) }
+  pilots = cut(pilot_plan, depth: plate_level + 6 mm)
+
+  // Pilots for two more of those screws. They go through the board's front corners, and right through the front rests.
+  sketch corner_pilot_plan on xy(board_z) { corners = repeat(circle(d: screw_pilot), at: [[-corner_gap / 2, port_y - corner_up], [corner_gap / 2, port_y - corner_up]]) }
+  corner_pilots = cut(corner_pilot_plan, depth: 9 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  // why: the ports face the back, and the metal plate lies on top, so its heat can rise. The board's middle is the body's middle.
+  frame board_seat = place(origin: [0, port_y, board_z], z: [0, 0, 1], x: [-1, 0, 0])
+  frame plate_seat = place(origin: [-board_shift, hole_y, board_z + plate_level], z: [0, 0, 1], x: [-1, 0, 0])
+  frame left_ring = place(origin: [left_hole[0], hole_y, board_z + 1.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame right_ring = place(origin: [right_hole[0], hole_y, board_z + 1.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(bar.bottom, at: [0, 33 mm])
+}

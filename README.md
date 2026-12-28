@@ -44,7 +44,7 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
 [Self-test](docs/self-test.md) ·
 [What you can say without an AI service](docs/local-requests.md) ·
-[3D-printed head with moving ears](case/README.md)
+[3D-printed head with moving ears](case/adabot/README.md)
 
 ## Tools
 
@@ -758,7 +758,7 @@ On the Pi, [stop the service](#now-that-it-is-a-service) first.
 
 ## License
 
-[MIT](LICENSE), except [the 3D-printed head](case/README.md#license), which is CC BY 4.0. The
+[MIT](LICENSE), except [the 3D-printed head](case/adabot/README.md#license), which is CC BY 4.0. The
 packages that the scripts install have their own licenses:
 
 - **RHVoice** comes from the "non-free" part of Debian. Its voices have differing terms.

@@ -1,0 +1,46 @@
+partdown 3
+part "Google Voice HAT" {
+  // rough: the outline and holes are the standard ones for a full-size HAT. A printed case for this kit has the same holes, 58 x 49 apart.
+  // rough: how tall its sockets and parts are is a guess, and so is where its chips and small button sit. Measure the tallest one.
+  material "FR4" (density: 1850 kg/m3)
+  color "#2f6fb0"
+  bought
+  designation "Google AIY Voice HAT v1, from the kit"
+
+  param long = 65 mm in 64..67 mm "Length"
+  param tall = 56 mm in 55..57 mm "Height"
+  param parts_tall = 11 mm in 6..13 mm "Tallest part on its front"
+
+  // Seen from the front, with its 40 pins along the top.
+  sketch board_plan on xy {
+    outline = rect(long, tall, corner: 3 mm) - repeat(circle(d: 2.8 mm), at: grid(center: [0, 0], count: [2, 2], step: [58 mm, 49 mm]))
+  }
+  board = extrude(board_plan, 1.6 mm, down: true)
+  sketch socket_plan on xy(-1 mm) { socket = rect(51 mm, 5 mm, center: [0, 24.5 mm]) }
+  socket = extrude(socket_plan, 9.1 mm, down: true)
+  // why: the user confirmed these places. The microphone board's 5-pin socket is near the right edge, and the button's 4-pin one is right beside it, toward the middle.
+  sketch plug_plan on xy(-0.5 mm) { plugs = rect(6 mm, 12.5 mm, center: [29 mm, 8 mm]) + rect(6 mm, 10 mm, center: [20 mm, 8 mm]) }
+  plugs = extrude(plug_plan, 6.5 mm)
+  // why: the user confirmed that the speaker's green screw terminals are on the lower edge, near the middle. Their wires leave straight down past that edge, and their screws face the front.
+  sketch terminal_plan on xy(-0.5 mm) { terminal = rect(10.4 mm, 8 mm, center: [0, -24 mm]) }
+  terminal = extrude(terminal_plan, parts_tall + 0.5 mm)
+  frame lower_edge = place(origin: [0, -28 mm, 5.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch wire_way_plan on lower_edge { ways = rect(8.4 mm, 3.4 mm) }
+  wire_ways = cut(wire_way_plan, depth: 5.5 mm)
+  sketch terminal_screw_plan on xy(parts_tall) { screws = repeat(circle(d: 3.4 mm), at: [[-2.5 mm, -24 mm], [2.5 mm, -24 mm]]) }
+  terminal_screws = cut(terminal_screw_plan, depth: 1 mm)
+  sketch chip_plan on xy(-0.5 mm) { chips = rect(5 mm, 5 mm, center: [8 mm, -8 mm]) + rect(4 mm, 4 mm, center: [9 mm, 4 mm]) }
+  chips = extrude(chip_plan, 1.5 mm)
+  sketch key_plan on xy(-0.5 mm) { key = rect(6 mm, 6 mm, center: [-2 mm, 8 mm]) }
+  key = extrude(key_plan, 4.1 mm)
+
+  color socket "#232426"
+  color plugs "#f3f1ea"
+  color terminal "#2fa84f"
+  color chips "#232426"
+  color key "#c9ccd0"
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  // Pin 1 is at the left end of the lower row, seen from the front.
+  frame pins = place(origin: [0, 24.5 mm, -10.1 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

@@ -1,0 +1,54 @@
+partdown 3
+part "Metal plate, cut down" {
+  // The user's own plate from the Pi 400, cut along three straight lines so that it fits this smaller case.
+  // rough: the lines and the shape come from fitting the user's photo to the sizes that they measured: 263 wide, 106 deep, 120 between the front holes, and about 250 between the rear corner holes. Good to about 2 mm. Heights are estimates.
+  material "6061-T6"
+  color "#c3c7ca"
+  made by saw
+
+  use board_rail = part("board_rail.part")
+
+  // All are measured from midway between the two middle screw holes.
+  param front_cut = 39 mm in 36..41 mm "Front cut, ahead of the two middle screws"
+  param network_cut = 104 mm in 102..106 mm "End cut on the network socket's side"
+  param far_cut = 105 mm in 98..108 mm "End cut on the other side"
+  let screw_gap = board_rail.hole_gap
+  let tongue = 23 mm
+
+  // Along the plate is x. The screw row is y = 0, the front is +y, and z points away from the board.
+  // It is drawn whole first, then cut, so that it can be compared with the real one.
+  let half = 131.5 mm
+  let front = 83 mm
+  sketch sheet_plan on xy(5.5 mm) {
+    sheet = polygon([[half, -5 mm], [104 mm, -5 mm], [104 mm, 18 mm], [79.5 mm, 18 mm], [79.5 mm, -8.4 mm], [-77.5 mm, -8.4 mm], [-77.5 mm, -6 mm], [-105 mm, -5.2 mm], [-half, -5 mm], [-half, front], [half, front]])
+    // The keyboard's cable came up through this window. A flap of the plate hangs in its front part.
+    window = rect(40.5 mm, 21.6 mm, center: [-73.5 mm, 11.9 mm], corner: 2 mm) + repeat(rect(3 mm, 13.7 mm, center: [0, 27.85 mm]), at: [[-54.8 mm, 0], [-92.2 mm, 0]])
+    eyes = repeat(circle(d: 6 mm), at: [[-120 mm, 72 mm], [0, 72 mm], [120 mm, 72 mm]]) + circle(d: 9.7 mm, center: [0, 48.2 mm])
+    outline = sheet - window - eyes
+  }
+  sheet = extrude(sheet_plan, 1.5 mm)
+  // The middle dips to touch the processor.
+  sketch pan_plan on xy { pan = rect(86 mm, 36.7 mm, center: [-0.4 mm, 10.15 mm], corner: 3 mm) }
+  pan = extrude(pan_plan, 7 mm)
+  sketch dip_plan on xy(7 mm) { dip = rect(83 mm, 36.7 mm, center: [-0.4 mm, 8.65 mm], corner: 2 mm) }
+  dip = cut(dip_plan, depth: 5.5 mm)
+  // A tongue reaches back between the USB sockets and the 40 pins, over the small ports.
+  sketch tongue_plan on xy(1.2 mm) {
+    tongue_shape = polygon([[27 mm, -tongue], [-27.6 mm, -tongue], [-27.6 mm, -15 mm], [-32 mm, -15 mm], [-32 mm, -11.3 mm], [-77.5 mm, -11.3 mm], [-77.5 mm, -8 mm], [27 mm, -8 mm]])
+    clear = rect(60 mm, 6 mm, center: [-62.5 mm, -10 mm])
+    whole = tongue_shape - clear
+  }
+  tongue_sheet = extrude(tongue_plan, 1.5 mm)
+  sketch screw_plan on xy { screws = repeat(circle(d: 3 mm), at: [[-screw_gap / 2, 0], [screw_gap / 2, 0]]) }
+  screws = cut(screw_plan)
+
+  // The three cuts. The network socket's notch meets the end cut on its side, so that corner ends up open.
+  sketch front_plan on xy(8 mm) { waste = rect(270 mm, 60 mm, center: [0, front_cut + 30 mm]) }
+  front_trim = cut(front_plan, depth: 10 mm)
+  sketch network_plan on xy(8 mm) { waste = rect(40 mm, 110 mm, center: [network_cut + 20 mm, 30 mm]) }
+  network_trim = cut(network_plan, depth: 10 mm)
+  sketch far_plan on xy(8 mm) { waste = rect(40 mm, 110 mm, center: [-far_cut - 20 mm, 30 mm]) }
+  far_trim = cut(far_plan, depth: 10 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

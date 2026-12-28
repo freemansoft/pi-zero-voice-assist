@@ -1,0 +1,15 @@
+partdown 3
+part "Arcade button's nut" {
+  // It holds the button from inside the case.
+  // rough: its height is a guess. Its thread is drawn plain.
+  mass 3 g
+  color "#e4e0d6"
+  bought
+  designation ""
+  use body = part("body.part")
+  // why: the user measured its flange, the widest part, at 34.5 mm.
+  param nut_d = 34.5 mm in 32..40 mm "Nut, across"
+  sketch nut_plan on xy(-body.button_wall) { nut = circle(d: nut_d) - circle(d: body.button_hole_d - 0.2 mm) }
+  nut = extrude(nut_plan, 7 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Rubber foot" {
+  mass 0.6 g
+  color "#2a2b2e"
+  bought
+  // why: a firm press of the button could slide a bare plastic foot on wood.
+  designation "Stick-on rubber foot, 12.7 mm across, 3.5 mm high"
+
+  sketch pad_plan on xy { pad = circle(d: 12.7 mm) }
+  pad = extrude(pad_plan, 3.5 mm, down: true)
+  rim = chamfer(edges(pad.bottom, pad.sides), 1 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

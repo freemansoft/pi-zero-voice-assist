@@ -1,0 +1,68 @@
+partdown 3
+part "Pi 400 board" {
+  // rough: drawn from flat photos, then checked against two printed cases for this board. Good to about 0.5 mm along the port edge.
+  material "FR4" (density: 1850 kg/m3)
+  color "#1f7a4d"
+  bought
+  designation "Raspberry Pi 400, board only"
+
+  // The two large holes follow the sizes that are typed into the rail.
+  use board_rail = part("board_rail.part")
+
+  // Seen from the parts side, with the ports along the bottom.
+  sketch board_plan on xy {
+    board = rect(226.6 mm, 50 mm, center: [0, 25 mm]) - rect(10.2 mm, 6 mm, center: [-91.4 mm, 50 mm]) - rect(10.4 mm, 6 mm, center: [91.5 mm, 50 mm])
+    holes = repeat(circle(d: 5.2 mm), at: [[board_rail.board_shift - board_rail.hole_gap / 2, board_rail.hole_up], [board_rail.board_shift + board_rail.hole_gap / 2, board_rail.hole_up]])
+    corner_holes = repeat(circle(d: 3 mm), at: [[board_rail.corner_gap / 2, board_rail.corner_up], [-board_rail.corner_gap / 2, board_rail.corner_up]])
+    outline = board - holes - corner_holes
+  }
+  board = extrude(board_plan, 1.5 mm)
+
+  // The network, USB, power, HDMI and memory card sockets.
+  sketch jack_plan on xy(-1.6 mm) { jack = rect(16 mm, 20 mm, center: [95.5 mm, 8.5 mm]) }
+  jack = extrude(jack_plan, 11.8 mm)
+  sketch usb_plan on xy(1 mm) { usb = repeat(rect(13.4 mm, 18 mm, center: [0, 7.5 mm]), at: [[41.5 mm, 0], [59.1 mm, 0], [76.6 mm, 0]]) }
+  usb = extrude(usb_plan, 7.5 mm)
+  sketch small_plan on xy(1 mm) {
+    power = rect(9 mm, 7.5 mm, center: [24.4 mm, 2.8 mm])
+    hdmi = repeat(rect(6.6 mm, 8 mm, center: [0, 3 mm]), at: [[-3.9 mm, 0], [9.6 mm, 0]])
+  }
+  small_ports = extrude(small_plan, 3.7 mm)
+  sketch card_plan on xy(1 mm) { card = rect(12 mm, 14 mm, center: [-18 mm, 6.6 mm]) }
+  card = extrude(card_plan, 2.1 mm)
+
+  // The 40-pin header, facing out of the port edge.
+  sketch header_plan on xy(1 mm) { header = rect(58 mm, 10 mm, center: [-55.2 mm, 4 mm]) - rect(54 mm, 8 mm, center: [-55.2 mm, 1 mm]) }
+  header = extrude(header_plan, 9.5 mm)
+  sketch shroud_plan on xy(1 mm) { shroud = rect(58 mm, 10 mm, center: [-55.2 mm, 4 mm]) }
+  shroud_low = extrude(shroud_plan, 1.6 mm)
+  sketch shroud_top_plan on xy(9.4 mm) { shroud = rect(58 mm, 10 mm, center: [-55.2 mm, 4 mm]) }
+  shroud_high = extrude(shroud_top_plan, 1.1 mm)
+
+  // Chips.
+  sketch chip_plan on xy(1 mm) {
+    soc = rect(15 mm, 15 mm, center: [-2.3 mm, 25 mm])
+    memory = rect(15 mm, 11 mm, center: [-2.3 mm, 40 mm])
+    wifi = rect(12 mm, 10 mm, center: [-89 mm, 17.5 mm])
+  }
+  chips = extrude(chip_plan, 1.9 mm)
+  sketch tall_plan on xy(1 mm) {
+    magnetics = rect(17 mm, 13 mm, center: [94 mm, 28 mm])
+    keyboard = rect(31 mm, 5 mm, center: [-68.6 mm, 35.5 mm])
+  }
+  tall_chips = extrude(tall_plan, 5.5 mm)
+
+  color jack "#c9ccd0"
+  color usb "#c9ccd0"
+  color small_ports "#c9ccd0"
+  color card "#c9ccd0"
+  color header "#232426"
+  color shroud_low "#232426"
+  color shroud_high "#232426"
+  color chips "#b9bcc0"
+  color tall_chips "#232426"
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  // Pin 1 is at the end nearer the memory card, in the row away from the board.
+  frame pins = place(origin: [-55.2 mm, 4.6 mm, 6 mm], z: [0, -1, 0], x: [1, 0, 0])
+}

@@ -12,7 +12,7 @@ from tools import DECLARATIONS  # noqa: E402
 
 MAX_WORDS = 20  # in a sentence
 README = ROOT / "README.md"
-PAGES = [README, ROOT / "CLAUDE.md", ROOT / "case" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+PAGES = [README, ROOT / "CLAUDE.md", *sorted((ROOT / "case").glob("*/README.md")), *sorted((ROOT / "docs").glob("*.md"))]
 
 
 def prose(page: Path) -> str:

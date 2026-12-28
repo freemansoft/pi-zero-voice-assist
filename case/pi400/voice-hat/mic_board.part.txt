@@ -1,0 +1,27 @@
+partdown 3
+part "Microphone board" {
+  // rough: only the microphones' and screws' places are known, from a printed lid for this kit. The outline and the plug are guesses. Measure them.
+  material "FR4" (density: 1850 kg/m3)
+  color "#2f6fb0"
+  bought
+  designation "Two-microphone board, from the Google AIY Voice Kit v1"
+
+  use panel = part("panel.part")
+  param long = 79 mm in 74..80 mm "Length"
+  param tall = 15.6 mm in 8..16 mm "Height"
+
+  sketch board_plan on xy {
+    board = rect(long, tall, corner: 1.5 mm) - repeat(circle(d: 3 mm), at: grid(center: [0, 0], count: [2, 2], step: [panel.mic_screw_long, panel.mic_screw_tall]))
+    sound = repeat(circle(d: 1 mm), at: [[-panel.mic_gap / 2, 0], [panel.mic_gap / 2, 0]])
+    outline = board - sound
+  }
+  board = extrude(board_plan, 1.6 mm, down: true)
+  // The microphones listen through the board. The plug faces the back.
+  sketch mic_plan on xy(-1.1 mm) { mics = repeat(rect(4 mm, 3 mm), at: [[-panel.mic_gap / 2, 0], [panel.mic_gap / 2, 0]]) }
+  mics = extrude(mic_plan, 1.6 mm, down: true)
+  sketch plug_plan on xy(-1.1 mm) { plug = rect(12.5 mm, 5.5 mm) }
+  plug = extrude(plug_plan, 6 mm, down: true)
+  color mics "#c9ccd0"
+  color plug "#f3f1ea"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

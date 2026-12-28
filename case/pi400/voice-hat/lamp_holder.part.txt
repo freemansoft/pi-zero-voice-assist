@@ -1,0 +1,16 @@
+partdown 3
+part "Lamp holder and switch" {
+  // It fits onto the bottom of the button, and carries the button's cable.
+  // why: the user measured the button at 50 mm deep with the wires plugged in.
+  mass 8 g
+  color "#232426"
+  bought
+  designation ""
+  param deep = 50 mm in 40..60 mm "Button and holder, below the top"
+  // rough: drawn as wide as the barrel, so that the room round it is checked at its widest.
+  param holder_d = 30 mm in 15..30 mm "Across"
+  let top = 32 mm
+  sketch holder_plan on xy(-top) { holder = circle(d: holder_d) }
+  holder = extrude(holder_plan, deep - top, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

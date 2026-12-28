@@ -1,0 +1,15 @@
+partdown 3
+part "Spacer ring" {
+  material "PETG"
+  color "#c9ccd0"
+  made by print(walls: 3, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+
+  use board_rail = part("board_rail.part")
+  // Fills the gap between the board and the metal plate, less 0.1, so that the screws hold both firmly.
+  let tall = board_rail.plate_level - 1.6 mm
+  sketch ring_plan on xy { ring = circle(d: 7.6 mm) - circle(d: 5 mm) }
+  ring = extrude(ring_plan, tall)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(ring.bottom, at: [0, 0])
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Arcade button's cap" {
+  // The part that you press. The lamp shines through it.
+  // rough: its size and how far it moves are guesses.
+  mass 5 g
+  color "#ffe9a8"
+  bought
+  designation ""
+  sketch cap_plan on xy(-18 mm) { cap = circle(d: 24 mm) }
+  cap = extrude(cap_plan, 25 mm)
+  soft = fillet(edges(cap.top, cap.sides), 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

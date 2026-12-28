@@ -196,7 +196,7 @@ free.
 ### Moving ears
 
 Say "Wiggle your ears". It says "Watch my ears." Then both ears go back and forward twice, and stop
-in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/README.md) holds the servos.
+in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/adabot/README.md) holds the servos.
 
 | Position | Servo 4 (GPIO 12) | Servo 2 (GPIO 13) |
 |---|---|---|
@@ -218,7 +218,7 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 `scripts/check_ears.py` moves the servos without the rest of the program. Use it while you build a head.
 
 1. Copy it to the Pi with `scripts/deploy-program.sh`.
-2. Before you fit the [servo antenna mount adapters](../case/README.md#files), hold both servos in the middle:
+2. Before you fit the [servo antenna mount adapters](../case/adabot/README.md#files), hold both servos in the middle:
 
    ```bash
    ssh -t zap@sparky "python3 voice/check_ears.py center"

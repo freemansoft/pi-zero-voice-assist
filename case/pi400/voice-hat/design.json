@@ -1,0 +1,29 @@
+{
+ "v": 1,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T22:07:00Z"
+ },
+ "title": "Pi 400 Voice HAT device",
+ "units": "metric",
+ "couldInjure": true,
+ "risks": [],
+ "suggest": [
+  {
+   "title": "Try it",
+   "about": "Press the lit button, hear it answer"
+  },
+  {
+   "title": "Build it",
+   "about": "Print, wire and put it together"
+  },
+  {
+   "title": "Trace cable",
+   "about": "Follow pin 1 from the Pi to the HAT"
+  },
+  {
+   "title": "Estimate heat",
+   "about": "Estimate how warm the Pi runs inside"
+  }
+ ]
+}

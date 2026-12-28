@@ -1,0 +1,21 @@
+partdown 3
+part "Arcade button" {
+  // why: the user measured the body at 32 mm.
+  // rough: the rim's width is a guess.
+  mass 20 g
+  color "#f3f1ea"
+  bought
+  designation "Lit arcade button with lamp holder and switch, from the Google AIY Voice Kit v1"
+
+  use body = part("body.part")
+  param rim_d = 36 mm in 32..40 mm "Rim, across"
+
+  // z = 0 is the top of the case.
+  sketch rim_plan on xy { rim = circle(d: rim_d) - circle(d: 25 mm) }
+  rim = extrude(rim_plan, 4 mm)
+  soft_rim = chamfer(edges(rim.top, rim.side(rim.rim)), 1.5 mm)
+  // why: the user said that the part that goes through the hole is the same diameter for its whole length, and most of it is threaded. The thread is drawn as rings.
+  sketch barrel_plan on xz { side = polygon([[12.5 mm, 0.5 mm], [15 mm, 0.5 mm], [15 mm, -3 mm], [14.5 mm, -3.75 mm], [15 mm, -4.5 mm], [14.5 mm, -5.25 mm], [15 mm, -6 mm], [14.5 mm, -6.75 mm], [15 mm, -7.5 mm], [14.5 mm, -8.25 mm], [15 mm, -9 mm], [14.5 mm, -9.75 mm], [15 mm, -10.5 mm], [14.5 mm, -11.25 mm], [15 mm, -12 mm], [14.5 mm, -12.75 mm], [15 mm, -13.5 mm], [14.5 mm, -14.25 mm], [15 mm, -15 mm], [14.5 mm, -15.75 mm], [15 mm, -16.5 mm], [14.5 mm, -17.25 mm], [15 mm, -18 mm], [14.5 mm, -18.75 mm], [15 mm, -19.5 mm], [14.5 mm, -20.25 mm], [15 mm, -21 mm], [14.5 mm, -21.75 mm], [15 mm, -22.5 mm], [14.5 mm, -23.25 mm], [15 mm, -24 mm], [14.5 mm, -24.75 mm], [15 mm, -25.5 mm], [14.5 mm, -26.25 mm], [15 mm, -27 mm], [14.5 mm, -27.75 mm], [15 mm, -28.5 mm], [14.5 mm, -29.25 mm], [15 mm, -30 mm], [14.5 mm, -30.75 mm], [15 mm, -31.5 mm], [15 mm, -32 mm], [0, -32 mm], [0, -30 mm], [12.5 mm, -30 mm]]) }
+  barrel = revolve(barrel_plan, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,24 @@
+partdown 3
+part "Button cap" {
+  material "PLA"
+  color "#f1efe9"
+  made by print(walls: 3, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+
+  // rough: reaches the ReSpeaker's own button, whose height I read from photos.
+  param reach = 3.2 mm in 1.5..5 mm "Reach behind the panel"
+
+  // The white disc that you press.
+  sketch cap_plan on xy(-0.2 mm) { cap = circle(d: 13.8 mm) }
+  cap = extrude(cap_plan, 4.7 mm)
+  cap_rim = chamfer(edges(cap.top, cap.sides), 0.8 mm)
+  // The flange stops the cap from falling out of the front.
+  sketch flange_plan on xy(-0.2 mm) { flange = circle(d: 16.6 mm) }
+  flange = extrude(flange_plan, 1.2 mm, down: true)
+  // The nub presses the button on the voice board.
+  sketch nub_plan on xy(-1.2 mm) { nub = circle(d: 4 mm) }
+  nub = extrude(nub_plan, reach - 1.2 mm, down: true)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(cap.top, at: [0, 0])
+}

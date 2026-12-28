@@ -1,0 +1,61 @@
+partdown 3
+part "Back cover" {
+  material "PLA"
+  color "#f1efe9"
+  made by print(walls: 3, infill: 20)
+  or made by print(process: "SLS"), material "PA12"
+
+  use body = part("body.part")
+  param thick = 3 mm in 2.4..3 mm "Thickness"
+  // why: about the overlap of the user's printed AdaBot lids. More makes a firmer click.
+  param catch = 0.5 mm in 0.3..0.65 mm "How far the bumps reach into the body's walls"
+  param play = 0.25 mm in 0.2..0.4 mm "Gap round the lip"
+  let lip_long = 7 mm
+  let tall = body.height
+
+  // Drawn from behind: x runs to the left as seen from the front, and z points out of the back.
+  sketch cover_plan on xy { cover = rect(body.width, tall, center: [0, tall / 2], corner: 9 mm) }
+  cover = extrude(cover_plan, thick)
+  rim = chamfer(edges(cover.top, cover.sides), 1 mm)
+
+  // A lip that goes inside the body. Four bumps on it click into the body's grooves, two above and two below.
+  // why: the user wants clips in place of screws. The lip ends just behind the Pi board.
+  let inner_wide = body.width - 2 * body.wall - 2 * play
+  let inner_tall = tall - 2 * body.wall - 2 * play
+  sketch lip_plan on xy { lip = rect(inner_wide, inner_tall, center: [0, tall / 2], corner: 5.75 mm) - rect(inner_wide - 3.6 mm, inner_tall - 3.6 mm, center: [0, tall / 2], corner: 3.95 mm) }
+  lip = extrude(lip_plan, lip_long, down: true)
+  lip_end = chamfer(edges(lip.bottom, lip.sides), 0.5 mm)
+  // why: the long slope lets each bump slide in, and the short one holds. Both print without supports.
+  let bump_side = formula(face, way, is: [[face - way * (play + 0.5 mm), -2.6 mm], [face - way * play, -2.6 mm], [face + way * catch, -2.6 mm - 1.17 * (play + catch)], [face + way * catch, -3.2 mm - 1.17 * (play + catch)], [face - way * play, -3.2 mm - 3.07 * (play + catch)], [face - way * (play + 0.5 mm), -3.2 mm - 3.07 * (play + catch)]])
+  // Room for the ribbon, which bends down past here.
+  sketch ribbon_room_plan on xy(-3 mm) { room = rect(57 mm, 6 mm, center: [-55.2 mm, 5 mm]) }
+  ribbon_room = cut(ribbon_room_plan, depth: lip_long)
+  sketch bump_low_plan on yz(-body.cover_low_tab) { bump = polygon(bump_side(body.wall, -1)) }
+  bump_low = extrude(bump_low_plan, body.cover_tab_wide, both: true)
+  bump_lows = repeat(bump_low, at: [[-body.cover_low_tab, 0, 0], [body.cover_low_tab, 0, 0]])
+  sketch bump_high_plan on yz(-body.cover_tab) { bump = polygon(bump_side(tall - body.wall, 1)) }
+  bump_high = extrude(bump_high_plan, body.cover_tab_wide, both: true)
+  bump_highs = repeat(bump_high, at: [[-body.cover_tab, 0, 0], [body.cover_tab, 0, 0]])
+  // A notch in the middle of the lower edge, for a coin or a flat screwdriver.
+  sketch notch_plan on xy(1.6 mm) { notch = rect(16 mm, 4.5 mm, center: [0, 0.25 mm]) }
+  notch = cut(notch_plan, depth: 1.6 mm)
+
+  // why: the user wants a straight back, with nothing sticking out. The cable's socket sits inside, in front of this.
+  // rough: a shallow pocket gives that socket 2.5 of spare room, since its height is a guess.
+  frame inside = place(origin: [0, 0, 0], z: [0, 0, -1], x: [-1, 0, 0])
+  sketch room_plan on inside { room = rect(60 mm, 20 mm, center: [55.2 mm, 31 mm], corner: 1.5 mm) }
+  socket_room = cut(room_plan, depth: 1.2 mm)
+
+  // One long opening for the ports, which sit about 10 inside the back.
+  // why: it is wide open and sloped, so that ordinary plugs and fingers reach in.
+  sketch window_plan on cover.top { window = rect(131 mm, 14.5 mm, center: [40.3 mm, 28.7 mm], corner: 4 mm) }
+  port_window = cut(window_plan)
+  window_rim = chamfer(edges(cover.top, port_window.walls), 1 mm)
+  // Cool air also comes in here, under the board, along the whole back.
+  sketch vent_plan on cover.top { slots = repeat(slot(from: [0, 7 mm], to: [0, 16.5 mm], width: 3 mm), at: row(from: [-97.2 mm, 0], to: [97.2 mm, 0], count: 28)) }
+  vents = cut(vent_plan)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  // why: the outer face lies on the bed, so the lip stands up and needs no supports.
+  frame print_bed = place(cover.top, at: [0, 41 mm])
+}

@@ -50,7 +50,7 @@ I say "three prompts" in the video. That was true when I recorded it. Then I tri
 
 Here is the first hub. The antenna presses onto the peg on top. The servo's plastic arm, called a horn, drops into the slot underneath.
 
-![Four views of the first hub, a single piece with a slot for one servo arm](../case/hub-first-version.png)
+![Four views of the first hub, a single piece with a slot for one servo arm](../case/adabot/hub-first-version.png)
 
 On screen it was fine. It printed fine too. But the only thing holding the horn in that slot was glue, and I couldn't find a glue that worked.
 
@@ -64,7 +64,7 @@ This is the longest of the four prompts, and the only one that suggests how the 
 
 Claude took the idea further than I had. Instead of a better place to put glue, it split the hub in half:
 
-![Four views of one half of the new hub, with a slot running right across it](../case/hub-half.png)
+![Four views of one half of the new hub, with a slot running right across it](../case/adabot/hub-half.png)
 
 Two of these close around a double-armed horn, with plastic on both sides of it. The antenna then presses over the peg and holds the halves together. A longer screw down the middle clamps it all to the servo. There's no glue anywhere.
 
@@ -86,10 +86,10 @@ My first prompt was just before noon. By the next morning, the antennas were wig
 
 Everything is in the [case folder](https://github.com/freemansoft/pi-zero-voice-assist/tree/main/case) on GitHub, with the parts list and build steps:
 
-- [The head](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/head.stl)
-- [The hub half](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/hub-half.stl), which you print four times. The instructions call it a "servo antenna mount adapter"
-- [The first hub](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/hub-first-version.stl), if you want to see what didn't work
-- [All four prompts](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/prompts.md), with their times
+- [The head](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/head.stl)
+- [The hub half](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/hub-half.stl), which you print four times. The instructions call it a "servo antenna mount adapter"
+- [The first hub](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/hub-first-version.stl), if you want to see what didn't work
+- [All four prompts](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/prompts.md), with their times
 
 GitHub shows the STL files in 3D, so you can turn them around in your browser. Small servos vary from maker to maker, so measure yours before you print.
 

@@ -1,0 +1,46 @@
+partdown 3
+assembly "Pi 400 voice device" {
+  use body = part("body.part")
+  use panel = part("panel.part")
+  use board_rail = part("board_rail.part")
+  use pi_board = part("pi_board.part")
+  use heat_plate = part("heat_plate.part")
+  use left_ring = part("spacer_ring.part")
+  use right_ring = part("spacer_ring.part")
+  use voice_hat = part("voice_hat.part")
+  use speaker = part("speaker.part")
+  use button = part("button.part")
+  use light_bar = part("light_bar.part")
+  use cover = part("back_cover.part")
+  use pad_front_right = part("rubber_pad.part")
+  use pad_front_left = part("rubber_pad.part")
+  use pad_rear_right = part("rubber_pad.part")
+  use pad_rear_left = part("rubber_pad.part")
+  use ribbon = part("ribbon.part")
+  use hat_plug = part("hat_plug.part")
+  use pi_plug = part("pi_plug.part")
+
+  joint panel_joint = fixed(body.front, panel.front, same_way: true)
+  joint rail_joint = fixed(body.rail_mount, board_rail.seat, same_way: true)
+  // why: the user chose to lay it flat. The ports face the back, and the metal plate is on top.
+  joint board_joint = fixed(board_rail.board_seat, pi_board.seat, same_way: true)
+  joint plate_joint = fixed(board_rail.plate_seat, heat_plate.seat, same_way: true)
+  joint left_ring_joint = fixed(board_rail.left_ring, left_ring.seat, same_way: true)
+  joint right_ring_joint = fixed(board_rail.right_ring, right_ring.seat, same_way: true)
+  joint hat_joint = fixed(panel.hat_seat, voice_hat.seat, same_way: true)
+  joint speaker_joint = fixed(panel.speaker_seat, speaker.seat, same_way: true)
+  joint press = prismatic(panel.button_seat, button.seat, same_way: true, limit: -0.3..0 mm, at: 0 mm)
+  joint light_joint = fixed(panel.light_seat, light_bar.seat, same_way: true)
+  // The screws are left out of the model.
+  joint cover_joint = fixed(body.cover_mount, cover.seat, same_way: true)
+  joint pad_front_right_joint = fixed(body.pad_front_right, pad_front_right.seat, same_way: true)
+  joint pad_front_left_joint = fixed(body.pad_front_left, pad_front_left.seat, same_way: true)
+  joint pad_rear_right_joint = fixed(body.pad_rear_right, pad_rear_right.seat, same_way: true)
+  joint pad_rear_left_joint = fixed(body.pad_rear_left, pad_rear_left.seat, same_way: true)
+  joint ribbon_joint = fixed(pi_board.pins, ribbon.seat, same_way: true)
+  // The two ends of the ribbon cable. Pin 1 is at the left end of both, seen from the front.
+  joint hat_plug_joint = fixed(voice_hat.pins, hat_plug.seat, same_way: true)
+  joint pi_plug_joint = fixed(pi_board.pins, pi_plug.seat, same_way: true)
+
+  check no_collisions(sweep: [])
+}

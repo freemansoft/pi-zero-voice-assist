@@ -1,0 +1,1075 @@
+{
+ "title": "Try it",
+ "show": "world",
+ "format": "4.160",
+ "physics": 8,
+ "place": "kitchen",
+ "scaleProp": false,
+ "grips": {
+  "design": [
+   {
+    "kind": "edge",
+    "at": [
+     "body.xmax - 10 mm",
+     "12 mm",
+     "26 mm"
+    ],
+    "from": [
+     1,
+     0,
+     0
+    ],
+    "thumb": [
+     0,
+     -1,
+     0
+    ]
+   },
+   {
+    "kind": "edge",
+    "at": [
+     "body.xmin + 10 mm",
+     "12 mm",
+     "26 mm"
+    ],
+    "from": [
+     -1,
+     0,
+     0
+    ],
+    "thumb": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "arcade_cap": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "7 mm"
+   ],
+   "from": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "sounds": {
+  "chime": [
+   {
+    "wave": "sine",
+    "t": [
+     0
+    ],
+    "for": "0.25 s",
+    "frequency": "660 Hz",
+    "level": [
+     0.15,
+     0
+    ]
+   },
+   {
+    "wave": "sine",
+    "t": [
+     "0.15 s"
+    ],
+    "for": "0.35 s",
+    "frequency": "880 Hz",
+    "level": [
+     0.15,
+     0
+    ]
+   }
+  ],
+  "ring": [
+   {
+    "wave": "sine",
+    "t": [
+     0,
+     "0.5 s",
+     "1 s"
+    ],
+    "for": "0.25 s",
+    "frequency": "990 Hz",
+    "level": [
+     0.2,
+     0
+    ]
+   }
+  ]
+ },
+ "props": {
+  "pot": {
+   "model": "pot",
+   "at": [
+    "-310 mm",
+    "30 mm",
+    0
+   ],
+   "fixed": true
+  },
+  "steam": {
+   "at": [
+    "-310 mm",
+    "30 mm",
+    "130 mm"
+   ],
+   "shapes": [
+    {
+     "tube": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       "15 mm",
+       0,
+       "90 mm"
+      ],
+      [
+       "-15 mm",
+       0,
+       "190 mm"
+      ],
+      [
+       "20 mm",
+       0,
+       "300 mm"
+      ]
+     ],
+     "d": [
+      "70 mm",
+      "60 mm",
+      "80 mm",
+      "30 mm"
+     ],
+     "flow": "160 mm/s",
+     "color": "#eef4f8",
+     "ghost": true
+    }
+   ],
+   "opacity": 0.5
+  },
+  "cup": {
+   "at": [
+    "250 mm",
+    "-60 mm",
+    0
+   ],
+   "shapes": [
+    {
+     "lathe": [
+      [
+       0,
+       0
+      ],
+      [
+       "22 mm",
+       0
+      ],
+      [
+       "22 mm",
+       "3 mm"
+      ],
+      [
+       "7 mm",
+       "10 mm"
+      ],
+      [
+       "8 mm",
+       "22 mm"
+      ],
+      [
+       "22 mm",
+       "38 mm"
+      ],
+      [
+       "24 mm",
+       "50 mm"
+      ]
+     ],
+     "wall": "3 mm"
+    }
+   ],
+   "material": "Ceramic",
+   "color": "#e8b04a",
+   "fixed": true
+  },
+  "egg": {
+   "model": "egg",
+   "at": [
+    "-290 mm",
+    "20 mm",
+    "8 mm"
+   ]
+  },
+  "spoon": {
+   "model": "spoon",
+   "at": [
+    "300 mm",
+    "-110 mm",
+    "4 mm"
+   ],
+   "turn": [
+    0,
+    0,
+    "80 deg"
+   ]
+  },
+  "say": {
+   "on": "panel",
+   "at": [
+    "panel.speaker_x",
+    "panel.speaker_y",
+    "4 mm"
+   ],
+   "opacity": 0,
+   "shapes": [
+    {
+     "tube": [
+      [
+       "12.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "11.6 mm",
+       "3.1 mm",
+       0
+      ],
+      [
+       "10.4 mm",
+       "6.0 mm",
+       0
+      ],
+      [
+       "8.5 mm",
+       "8.5 mm",
+       0
+      ],
+      [
+       "6.0 mm",
+       "10.4 mm",
+       0
+      ],
+      [
+       "3.1 mm",
+       "11.6 mm",
+       0
+      ],
+      [
+       "0.0 mm",
+       "12.0 mm",
+       0
+      ],
+      [
+       "-3.1 mm",
+       "11.6 mm",
+       0
+      ],
+      [
+       "-6.0 mm",
+       "10.4 mm",
+       0
+      ],
+      [
+       "-8.5 mm",
+       "8.5 mm",
+       0
+      ],
+      [
+       "-10.4 mm",
+       "6.0 mm",
+       0
+      ],
+      [
+       "-11.6 mm",
+       "3.1 mm",
+       0
+      ],
+      [
+       "-12.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "-11.6 mm",
+       "-3.1 mm",
+       0
+      ],
+      [
+       "-10.4 mm",
+       "-6.0 mm",
+       0
+      ],
+      [
+       "-8.5 mm",
+       "-8.5 mm",
+       0
+      ],
+      [
+       "-6.0 mm",
+       "-10.4 mm",
+       0
+      ],
+      [
+       "-3.1 mm",
+       "-11.6 mm",
+       0
+      ],
+      [
+       "-0.0 mm",
+       "-12.0 mm",
+       0
+      ],
+      [
+       "3.1 mm",
+       "-11.6 mm",
+       0
+      ],
+      [
+       "6.0 mm",
+       "-10.4 mm",
+       0
+      ],
+      [
+       "8.5 mm",
+       "-8.5 mm",
+       0
+      ],
+      [
+       "10.4 mm",
+       "-6.0 mm",
+       0
+      ],
+      [
+       "11.6 mm",
+       "-3.1 mm",
+       0
+      ],
+      [
+       "12.0 mm",
+       "-0.0 mm",
+       0
+      ]
+     ],
+     "d": "2.4 mm",
+     "color": "#ffb030",
+     "finish": "glow",
+     "ghost": true
+    },
+    {
+     "tube": [
+      [
+       "19.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "18.4 mm",
+       "4.9 mm",
+       0
+      ],
+      [
+       "16.5 mm",
+       "9.5 mm",
+       0
+      ],
+      [
+       "13.4 mm",
+       "13.4 mm",
+       0
+      ],
+      [
+       "9.5 mm",
+       "16.5 mm",
+       0
+      ],
+      [
+       "4.9 mm",
+       "18.4 mm",
+       0
+      ],
+      [
+       "0.0 mm",
+       "19.0 mm",
+       0
+      ],
+      [
+       "-4.9 mm",
+       "18.4 mm",
+       0
+      ],
+      [
+       "-9.5 mm",
+       "16.5 mm",
+       0
+      ],
+      [
+       "-13.4 mm",
+       "13.4 mm",
+       0
+      ],
+      [
+       "-16.5 mm",
+       "9.5 mm",
+       0
+      ],
+      [
+       "-18.4 mm",
+       "4.9 mm",
+       0
+      ],
+      [
+       "-19.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "-18.4 mm",
+       "-4.9 mm",
+       0
+      ],
+      [
+       "-16.5 mm",
+       "-9.5 mm",
+       0
+      ],
+      [
+       "-13.4 mm",
+       "-13.4 mm",
+       0
+      ],
+      [
+       "-9.5 mm",
+       "-16.5 mm",
+       0
+      ],
+      [
+       "-4.9 mm",
+       "-18.4 mm",
+       0
+      ],
+      [
+       "-0.0 mm",
+       "-19.0 mm",
+       0
+      ],
+      [
+       "4.9 mm",
+       "-18.4 mm",
+       0
+      ],
+      [
+       "9.5 mm",
+       "-16.5 mm",
+       0
+      ],
+      [
+       "13.4 mm",
+       "-13.4 mm",
+       0
+      ],
+      [
+       "16.5 mm",
+       "-9.5 mm",
+       0
+      ],
+      [
+       "18.4 mm",
+       "-4.9 mm",
+       0
+      ],
+      [
+       "19.0 mm",
+       "-0.0 mm",
+       0
+      ]
+     ],
+     "d": "2.4 mm",
+     "color": "#ffb030",
+     "finish": "glow",
+     "ghost": true
+    }
+   ]
+  },
+  "hear": {
+   "on": "panel",
+   "at": [
+    "panel.mic_x",
+    "panel.mic_y",
+    "70 mm"
+   ],
+   "opacity": 0,
+   "shapes": [
+    {
+     "tube": [
+      [
+       "24.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "23.2 mm",
+       "6.2 mm",
+       0
+      ],
+      [
+       "20.8 mm",
+       "12.0 mm",
+       0
+      ],
+      [
+       "17.0 mm",
+       "17.0 mm",
+       0
+      ],
+      [
+       "12.0 mm",
+       "20.8 mm",
+       0
+      ],
+      [
+       "6.2 mm",
+       "23.2 mm",
+       0
+      ],
+      [
+       "0.0 mm",
+       "24.0 mm",
+       0
+      ],
+      [
+       "-6.2 mm",
+       "23.2 mm",
+       0
+      ],
+      [
+       "-12.0 mm",
+       "20.8 mm",
+       0
+      ],
+      [
+       "-17.0 mm",
+       "17.0 mm",
+       0
+      ],
+      [
+       "-20.8 mm",
+       "12.0 mm",
+       0
+      ],
+      [
+       "-23.2 mm",
+       "6.2 mm",
+       0
+      ],
+      [
+       "-24.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "-23.2 mm",
+       "-6.2 mm",
+       0
+      ],
+      [
+       "-20.8 mm",
+       "-12.0 mm",
+       0
+      ],
+      [
+       "-17.0 mm",
+       "-17.0 mm",
+       0
+      ],
+      [
+       "-12.0 mm",
+       "-20.8 mm",
+       0
+      ],
+      [
+       "-6.2 mm",
+       "-23.2 mm",
+       0
+      ],
+      [
+       "-0.0 mm",
+       "-24.0 mm",
+       0
+      ],
+      [
+       "6.2 mm",
+       "-23.2 mm",
+       0
+      ],
+      [
+       "12.0 mm",
+       "-20.8 mm",
+       0
+      ],
+      [
+       "17.0 mm",
+       "-17.0 mm",
+       0
+      ],
+      [
+       "20.8 mm",
+       "-12.0 mm",
+       0
+      ],
+      [
+       "23.2 mm",
+       "-6.2 mm",
+       0
+      ],
+      [
+       "24.0 mm",
+       "-0.0 mm",
+       0
+      ]
+     ],
+     "d": "2.4 mm",
+     "color": "#38b6ff",
+     "finish": "glow",
+     "ghost": true
+    },
+    {
+     "tube": [
+      [
+       "36.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "34.8 mm",
+       "9.3 mm",
+       0
+      ],
+      [
+       "31.2 mm",
+       "18.0 mm",
+       0
+      ],
+      [
+       "25.5 mm",
+       "25.5 mm",
+       0
+      ],
+      [
+       "18.0 mm",
+       "31.2 mm",
+       0
+      ],
+      [
+       "9.3 mm",
+       "34.8 mm",
+       0
+      ],
+      [
+       "0.0 mm",
+       "36.0 mm",
+       0
+      ],
+      [
+       "-9.3 mm",
+       "34.8 mm",
+       0
+      ],
+      [
+       "-18.0 mm",
+       "31.2 mm",
+       0
+      ],
+      [
+       "-25.5 mm",
+       "25.5 mm",
+       0
+      ],
+      [
+       "-31.2 mm",
+       "18.0 mm",
+       0
+      ],
+      [
+       "-34.8 mm",
+       "9.3 mm",
+       0
+      ],
+      [
+       "-36.0 mm",
+       "0.0 mm",
+       0
+      ],
+      [
+       "-34.8 mm",
+       "-9.3 mm",
+       0
+      ],
+      [
+       "-31.2 mm",
+       "-18.0 mm",
+       0
+      ],
+      [
+       "-25.5 mm",
+       "-25.5 mm",
+       0
+      ],
+      [
+       "-18.0 mm",
+       "-31.2 mm",
+       0
+      ],
+      [
+       "-9.3 mm",
+       "-34.8 mm",
+       0
+      ],
+      [
+       "-0.0 mm",
+       "-36.0 mm",
+       0
+      ],
+      [
+       "9.3 mm",
+       "-34.8 mm",
+       0
+      ],
+      [
+       "18.0 mm",
+       "-31.2 mm",
+       0
+      ],
+      [
+       "25.5 mm",
+       "-25.5 mm",
+       0
+      ],
+      [
+       "31.2 mm",
+       "-18.0 mm",
+       0
+      ],
+      [
+       "34.8 mm",
+       "-9.3 mm",
+       0
+      ],
+      [
+       "36.0 mm",
+       "-0.0 mm",
+       0
+      ]
+     ],
+     "d": "2.4 mm",
+     "color": "#38b6ff",
+     "finish": "glow",
+     "ghost": true
+    }
+   ]
+  }
+ },
+ "camera": {
+  "from": [
+   "22 deg",
+   "12 deg"
+  ],
+  "at": [
+   "-10 mm",
+   0,
+   "65 mm"
+  ],
+  "span": "760 mm"
+ },
+ "scenes": [
+  {
+   "title": "Time an egg",
+   "duration": "12 s",
+   "expect": [
+    "egg on cup",
+    "design stays upright"
+   ],
+   "inputs": [
+    "body.xmax < 200 mm",
+    "body.xmin > -190 mm",
+    "arcade_cap.zmax > body.zmax"
+   ],
+   "steps": [
+    {
+     "t": "0.5 s",
+     "for": "1 s",
+     "drive": "press",
+     "to": "-2.8 mm",
+     "grip": "arcade_cap",
+     "most": "8 N",
+     "button": "Ask for a timer"
+    },
+    {
+     "t": "1.3 s",
+     "for": "0.3 s",
+     "change": "arcade_cap",
+     "color": "#38b6ff",
+     "glow": 1
+    },
+    {
+     "t": "1.5 s",
+     "for": "0.3 s",
+     "change": "hear",
+     "opacity": 1
+    },
+    {
+     "t": "1.6 s",
+     "for": "1.4 s",
+     "change": "hear",
+     "scale": [
+      0.4,
+      0.4,
+      0.4
+     ],
+     "shift": [
+      0,
+      0,
+      "-62 mm"
+     ]
+    },
+    {
+     "t": "2.8 s",
+     "for": "0.3 s",
+     "change": "hear",
+     "opacity": 0
+    },
+    {
+     "t": "3.2 s",
+     "for": "0.1 s",
+     "change": "hear",
+     "scale": 1,
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": "3.6 s",
+     "for": "0.3 s",
+     "change": "arcade_cap",
+     "color": "#ffb030"
+    },
+    {
+     "t": "3.9 s",
+     "for": "0.2 s",
+     "change": "say",
+     "opacity": 1,
+     "sound": "chime"
+    },
+    {
+     "t": "3.9 s",
+     "for": "1.3 s",
+     "change": "say",
+     "scale": [
+      1.7,
+      1.7,
+      1.7
+     ],
+     "shift": [
+      0,
+      0,
+      "45 mm"
+     ]
+    },
+    {
+     "t": "5.1 s",
+     "for": "0.3 s",
+     "change": "say",
+     "opacity": 0
+    },
+    {
+     "t": "5.5 s",
+     "for": "0.1 s",
+     "change": "say",
+     "scale": 1,
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": "6.6 s",
+     "for": "0.2 s",
+     "change": "say",
+     "opacity": 1,
+     "sound": "ring"
+    },
+    {
+     "t": "6.6 s",
+     "for": "1.3 s",
+     "change": "say",
+     "scale": [
+      1.7,
+      1.7,
+      1.7
+     ],
+     "shift": [
+      0,
+      0,
+      "45 mm"
+     ]
+    },
+    {
+     "t": "7.8 s",
+     "for": "0.3 s",
+     "change": "say",
+     "opacity": 0
+    },
+    {
+     "t": "8.2 s",
+     "for": "0.1 s",
+     "change": "say",
+     "scale": 1,
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": "8.4 s",
+     "for": "2.4 s",
+     "carry": "egg",
+     "to": [
+      "272 mm",
+      "-60 mm",
+      "62 mm"
+     ],
+     "turn": [
+      0,
+      "-90 deg",
+      0
+     ],
+     "lift": "190 mm"
+    },
+    {
+     "t": "10.8 s",
+     "for": "0.5 s",
+     "change": "arcade_cap",
+     "glow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  {
+   "title": "Press it hard",
+   "duration": "4 s",
+   "expect": [
+    "design stays upright",
+    "travel of design under 3 mm"
+   ],
+   "inputs": [
+    "body.front_y + 14 mm <= body.button_y"
+   ],
+   "camera": {
+    "from": [
+     "40 deg",
+     "14 deg"
+    ],
+    "span": "520 mm"
+   },
+   "sliders": [
+    {
+     "name": "Press",
+     "id": "f",
+     "range": [
+      0,
+      "5 kgf"
+     ],
+     "value": "2 kgf",
+     "step": "0.25 kgf",
+     "shownAs": "force (kg)"
+    }
+   ],
+   "steps": [
+    {
+     "t": "0.6 s",
+     "for": "1.2 s",
+     "push": [
+      "arcade_cap",
+      0,
+      0,
+      "7 mm"
+     ],
+     "force": [
+      0,
+      0,
+      "-f"
+     ],
+     "button": "Press down"
+    }
+   ]
+  },
+  {
+   "title": "Push the front",
+   "duration": "4 s",
+   "expect": [
+    "design stays upright"
+   ],
+   "inputs": [
+    "body.height <= 98 mm",
+    "-56 mm <= body.front_y",
+    "body.back_y >= 70 mm"
+   ],
+   "camera": {
+    "from": [
+     "50 deg",
+     "12 deg"
+    ],
+    "span": "560 mm"
+   },
+   "sliders": [
+    {
+     "name": "Push",
+     "id": "f",
+     "range": [
+      0,
+      "1 kgf"
+     ],
+     "value": "0.3 kgf",
+     "step": "0.05 kgf",
+     "shownAs": "force (kg)"
+    }
+   ],
+   "steps": [
+    {
+     "t": "0.6 s",
+     "for": "1 s",
+     "push": [
+      "design",
+      0,
+      "body.front_y + 6 mm",
+      "body.height - 6 mm"
+     ],
+     "force": [
+      0,
+      "f",
+      0
+     ],
+     "button": "Push it back"
+    }
+   ]
+  }
+ ],
+ "joints": {
+  "press": {
+   "spring": "1 N/mm",
+   "sound": "plain"
+  }
+ },
+ "result": "illustrated"
+}

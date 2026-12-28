@@ -1,10 +1,10 @@
 # Robot head with moving ears
 
-[Back to the README](../README.md)
+[Back to the README](../../README.md)
 
 This is a 3D-printed case for the assistant. Two small servos inside it move the antennas.
 It changes [Adafruit's AdaBot case](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit).
-The program for the ears is on [another page](../docs/hardware-tools.md#moving-ears).
+The program for the ears is on [another page](../../docs/hardware-tools.md#moving-ears).
 
 ## Files
 
@@ -35,7 +35,7 @@ Below, we just call them adapters.
 | 2 × 6 mm pan head self-tapping screw | 2 |
 | 3-pin header, if the HAT's servo headers are bare holes | 2 |
 
-The ears need a Pi with [1 GB of memory or more](../README.md#memory).
+The ears need a Pi with [1 GB of memory or more](../../README.md#memory).
 
 ## Measure your servos first
 
@@ -69,11 +69,11 @@ Wear eye protection when you cut the horns.
 
 1. Put each servo in its seat, with its shaft out through the ear.
 2. Fix it with two M2 × 12 screws from outside, and nuts inside.
-3. Shut the Pi down and unplug it. Plug the servos into [servo headers 2 and 4](../docs/hardware-tools.md#servo-and-driver-headers).
+3. Shut the Pi down and unplug it. Plug the servos into [servo headers 2 and 4](../../docs/hardware-tools.md#servo-and-driver-headers).
 4. Match the wires to the labels on the HAT. Orange is the signal, red is 5 V and brown is ground.
 5. Cut both arms of each horn 8 mm from the middle.
 6. Close two adapter halves around each horn. The horn's flat face goes toward the peg.
-7. Start the Pi, and [hold the servos in the middle](../docs/hardware-tools.md#check-the-ears).
+7. Start the Pi, and [hold the servos in the middle](../../docs/hardware-tools.md#check-the-ears).
 8. Push each adapter onto its shaft, with the horn's arms straight up and down.
 9. Fit a 2 × 6 mm screw through each adapter. Stop when it is snug, because the shaft is plastic.
 10. Press the antennas onto the pegs. They hold the adapter halves shut.
@@ -85,7 +85,7 @@ Don't turn an adapter by hand. That can strip the servo's gears.
 ## What has been tried
 
 - **We printed and built one set** on 26 December 2026. "Wiggle your ears" worked.
-- **The voltage was not too low** in [the check](../docs/hardware-tools.md#check-the-ears). That was on a Pi 3.
+- **The voltage was not too low** in [the check](../../docs/hardware-tools.md#check-the-ears). That was on a Pi 3.
 - **We haven't tested** how long the parts last.
 
 ## License
@@ -93,7 +93,7 @@ Don't turn an adapter by hand. That can strip the servo's gears.
 | Files | License |
 |---|---|
 | `head.stl`, `head.step` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `hub-half.stl`, `hub-half.step` | [MIT](../LICENSE), like the program |
+| `hub-half.stl`, `hub-half.step` | [MIT](../../LICENSE), like the program |
 
 We adapted the head from `av-headh.stl` in "Adabot Google AIY Voice Kit" by Adafruit. That is
 [on Printables](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit), under CC BY 4.0. Adafruit

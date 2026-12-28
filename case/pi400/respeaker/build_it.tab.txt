@@ -1,0 +1,626 @@
+{
+ "title": "Build it",
+ "about": "Print, wire and put it together",
+ "show": "build",
+ "format": "4.160",
+ "inputs": [
+  "69 mm <= board_rail.hole_gap <= 72 mm",
+  "24.8 mm <= board_rail.hole_up <= 27 mm",
+  "3.5 mm <= board_rail.plate_level <= 6 mm",
+  "1.6 mm <= board_rail.screw_pilot <= 2.8 mm",
+  "36 mm <= heat_plate.front_cut <= 41 mm",
+  "102 mm <= heat_plate.network_cut <= 106 mm",
+  "98 mm <= heat_plate.far_cut <= 108 mm",
+  "7 mm <= panel.hat_gap <= 10 mm",
+  "1.5 mm <= button.reach <= 5 mm",
+  "48 mm <= body.height <= 50 mm",
+  "-46 mm <= body.front_y <= -43.5 mm",
+  "236 mm <= body.width <= 240 mm",
+  "217 mm <= board_rail.corner_gap <= 221 mm",
+  "41 mm <= board_rail.corner_up <= 43.5 mm"
+ ],
+ "buy": [
+  {
+   "name": "{material} filament, white",
+   "parts": [
+    "body.part",
+    "back_cover.part",
+    "button.part"
+   ],
+   "note": "About {parts.mass as mass}, for: {parts}",
+   "inputs": [
+    "material = PLA or PETG or ABS"
+   ]
+  },
+  {
+   "name": "{material} filament, red",
+   "parts": [
+    "panel.part"
+   ],
+   "note": "About {parts.mass as mass}, for: {parts}",
+   "inputs": [
+    "material = PLA or PETG or ABS"
+   ]
+  },
+  {
+   "name": "{material} filament, any color",
+   "parts": [
+    "board_rail.part",
+    "spacer_ring.part"
+   ],
+   "note": "About {parts.mass as mass}, for: {parts}. They hold the warm metal plate, so don't use PLA.",
+   "inputs": [
+    "material = PETG or ABS"
+   ]
+  },
+  {
+   "name": "{material} filament, clear",
+   "parts": [
+    "light_bar.part"
+   ],
+   "note": "A few grams, for: {parts}",
+   "inputs": [
+    "material = PLA or PETG"
+   ]
+  },
+  {
+   "name": "M3 × 8 mm pan head screws for plastic",
+   "note": "Four for the speaker, and two for the back of the board rail. Don't use longer ones for the speaker, since they could break through the front.",
+   "count": 6,
+   "inputs": [
+    "3 mm <= 8 mm - speaker.tab <= 6.5 mm"
+   ]
+  },
+  {
+   "name": "M2.5 × 6 mm low-head screws for plastic",
+   "note": "For the ReSpeaker. Heads up to 1.8 mm high, since the cable's plug sits just behind them.",
+   "count": 2
+  },
+  {
+   "name": "Spare soft thermal pad",
+   "note": "At least 15 × 15 mm, and as thick as the gray pad in your Pi 400. Use it if the old pad tears or gets dirty.",
+   "count": 1
+  },
+  {
+   "name": "Small cable ties, up to 3 mm wide",
+   "count": 1
+  },
+  {
+   "name": "Thin foam tape",
+   "note": "A short strip, to stop the speaker buzzing"
+  },
+  {
+   "name": "Super glue",
+   "note": "One drop, for the light bar"
+  },
+  {
+   "name": "Optional: powered speakers with a 3.5 mm plug",
+   "note": "To use in place of the Adafruit 5986. The plug needs to be a right-angle one, no more than 8 mm deep below the jack."
+  }
+ ],
+ "tools": [
+  "Small Phillips screwdriver",
+  "Thin plastic pry tool or guitar pick",
+  "Multimeter that beeps",
+  "Calipers",
+  "Steel ruler and fine marker",
+  "Fine hacksaw, 32 teeth per inch, or a rotary tool with a metal cutting wheel",
+  "Two clamps and two strips of scrap wood",
+  "Fine flat file",
+  "Safety glasses and work gloves",
+  "Optional: tin snips, for a rough first cut only"
+ ],
+ "before": [
+  {
+   "title": "Check the cable and speaker you order",
+   "note": "Cable: a true 40-pin extension, with a socket on one end and pins on the other.\nThe ribbon must leave both plugs sideways, at a right angle to the pins, as on Adafruit 4823. One that leaves straight out of the back won't fit.\nMeasure the ribbon between the plugs. This case is drawn for 170 mm.\nDon't use a female-to-female ribbon with a pin strip. It swaps the two rows, which can put 5 V on a 3.3 V pin.\nSpeaker: Adafruit 5986. Adafruit's page says it is no longer stocked, so look at resellers."
+  },
+  {
+   "title": "Open the Pi 400",
+   "note": "First turn on SSH, since it will have no keyboard later.\nShut it down, unplug everything and take out the memory card.\nWork a thin plastic tool around the seam to free the clips. Go slowly, since they can snap.\nA short ribbon joins the keyboard to the board. Open its latch before you lift the keyboard away."
+  },
+  {
+   "title": "Take out the board and metal plate",
+   "note": "Touch bare grounded metal first, and hold the board by its edges.\nUndo the small screws in the metal plate, and keep them. You need four.\nLift the plate straight up. If its soft gray pad sticks, twist gently, and don't pry against the chips.\nKeep the plate and the pad. They cool the processor."
+  },
+  {
+   "title": "Measure four sizes for the rail",
+   "note": "These come from photos, so check yours:\nBetween the two large holes: {board_rail.hole_gap as length}\nLarge holes, in from the port edge: {board_rail.hole_up as length}\nThe two small holes at the front corners: {board_rail.corner_gap as length:0} apart, and {board_rail.corner_up as length:1} in from the port edge\nBoard's solder side to the underside of the plate's dipped middle, with the plate on: {board_rail.plate_level as length:1}\nMeasure from each large hole to its nearer short end. Half the difference: {board_rail.board_shift as length:1}"
+  },
+  {
+   "title": "Measure the HAT",
+   "note": "Measure up from the front of its board.\nThe button's top should be about {panel.hat_gap - button.reach - 0.3 mm as length:1} up. If yours is taller, make the button cap's reach shorter by as much.\nNothing else should stand higher than about 6 mm. If it does, make the panel's gap to the voice board bigger, and the reach longer by as much."
+  },
+  {
+   "title": "Type your sizes into the board rail",
+   "note": "In Editor, open Parts, then Board rail, and change any size that differs.\nThe screw pilot is {board_rail.screw_pilot as length:1}. It should be a little thinner than the Pi 400's own screws."
+  }
+ ],
+ "making": [
+  {
+   "parts": [
+    "board_rail.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Print the board rail first",
+     "note": "Try it on the loose board and the uncut metal plate before you print the rest.\nBoth pegs should pass through the board, and the plate's two middle screw holes should line up with them.\nThe two front supports should sit right under the board's front corner holes.",
+     "do": "printer_3d"
+    }
+   ]
+  },
+  {
+   "parts": [
+    "spacer_ring.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Print the two spacer rings",
+     "note": "Print two, in the same PETG as the rail. They have a print plate of their own, so they're easy to miss.\nThey are tiny, so add a small brim, and trim it off cleanly.\nOne goes round each of the rail's two pegs, between the Pi board and the metal plate.",
+     "do": "printer_3d"
+    }
+   ]
+  },
+  {
+   "parts": [
+    "heat_plate.part"
+   ],
+   "inputs": [
+    "method = saw"
+   ],
+   "steps": [
+    {
+     "title": "Check the lines on your plate",
+     "note": "A cut can't be undone. Cut only once the printed rail fits your board.\nThe three lines come from a photo and a few measurements, good to about 2 mm. So check each one on your own plate.\nTake the plate off the board, and work well away from it.\nLeave the gray pad where it is, and cover it with plastic wrap and tape.\nThe picture draws the waste ends as plain blocks.",
+     "do": {
+      "tool": "none",
+      "does": "mill",
+      "on": "all - front_trim - network_trim - far_trim"
+     }
+    },
+    {
+     "title": "Mark the three cuts",
+     "note": "Front: {heat_plate.front_cut as length} ahead of the line through the two middle screw holes. That is about {83 mm - heat_plate.front_cut as length} back from the front edge. It must pass between the window's two slots and the big center hole.\nNetwork end: about {heat_plate.network_cut - board_rail.hole_gap / 2 as length} out from the middle screw hole on that side. It carries the notch's outer edge straight on to the front.\nOther end: about {heat_plate.far_cut - board_rail.hole_gap / 2 as length} out from the other middle screw hole. It must pass between the window and the corner's bend.",
+     "do": [
+      {
+       "tool": "ruler",
+       "along": [
+        [
+         [
+          "-131 mm",
+          "{heat_plate.front_cut}",
+          "7 mm"
+         ],
+         [
+          "131 mm",
+          "{heat_plate.front_cut}",
+          "7 mm"
+         ]
+        ],
+        [
+         [
+          "{heat_plate.network_cut}",
+          "18 mm",
+          "7 mm"
+         ],
+         [
+          "{heat_plate.network_cut}",
+          "82 mm",
+          "7 mm"
+         ]
+        ],
+        [
+         [
+          "{-heat_plate.far_cut}",
+          "-5 mm",
+          "7 mm"
+         ],
+         [
+          "{-heat_plate.far_cut}",
+          "82 mm",
+          "7 mm"
+         ]
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Saw the front line",
+     "note": "Wear safety glasses and gloves.\nClamp the plate flat between two strips of wood, close to the line. Never clamp or press on the dipped middle, since it has to stay flat.\nSaw about 1 mm outside the line, with the fine hacksaw or the cutting wheel.\nDon't cut to the line with tin snips, because they curl the metal. Use them only for a rough first cut, at least 10 mm outside it.",
+     "do": {
+      "tool": "hacksaw",
+      "in": "clamps",
+      "on": "front_trim"
+     }
+    },
+    {
+     "title": "Saw both ends",
+     "note": "Move the clamps close to each line in turn.\nStay about 1 mm outside the lines again, and hold the loose end so that it doesn't bend as it comes free.\nThe network end is a short cut, since it meets the notch.",
+     "do": {
+      "tool": "hacksaw",
+      "in": "vise",
+      "on": "network_trim + far_trim"
+     }
+    },
+    {
+     "title": "File it to the lines",
+     "note": "File down to the lines, then take the sharp edge off both faces and all the corners.\nLay the plate on its two pegs on the rail. Its dipped middle should lie flat.",
+     "do": {
+      "tool": "file",
+      "in": "clamps",
+      "on": "front_trim + network_trim + far_trim"
+     }
+    },
+    {
+     "title": "Wash off every filing",
+     "note": "One metal chip can short the board.\nBrush and wash the plate with soapy water, rinse it, and dry it fully.\nTake off the plastic wrap. If the gray pad is torn or dirty, put the spare pad in its place.",
+     "do": {
+      "tool": "sponge",
+      "on": "all"
+     }
+    }
+   ],
+   "blank": [
+    "263 mm",
+    "106 mm",
+    "7 mm"
+   ]
+  },
+  {
+   "parts": [
+    "body.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Print the body face down",
+     "note": "Its leaning front rim lies flat on the bed, and the open back end points up.\nIt is {body.width as length} wide and about {body.back_y - body.front_y as length} tall that way. Add a 5 mm brim on the outside only. Trim it off cleanly, since the front panel fits inside that rim.\nIt needs no supports.",
+     "do": "printer_3d"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "Try the panel and cover first",
+   "note": "Do this before any electronics go in.\nTilt the panel's top a little toward you, and set its four bottom tabs into the grooves in the floor. Then press along the top edge, near one tab at a time, until all four click.\nTo take it out, push the top outward from inside, near one tab at a time. A wooden spoon helps you reach through the open back. Then lift the lower edge out.\nPress the back cover on until it clicks. To open it, twist a coin in the notch in the middle of its lower edge.\nIf a click is too loose or too stiff, change a “How far” size in the Front panel or the Back cover, and print that part again.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Join the boards on the bench",
+   "note": "Connect no power until a step says so.\nPush the cable's socket onto the Pi's 40 pins, and its pins into the loose ReSpeaker.\nPi pin 1: the end nearer the memory card slot, in the row away from the board.\nReSpeaker pin 1: seen from the front with the 40 pins along the top, the left end of the lower row.\nPut the cable's marked wire at both. It is white on Adafruit's.",
+   "show": [
+    "pi_board",
+    "pi_plug",
+    "ribbon",
+    "voice_hat",
+    "hat_plug"
+   ]
+  },
+  {
+   "title": "Check pin 1 with the meter",
+   "note": "Set the meter to beep.\nTouch the solder joints of the Pi's pin 1 and the ReSpeaker's pin 1. It should beep.\nMove to the ReSpeaker's pin 2, just above its pin 1. It must stay silent.\nIf not, turn one plug around or change the cable, and test again.\nThen pull both plugs off straight.",
+   "show": [
+    "pi_board",
+    "pi_plug",
+    "ribbon",
+    "voice_hat",
+    "hat_plug"
+   ]
+  },
+  {
+   "title": "Drop in the button and light bar",
+   "note": "Lay the red panel face down on a soft cloth.\nThe button stays loose.\nHold the light bar's flange with a tiny drop of glue, away from the button.",
+   "moves": [
+    {
+     "on": "panel",
+     "up": "+y"
+    },
+    {
+     "add": "button",
+     "on": "panel",
+     "from": [
+      0,
+      0.99027,
+      -0.13917
+     ]
+    },
+    {
+     "add": "light_bar",
+     "on": "panel",
+     "from": [
+      0,
+      0.99027,
+      -0.13917
+     ],
+     "glue": true
+    }
+   ]
+  },
+  {
+   "title": "Screw the speaker to the panel",
+   "note": "Put foam tape on the low ring around the grille.\nSet the speaker on its four posts, with its cone toward the grille.\nCheck that its corner tabs are about {speaker.tab as length} thick. We read that off a photo. For thicker or thinner tabs, use screws 3 to 6 mm longer than the tab.\nDrive the four M3 × 8 mm screws until they are just snug.",
+   "moves": [
+    {
+     "add": "speaker",
+     "on": "panel",
+     "from": [
+      0,
+      0.99027,
+      -0.13917
+     ]
+    },
+    {
+     "tool": "screwdriver",
+     "on": "speaker.holes",
+     "from": "+y"
+    }
+   ]
+  },
+  {
+   "title": "Plug in the speaker, fit the ReSpeaker",
+   "note": "Compare the speaker's plug with the ReSpeaker's speaker socket first. We haven't confirmed that they match, so don't force it.\nPlug it in, and tie the spare cable in a small coil beside the speaker.\nTuck the ReSpeaker's bottom edge under the two clips, then tip its top edge onto the two posts.\nFasten the top corners with the two M2.5 screws. The button should click.",
+   "moves": [
+    {
+     "add": "voice_hat",
+     "on": "panel",
+     "from": [
+      0,
+      0.99027,
+      -0.13917
+     ],
+     "slide": [
+      0,
+      "{3 mm * body.us + 3.7 mm * body.uc}",
+      "{3 mm * body.uc - 3.7 mm * body.us}"
+     ]
+    },
+    {
+     "tool": "screwdriver",
+     "body": "voice_hat",
+     "at": [
+      [
+       "26.2 mm",
+       "-23.6 mm",
+       "37.3 mm"
+      ],
+      [
+       "84.2 mm",
+       "-23.6 mm",
+       "37.3 mm"
+      ]
+     ],
+     "from": "+y"
+    }
+   ],
+   "wires": [
+    {
+     "color": [
+      "red",
+      "black"
+     ],
+     "d": "1.2 mm",
+     "ends": [
+      "attached",
+      "plug"
+     ],
+     "from": [
+      "speaker"
+     ],
+     "to": [
+      "voice_hat",
+      "6 mm",
+      "-15 mm",
+      "2.6 mm"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Set the Pi board over the ribbon",
+   "note": "Lay the ribbon across the rail at its right end, as seen from the front, with the socket at the back.\nThe marked wire goes toward the middle of the rail.\nLower the board over it, parts up and ports to the back. Slide its two large holes over the pegs.\nDrop a spacer ring over each peg.\nDrive two of the Pi 400's own screws through the front corner holes into the supports. Stop as soon as they are snug, so the board doesn't bend.",
+   "moves": [
+    {
+     "on": "board_rail",
+     "up": "+z"
+    },
+    {
+     "add": "ribbon",
+     "on": "board_rail",
+     "from": "+z"
+    },
+    {
+     "add": "pi_board",
+     "on": "board_rail",
+     "from": "+z"
+    },
+    {
+     "add": [
+      "left_ring",
+      "right_ring"
+     ],
+     "on": "pi_board",
+     "from": "+z"
+    },
+    {
+     "tool": "screwdriver",
+     "on": "pi_board.corner_holes",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Screw on the cut plate",
+   "note": "Check that the gray pad covers the processor.\nLay the plate on, with its rear tongue between the USB sockets and the 40 pins.\nDrive the other two of the Pi 400's own screws, a little at a time each. Stop when they are snug.\nIf the cut goes wrong, a stick-on heat sink up to 15 × 15 × 15 mm fits here instead.",
+   "moves": [
+    {
+     "add": "heat_plate",
+     "on": "board_rail",
+     "from": "+z"
+    },
+    {
+     "tool": "screwdriver",
+     "on": "heat_plate.screws",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Check the temperature on the bench",
+   "note": "Leave the cable unplugged from the Pi, and set the rail on dry wood or cardboard.\nPut the card in and plug in the Pi 400's supply. Over SSH, run vcgencmd measure_temp every few minutes, first idle and then with the assistant busy.\nThe Pi slows itself down from about 80 °C. If it gets near that, stop and check that the pad presses on the processor.\nThen shut it down, unplug it, take the card out and let it cool.\nWe haven't worked out how warm it will run, so check again once the case is closed.",
+   "show": [
+    "board_rail",
+    "pi_board",
+    "left_ring",
+    "right_ring",
+    "heat_plate"
+   ]
+  },
+  {
+   "title": "Push the cable onto the Pi",
+   "note": "Turn the socket to face the pins. The ribbon should leave its lower side and curve under the board.\nThe marked wire goes at the end nearer the memory card slot.\nPush it on straight, and check that no pin is left outside.",
+   "moves": [
+    {
+     "add": "pi_plug",
+     "on": "pi_board",
+     "from": "+y",
+     "by": "press",
+     "with": "hand"
+    }
+   ]
+  },
+  {
+   "title": "Slide the rail in from the back",
+   "note": "Feed the cable's free plug in first, and out through the front.\nStop with the ports about 40 mm short of their place, so that the plug stays within reach.\nKeep the rail flat on the floor.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "+z"
+    },
+    {
+     "add": "board_rail",
+     "on": "body",
+     "from": "+y"
+    }
+   ]
+  },
+  {
+   "title": "Push the cable into the ReSpeaker",
+   "note": "Hold the red panel up in front of the body.\nThe ribbon hangs down from the plug, and the marked wire goes beside the PIN 1 arrow.\nCheck that all 40 pins go in, with none bent or left outside.",
+   "moves": [
+    {
+     "add": "hat_plug",
+     "on": "voice_hat",
+     "from": [
+      0,
+      0.99027,
+      -0.13917
+     ],
+     "by": "press",
+     "with": "hand"
+    }
+   ]
+  },
+  {
+   "title": "Slide the panel and rail home",
+   "note": "Tilt the panel's top a little toward you, and set its bottom tabs into the grooves in the floor. Then press along its top edge until all four top tabs click.\nPush the rail the last 40 mm, until its front stops under the body's two hooks.\nThe spare ribbon should stand up in one soft arch in front of the board, with no fold.\nLook in from the back with a light. If the ribbon touches the metal plate, slide the rail out and press the arch lower.",
+   "moves": [
+    {
+     "add": "panel",
+     "on": "body",
+     "from": "-y",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "Drive two screws from below",
+   "note": "Turn it upside down on a soft cloth, and line up the two holes.\nDrive two M3 × 8 mm screws into the back of the rail. The two hooks already hold its front.\nStop when they are snug.\nThese keep a tug on a plug from pulling on the back cover.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "-z"
+    },
+    {
+     "tool": "screwdriver",
+     "on": "body.screw_holes",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Check both ends before power",
+   "note": "The marked wire must be at the pin 1 end of both plugs.\nLook for pins outside a plug, and for any pinched wire.\nIf you turned or changed the cable, repeat the meter check first."
+  },
+  {
+   "title": "Click on the back cover",
+   "note": "Turn it the right way up.\nStart the cover's lip into the back opening all the way round, with its long opening over the ports. Press near each of its four bumps until the cover sits flat.\nThe ports sit about {body.back_y + 3 mm - 66.5 mm as length} inside the long opening. Try your plugs in it.\nTo open it later, unplug everything, then twist a coin in the notch in the middle of its lower edge.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "+z"
+    },
+    {
+     "add": "cover",
+     "on": "body",
+     "from": "+y",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "Stick on the rubber feet",
+   "note": "Press one into the shallow round pocket under each of the body’s four feet.\nThey stop the case sliding when you press the button. The body’s feet already keep the screw heads off the table.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "-z"
+    },
+    {
+     "add": [
+      "pad_front_left",
+      "pad_front_right",
+      "pad_rear_left",
+      "pad_rear_right"
+     ],
+     "on": "body",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Optional: plug in powered speakers",
+   "note": "Skip this if you use the Adafruit 5986 speaker.\nPush the right-angle plug up through the opening in the floor, into the ReSpeaker's jack.\nLead its cable out to the back between the rubber feet. If the device rocks, the plug is too deep.",
+   "show": [
+    "voice_hat"
+   ]
+  },
+  {
+   "title": "Put the card in and power it",
+   "note": "Slide the memory card in through the long opening. You may want tweezers.\nPlug the Pi 400's own supply into the Pi's USB-C port. Leave the ReSpeaker's USB-C port empty.\nIt has no keyboard now, so use SSH.\nThe voice assistant is still set up for the Google board, so it needs ReSpeaker sound and button settings.",
+   "moves": [
+    {
+     "on": "body",
+     "up": "+z"
+    }
+   ]
+  }
+ ],
+ "flexible": [
+  "ribbon"
+ ]
+}

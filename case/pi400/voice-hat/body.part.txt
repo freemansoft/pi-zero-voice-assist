@@ -1,0 +1,196 @@
+partdown 3
+part "Body" {
+  material "PLA"
+  color "#f1efe9"
+  made by print(walls: 3, infill: 15)
+  or made by print(process: "SLS"), material "PA12"
+
+  param width = 236 mm in 235..244 mm "Width"
+  // why: tall enough for the round speaker, and for the voice board with room to bend the speaker's wires under it.
+  param height = 92 mm in 92..98 mm "Height at the front"
+  // why: the back stays as low as on the first voice device, so its rail, board, plate and back cover all fit.
+  param back_height = 48 mm in 48..50 mm "Height at the back"
+  param lean = 8 deg in 4..12 deg "Lean of the front"
+  param wall = 3 mm in 2.6..3.4 mm "Wall thickness"
+  param front_y = -50 mm in -56..-49.5 mm "Front edge, at the foot"
+  param back_y = 73.2 mm in 72..78 mm "Back edge"
+  // why: the user suggested tabs in shallow grooves, to hold the top of the front panel. This leaves about 2 mm of the wall.
+  param groove_deep = 0.95 mm in 0.7..1.1 mm "Depth of the tab grooves"
+  param tab_wide = 10 mm in 8..14 mm "Width of each tab"
+  // why: here the tabs miss the stops, and everything behind the panel.
+  param tab_inner = 42 mm in 40..46 mm "Inner tabs, from the middle"
+  param tab_outer = 75 mm in 60..80 mm "Outer tabs, from the middle"
+
+  // why: the user wants clips in place of screws. Smaller tabs along the bottom hold the front panel's lower edge.
+  param floor_groove = 0.75 mm in 0.5..0.9 mm "Depth of the grooves in the floor"
+  // why: here the bottom tabs miss the headphone opening, which the ReSpeaker version has.
+  param low_tab_inner = 42 mm in 40..46 mm "Inner bottom tabs, from the middle"
+  param low_tab_outer = 91.5 mm in 91..92 mm "Outer bottom tabs, from the middle"
+  param cover_groove = 0.75 mm in 0.5..0.9 mm "Depth of the back cover's grooves"
+  param cover_tab = 70 mm in 55..80 mm "Back cover's upper bumps, from the middle"
+  // why: between the two sides of the ribbon, and where the floor can bend a little.
+  param cover_low_tab = 18.5 mm in 17..20 mm "Back cover's lower bumps, from the middle"
+  param cover_tab_wide = 14 mm in 10..20 mm "Width of each of the back cover's bumps"
+
+  // why: the user asked for feet, so that the screw heads underneath sit clear of the table. Those heads are about 2.4 high.
+  param foot_high = 4 mm in 3..6 mm "Height of the feet"
+  param foot_pocket = 13.4 mm in 10..14 mm "Pocket for a rubber foot, across"
+
+  // why: the user pointed to the printed lid that takes this button. Its hole is 30.4, through a wall 1.5 thick.
+  param button_hole_d = 30.4 mm in 24..31 mm "Hole for the button"
+  param button_wall = 2 mm in 1.5..3 mm "Wall round the button's hole"
+  param button_x = 2 mm in 0..3 mm "Button, along the case"
+  param button_y = -15 mm in -16..-13 mm "Button, front to back"
+  // The top is flat from the front to here, then slopes down to the low back.
+  let slope_start = 8 mm
+  let slope_end = 61 mm
+
+  let half = width / 2
+  let us = sin(lean)
+  let uc = cos(lean)
+  let ceiling = height - wall
+  // A point d behind the leaning front, at the height z.
+  let behind = formula(d, z, is: [front_y + (z + d * us) / uc * us + d * uc, z])
+
+  // One rounded sleeve, open at the front and the back: tall in front, then sloping down to a low back.
+  // why: the user asked to print it face down, so that the sloping roof leans in as it rises. It needs no supports.
+  let outer = formula(h, is: rect(width, h, center: [0, h / 2], corner: 9 mm))
+  let inner = formula(h, is: rect(width - 2 * wall, h - 2 * wall, center: [0, h / 2], corner: 6 mm))
+  sketch back_plan on xz(-back_y) { sleeve = outer(back_height) }
+  low_back = extrude(back_plan, back_y - slope_end)
+  sketch slope_low on xz(-slope_end) { sleeve = outer(back_height) }
+  sketch slope_high on xz(-slope_start) { sleeve = outer(height) }
+  slope = loft([slope_low, slope_high])
+  sketch front_plan on xz(-slope_start) { sleeve = outer(height) }
+  tall_front = extrude(front_plan, slope_start - front_y)
+
+  // The hollow. Its slope is moved so that the sloping wall is as thick as the others.
+  let tilt = atan2(height - back_height, slope_end - slope_start)
+  let slide = wall * tan(tilt / 2)
+  sketch hollow_back_plan on xz(slide - slope_end) { hollow = inner(back_height) }
+  hollow_back = cut(hollow_back_plan, depth: back_y - slope_end + slide + 1 mm)
+  sketch hollow_low on xz(slide - slope_end) { hollow = inner(back_height) }
+  sketch hollow_high on xz(slide - slope_start) { hollow = inner(height) }
+  hollow_slope = cut(loft: [hollow_low, hollow_high])
+  sketch hollow_front_plan on xz(1 mm - front_y) { hollow = inner(height) }
+  hollow_front = cut(hollow_front_plan, depth: slope_start - slide - front_y + 1 mm)
+
+  // The front leans back, to face someone who sits at the table.
+  sketch lean_plan on yz {
+    wedge = polygon([[front_y - 5 mm, -5 mm], [front_y - 5 mm * us / uc, -5 mm], [front_y + (height + 5 mm) * us / uc, height + 5 mm], [front_y - 5 mm, height + 5 mm]])
+  }
+  leaning_front = cut(lean_plan, both: true, depth: width + 10 mm)
+
+  // A small bevel inside the front rim.
+  // why: the rim is the first layer of the print, which can spread and tighten the panel's opening.
+  rim_bevel = chamfer(edges(leaning_front, hollow_front.walls), 0.45 mm)
+
+  // Three stops under the top. They keep the front panel from tipping in.
+  // why: their fronts slope out of the roof, with a flat 1 mm at the tip for the panel, so the body prints face down without supports.
+  // They leave the roof this far behind the front, and the panel's back edge is beveled to match.
+  let stop_from = 1.59 mm
+  let stop_side = [behind(stop_from - 0.96 mm, ceiling + 0.8 mm), behind(3.15 mm, ceiling - 1.3 mm), behind(3.15 mm, ceiling - 2.7 mm), behind(6 mm, ceiling - 2.7 mm), behind(9.5 mm, ceiling + 0.8 mm)]
+  // why: the middle one stands beside the button's nut, over the microphone board.
+  sketch stop_mid_plan on yz(24 mm) { stop = polygon(stop_side) }
+  stop_mid = extrude(stop_mid_plan, 10 mm)
+  sketch stop_right_plan on yz(half - 21 mm) { stop = polygon(stop_side) }
+  stop_right = extrude(stop_right_plan, 10 mm)
+  sketch stop_left_plan on yz(-half + 11 mm) { stop = polygon(stop_side) }
+  stop_left = extrude(stop_left_plan, 10 mm)
+
+  // Four grooves in the roof, just inside the front edge. The front panel's tabs click into them.
+  // why: both sides slope, so the body prints without supports there, and the tabs can come out again.
+  let groove_side = [behind(0.77 mm, ceiling - 0.3 mm), behind(1.12 mm + 1.17 * groove_deep, ceiling + groove_deep), behind(3.05 mm, ceiling + groove_deep), behind(4.83 mm, ceiling - 0.3 mm)]
+  sketch groove_plan on yz(-tab_outer) { groove = polygon(groove_side) }
+  groove = cut(groove_plan, both: true, depth: tab_wide + 1 mm)
+  grooves = repeat(groove, at: [[-tab_outer, 0, 0], [-tab_inner, 0, 0], [tab_inner, 0, 0], [tab_outer, 0, 0]])
+
+  // The same along the floor, for the front panel's bottom tabs.
+  let floor_side = [behind(0.77 mm, wall + 0.3 mm), behind(1.12 mm + 1.17 * floor_groove, wall - floor_groove), behind(3.05 mm, wall - floor_groove), behind(4.83 mm, wall + 0.3 mm)]
+  sketch floor_groove_plan on yz(-low_tab_outer) { groove = polygon(floor_side) }
+  floor_groove_cut = cut(floor_groove_plan, both: true, depth: tab_wide + 1 mm)
+  floor_grooves = repeat(floor_groove_cut, at: [[-low_tab_outer, 0, 0], [-low_tab_inner, 0, 0], [low_tab_inner, 0, 0], [low_tab_outer, 0, 0]])
+
+  // Three low stops on the floor. The front panel's lower edge rests against them, so a push can't tip it in.
+  // why: each one slopes up from the floor, with a flat 1 mm at its top for the panel, so the body prints face down without supports.
+  let floor_stop = [behind(stop_from - 0.96 mm, wall - 0.8 mm), behind(3.15 mm, wall + 1.3 mm), behind(3.15 mm, wall + 2.7 mm), behind(6 mm, wall + 2.7 mm), behind(9.5 mm, wall - 0.8 mm)]
+  sketch floor_stop_mid_plan on yz(-5 mm) { stop = polygon(floor_stop) }
+  floor_stop_mid = extrude(floor_stop_mid_plan, 10 mm)
+  sketch floor_stop_right_plan on yz(99 mm) { stop = polygon(floor_stop) }
+  floor_stop_right = extrude(floor_stop_right_plan, 10 mm)
+  sketch floor_stop_left_plan on yz(-109 mm) { stop = polygon(floor_stop) }
+  floor_stop_left = extrude(floor_stop_left_plan, 10 mm)
+
+  // Grooves near the back edge, two in the roof and two in the floor. The bumps on the back cover's lip click into them.
+  // why: the user likes how the lids of their printed AdaBot head clip on, with about 0.5 mm of overlap.
+  let cover_side = formula(face, way, is: [[back_y - 2.41 mm, face - way * 0.3 mm], [back_y - 2.76 mm - 1.17 * cover_groove, face + way * cover_groove], [back_y - 4.6 mm, face + way * cover_groove], [back_y - 4.6 mm - 1.87 * (cover_groove + 0.3 mm), face - way * 0.3 mm]])
+  sketch cover_low_plan on yz(-cover_low_tab) { groove = polygon(cover_side(wall, -1)) }
+  cover_low = cut(cover_low_plan, both: true, depth: cover_tab_wide + 1 mm)
+  cover_lows = repeat(cover_low, at: [[-cover_low_tab, 0, 0], [cover_low_tab, 0, 0]])
+  sketch cover_high_plan on yz(-cover_tab) { groove = polygon(cover_side(back_height - wall, 1)) }
+  cover_high = cut(cover_high_plan, both: true, depth: cover_tab_wide + 1 mm)
+  cover_highs = repeat(cover_high, at: [[-cover_tab, 0, 0], [cover_tab, 0, 0]])
+
+  // Two hooks that the front of the board rail slides under, and stops against.
+  // why: the rail's two rear screws stay, so that a tug on a plug isn't carried by the back cover. The hooks take the place of the front two.
+  // why: each hook slopes up from the floor, and its lip grows out of its top, so the body prints face down without supports.
+  let hook = [[-11.4 mm, wall - 1 mm], [2.7 mm, wall - 1 mm], [2.7 mm, wall + 3.3 mm], [4.3 mm, wall + 3.3 mm], [4.8 mm, wall + 3.8 mm], [4.8 mm, wall + 8 mm], [0.6 mm, wall + 8 mm]]
+  sketch hook_right_plan on yz(88.4 mm) { hook = polygon(hook) }
+  hook_right = extrude(hook_right_plan, 12 mm)
+  sketch hook_left_plan on yz(-100.4 mm) { hook = polygon(hook) }
+  hook_left = extrude(hook_left_plan, 12 mm)
+
+  // Warm air rises off the metal plate and leaves through these slots, right above it.
+  sketch vent_plan on xy(height + 1 mm) { slots = repeat(slot(from: [0, 16 mm], to: [0, 52 mm], width: 3.2 mm), at: row(from: [-93.6 mm, 0], to: [93.6 mm, 0], count: 27)) }
+  top_vents = cut(vent_plan, depth: height - 40 mm)
+  // Cool air comes in through the floor, in front of the board, behind it, and under the processor.
+  sketch intake_plan on xy(10 mm) {
+    front_row = repeat(slot(from: [0, -13 mm], to: [0, 0], width: 3 mm), at: row(from: [-86.4 mm, 0], to: [86.4 mm, 0], count: 25))
+    back_row = repeat(slot(from: [0, 52.5 mm], to: [0, 59 mm], width: 3 mm), at: row(from: [-86.4 mm, 0], to: [86.4 mm, 0], count: 25))
+    middle = repeat(slot(from: [0, 25.5 mm], to: [0, 40.5 mm], width: 3 mm), at: row(from: [-25.2 mm, 0], to: [10.8 mm, 0], count: 6))
+    end = repeat(slot(from: [0, 25.5 mm], to: [0, 40.5 mm], width: 3 mm), at: row(from: [-82.8 mm, 0], to: [-54 mm, 0], count: 5))
+  }
+  floor_vents = cut(intake_plan, depth: 20 mm)
+  // why: the user chose the kit's own button. It points straight down between the feet, so a press shouldn't tip or slide the case.
+  sketch button_plan on xy(height + 1 mm) { opening = circle(d: button_hole_d, center: [button_x, button_y]) }
+  button_opening = cut(button_plan, depth: wall + 3 mm)
+  // The wall is thinner under the button's nut.
+  sketch nut_room_plan on xy(height - button_wall) { room = circle(d: 41 mm, center: [button_x, button_y]) }
+  nut_room = cut(nut_room_plan, depth: wall)
+
+  // Two screws from below hold the back of the board rail. Its front sits under the hooks.
+  frame under = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  sketch screw_plan on under {
+    rail = repeat(circle(d: 3.4 mm), at: [[-97 mm, -40 mm], [97 mm, -40 mm]])
+  }
+  screw_holes = cut(screw_plan, depth: wall + 1 mm)
+
+  // Four feet, each with a shallow pocket for a stick-on rubber foot.
+  // why: the fronts of all four slope out at 45 degrees, so the body prints face down without supports.
+  let foot_x = 100 mm
+  let front_foot_y = -28 mm
+  let rear_foot_y = 62 mm
+  let foot_half = 8.5 mm
+  let front_foot = [[front_foot_y - foot_half - foot_high - 1 mm, 1 mm], [front_foot_y - foot_half, -foot_high], [front_foot_y + foot_half, -foot_high], [front_foot_y + foot_half, 1 mm]]
+  let rear_foot = [[rear_foot_y - foot_half - foot_high - 1 mm, 1 mm], [rear_foot_y - foot_half, -foot_high], [back_y, -foot_high], [back_y, 1 mm]]
+  sketch feet_right_plan on yz(foot_x - foot_half) { feet = polygon(front_foot) + polygon(rear_foot) }
+  feet_right = extrude(feet_right_plan, 2 * foot_half)
+  sketch feet_left_plan on yz(-foot_x - foot_half) { feet = polygon(front_foot) + polygon(rear_foot) }
+  feet_left = extrude(feet_left_plan, 2 * foot_half)
+  let pocket_deep = 1 mm
+  frame soles = place(origin: [0, 0, -foot_high], z: [0, 0, -1], x: [1, 0, 0])
+  sketch pocket_plan on soles { pockets = repeat(circle(d: foot_pocket), at: [[-foot_x, -front_foot_y], [foot_x, -front_foot_y], [-foot_x, -rear_foot_y], [foot_x, -rear_foot_y]]) }
+  pockets = cut(pocket_plan, depth: pocket_deep)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame front = place(origin: [0, front_y, 0], z: [0, -uc, us], x: [1, 0, 0])
+  frame rail_mount = place(origin: [0, 0, wall], z: [0, 0, 1], x: [1, 0, 0])
+  frame cover_mount = place(origin: [0, back_y, 0], z: [0, 1, 0], x: [-1, 0, 0])
+  frame pad_front_right = place(origin: [foot_x, front_foot_y, pocket_deep - foot_high], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_front_left = place(origin: [-foot_x, front_foot_y, pocket_deep - foot_high], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_rear_right = place(origin: [foot_x, rear_foot_y, pocket_deep - foot_high], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_rear_left = place(origin: [-foot_x, rear_foot_y, pocket_deep - foot_high], z: [0, 0, 1], x: [1, 0, 0])
+  frame button_mount = place(origin: [button_x, button_y, height], z: [0, 0, 1], x: [1, 0, 0])
+  // The leaning front lies flat on the bed.
+  frame print_bed = place(origin: [0, front_y + height / 2 * us, height / 2 * uc], z: [0, -uc, us], x: [1, 0, 0])
+}

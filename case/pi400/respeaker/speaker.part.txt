@@ -1,0 +1,25 @@
+partdown 3
+part "Speaker" {
+  // why: the user chose this speaker. Size, holes and weight are from Adafruit's page.
+  // rough: the 3 mm corner tabs and the box's outline are scaled from Adafruit's photos, not given on the page.
+  mass 26.4 g
+  color "#2a2b2e"
+  bought
+  designation "Adafruit 5986, mono enclosed speaker, 1 W 8 ohm, JST-PH plug"
+
+  param tab = 3 mm in 2..5 mm "Thickness of the corner tabs"
+  // The front plate, with a screw hole in each corner.
+  sketch plate_plan on xy {
+    plate = rect(70 mm, 30 mm, corner: 2 mm) - repeat(circle(d: 3.4 mm), at: grid(center: [0, 0], count: [2, 2], step: [63 mm, 24 mm]))
+  }
+  box = extrude(plate_plan, tab, down: true)
+  // The box behind it leaves the corners clear for the screws.
+  sketch back_plan on xy(-1 mm) { back = rect(50.6 mm, 29.6 mm) + rect(66 mm, 10 mm) }
+  back = extrude(back_plan, 16 mm, down: true)
+  sketch cone_plan on box.top { cone = slot(from: [-13 mm, 0], to: [13 mm, 0], width: 22 mm) }
+  cone = cut(cone_plan, depth: 1.5 mm)
+  sketch cap_plan on cone.floor { cap = slot(from: [-8 mm, 0], to: [8 mm, 0], width: 9 mm) }
+  cap = extrude(cap_plan, 1 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
