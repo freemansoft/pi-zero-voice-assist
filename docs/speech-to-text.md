@@ -115,6 +115,9 @@ with 1 GB or more,** so a Pi Zero 2 W uses Whisper instead.
 Parakeet TDT 0.6B v2 is a model from NVIDIA, for English only. It also runs on the Pi. **It needs a Pi with
 2 GB or more,** and is the normal choice there. Other Pis use Whisper instead.
 
+**A 1 GB Pi is too small.** Linux reports 904 MB on ours, and Parakeet needs up to 823 MB of that. The rest isn't
+enough for Linux, the voice and the program. [Memory](../README.md#memory) has the limits.
+
 We tested it on a Pi 400 on 28 December 2026, with the same 100 recordings as
 [Whisper `small`](#a-bigger-whisper-model):
 
