@@ -41,7 +41,7 @@ restart() {
 }
 case "$status" in
     0)
-        echo "Alexa works. If you have just set it up for the first time, restart the service:"
+        echo "Alexa works. Try saying \"Ask Alexa what time it is\". Restart the service only if you also copied a new program:"
         restart ;;
     4)
         {

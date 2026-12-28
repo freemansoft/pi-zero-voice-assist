@@ -42,6 +42,7 @@ LOGIN_HOST = "api.amazon.com"
 GATEWAYS = [f"https://alexa.{region}.gateway.devices.a2z.com" for region in ("na", "eu", "fe")]
 API = "/v20160207"
 ANSWER_WITHIN_S = 20  # for everything, from logging in to the end of the answer
+REACH_WITHIN_S = 10  # to log in and connect, for the self-test
 CONFIRM_WITHIN_S = 5  # for Amazon to say that it has noted what this device can do
 LATE_ANSWER_S = 3  # an answer can also come on the other stream, just after the request has ended
 NOTICE_WITHIN_S = 0.1  # that the user cancelled it
@@ -668,6 +669,11 @@ class Alexa:
             if self.took:
                 print("Alexa took " + ", ".join(f"{seconds:.1f} s to {name}" for name, seconds in self.took.items()), flush=True)
 
+    def reach(self) -> None:
+        """Log in and connect, without asking anything. Raises AlexaError if that doesn't work."""
+        with self.plainly():
+            self.connect(time.monotonic() + REACH_WITHIN_S).close()
+
     def ask_once(self, speech, initiator, deadline: float) -> str:
         link = self.connect(deadline)
         try:
@@ -944,7 +950,7 @@ def what_is_wrong(name: str, value: str) -> str:
         return "That looks like the client secret, which is not needed here. Never share it."
     is_client = re.fullmatch(r"amzn1\.application-oa2-client\.[0-9a-f]+", value)
     if name == "client_id" and not is_client:
-        return "A client ID looks like amzn1.application-oa2-client. and then digits and letters from a to f."
+        return "A client ID looks like amzn1.application-oa2-client. and then digits and letters from a to f. It is under Other devices and platforms."
     if name == "product_id" and value.startswith("amzn1."):
         return "That is not the Product ID, which is a name that you chose in the console."
     return "" if re.fullmatch(r"[!-~]+", value) else f"It needs the {'client' if name == 'client_id' else 'Product'} ID, without spaces or accents."
@@ -964,9 +970,11 @@ def set_up() -> Alexa:
             if not problem:
                 return value
             print(problem, flush=True)
-    print("Both IDs are on the page of your product in Amazon's AVS console.\n"
-          'The client ID is in its Security Profile, on the "Other devices and platforms" tab.')
-    settings = {"client_id": ask("Client ID", "client_id"), "product_id": ask("Product ID", "product_id"),
+    # In the order that the console shows them.
+    print("Open your product in Amazon's AVS console, and choose Product details. Copy and paste both IDs from there.\n"
+          "  Product ID: on the Information tab. Its capitals matter.\n"
+          "  Client ID:  on the Security Profile tab, under Other devices and platforms.")
+    settings = {"product_id": ask("Product ID", "product_id"), "client_id": ask("Client ID", "client_id"),
                 "serial": old.get("serial") or secrets.token_hex(8), "refresh_token": "", "gateway": "", "announced": ""}
     return Alexa(settings, speech_for_trying, saved=False)
 

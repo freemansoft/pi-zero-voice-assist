@@ -174,9 +174,13 @@ DECLARATIONS = [
                     "properties": {"about": {"type": "string", "enum": STATUS}}}},
     {"name": "get_setup",
      "description": "Get facts about how this assistant is set up: its speech to text model and window sizes, "
-                    "voice, AI model, wake phrase, or how long the last request took.",
+                    "voice, AI model, wake phrase, or how long the last request took. For what it is connected to, "
+                    "such as Discord or Alexa, use all.",
      "parameters": {"type": "object", "required": ["about"],
                     "properties": {"about": {"type": "string", "enum": setup_facts.TOPICS}}}},
+    {"name": "run_self_test",
+     "description": "Check that the services this assistant is set up with, such as Discord, can be reached. "
+                    "Use it only when the user asks for a test or whether they work."},
     {"name": "get_date_time", "description": "Get the date, time and weekday now, here or in another place. Use it for "
                                              "anything about times or dates, such as the days until an event, and work "
                                              "out the answer from it.",
@@ -264,6 +268,8 @@ class Tools:
         self.poster = poster or outbox.Outbox(discord_webhook.Discord())
         self.reader = reader or discord_reader.Reader()
         self.ears = moving_ears or ears.Ears()
+        self.service = None  # the AI service, if there is one
+        self.look_for_alexa = lambda: None  # returns what checks Alexa, if she is set up by now
         self.timers = {}  # threading.Timer -> (what it is, end time, what to say then)
         self.lock = threading.Lock()
 
@@ -284,6 +290,14 @@ class Tools:
 
     def post_item(self, kind, text):
         return self.poster.post(kind, text)
+
+    def discord_setup(self) -> str:
+        """What Discord is set up for, in words. Looked up each time, as it can be added later."""
+        try:
+            self.poster.service.check()
+        except OSError:
+            return ""  # reading needs the webhook too
+        return "Discord" if self.reader.token_file.exists() else "Discord for posting only"
 
     def read_items(self, count=NORMAL_READ, kind=None, sender=None):
         count = min(whole_number(count, "count", 1, 10**6), MAX_READ)
@@ -419,7 +433,17 @@ class Tools:
         return facts[about]
 
     def get_setup(self, about="all"):
+        setup_facts.setup.discord = self.discord_setup()
+        self.look_for_alexa()  # which updates setup.alexa
         return setup_facts.setup.describe(about)
+
+    def run_self_test(self):
+        import self_test  # here, because it needs assistant.py, which needs this file
+        self.light.waiting()
+        try:
+            return self_test.run(self)
+        finally:
+            self.light.working()
 
     def get_date_time(self, wanted="other", zone=""):
         """wanted is for commands.py. Models aren't told of it: they chose the time here when asked about elsewhere."""

@@ -17,6 +17,7 @@ from openai_style import OpenAIStyle, read_settings
 
 def ask(tools, service) -> Assistant:
     setup.service, setup.models = service.name, service.describe()
+    tools.service = service  # for the self-test
     return Assistant(tools, service)
 
 

@@ -189,6 +189,14 @@ COMMANDS = [
         "(what|which) (models|model|software|setup|settings) ({using}|do you use)",
     ]),
 
+    # Whether its services can be reached
+    ("run_self_test", {}, [
+        "(run|do|start|perform) [a|the|your] [quick|full] (self test|selftest|self check|system test|system check|diagnostic|diagnostics)",
+        "[a] (self test|selftest|self check)",
+        "(test|check) (yourself|your (connections|connection|integrations|services))",
+        "are [all] your (connections|integrations|services) working",
+    ]),
+
     # The weather
     ("get_weather", {"when": "now"}, [
         "[(what|how) is] [the] weather [like] [{day}] [{where}|for {place}] [{day}]",

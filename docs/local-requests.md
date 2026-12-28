@@ -160,6 +160,17 @@ This needs [two servos](hardware-tools.md#moving-ears), and a Pi with 1 GB of me
 | How are you set up? | `how are you [currently] (set up / setup / configured)` |
 | What models are you using? | `(what / which) (models / model / software / setup / settings) ({using} / do you use)` |
 
+## Self-test
+
+This [contacts each service](self-test.md), but posts nothing and asks nothing.
+
+| For example | Every way |
+|---|---|
+| Run a self test | `(run / do / start / perform) [a / the / your] [quick / full] (self test / selftest / self check / system test / system check / diagnostic / diagnostics)` |
+| A self test | `[a] (self test / selftest / self check)` |
+| Test yourself | `(test / check) (yourself / your (connections / connection / integrations / services))` |
+| Are your connections working | `are [all] your (connections / integrations / services) working` |
+
 ## Weather and home
 
 | For example | Every way |

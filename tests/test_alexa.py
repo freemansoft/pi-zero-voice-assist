@@ -570,7 +570,7 @@ class StagesTest(AlexaTest):
         self.assertEqual(alexa.main(["--check"]), status, self.out.getvalue())
         self.said(status, stage, *words)
 
-    def set_up(self, status, stage, *words, typed=(CLIENT + " ", " SekretProduct")):
+    def set_up(self, status, stage, *words, typed=(" SekretProduct", CLIENT + " ")):
         self.out.truncate(0)
         with mock.patch("builtins.input", side_effect=typed):
             self.assertEqual(alexa.main(["--setup"]), status, self.out.getvalue())
@@ -600,7 +600,7 @@ class StagesTest(AlexaTest):
         self.assertEqual(self.saved(), saved)  # and the serial
 
     def test_typed_wrongly(self):
-        self.set_up(0, 4, "client secret", "A client ID looks like", typed=("a" * 64, "nonsense", CLIENT, "SekretProduct"))
+        self.set_up(0, 4, "client secret", "A client ID looks like", "That is not the Product ID", typed=("a" * 64, CLIENT, "SekretProduct", "amzn1.application.0a1b", CLIENT))
         self.assertNotIn("a" * 64, self.out.getvalue())
 
     def test_stage_1(self):
@@ -700,7 +700,7 @@ class StagesTest(AlexaTest):
         self.assertNotIn("Product ID", self.out.getvalue())
 
     def test_stopped_in_stage_4(self):
-        with mock.patch("builtins.input", side_effect=[CLIENT, "SekretProduct"]), \
+        with mock.patch("builtins.input", side_effect=["SekretProduct", CLIENT]), \
                 mock.patch.object(alexa.Alexa, "ask", side_effect=KeyboardInterrupt):
             self.assertEqual(alexa.main(["--setup"]), 4)
         self.assertIn("Stopped. The new login works, and was kept.", self.out.getvalue())
@@ -708,7 +708,7 @@ class StagesTest(AlexaTest):
 
     def test_stopped_earlier(self):
         self.save()
-        with mock.patch("builtins.input", side_effect=[CLIENT, "SekretProduct"]), \
+        with mock.patch("builtins.input", side_effect=["SekretProduct", CLIENT]), \
                 mock.patch.object(alexa.Alexa, "connect", side_effect=KeyboardInterrupt):
             self.assertEqual(alexa.main(["--setup"]), 1)
         self.assertEqual(self.saved(), SAVED)

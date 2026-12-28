@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """What the assistant can say about its own setup and speed.
 
-voice_loop.py fills in the values as it starts and as it answers.
+voice_loop.py fills in the values as it starts and as it answers. tools.py fills in Discord.
 """
 from dataclasses import dataclass, field
 
@@ -32,6 +32,7 @@ class Setup:
     service: str = "Google"  # what is asked when the Pi can't answer, or "" for nothing
     models: str = ""  # its models, in words
     alexa: bool = False  # whether requests can be sent to Alexa too
+    discord: str = ""  # what it is set up for, in words, or "" for nothing
     current: Request = field(default_factory=Request)
     last: Request | None = None  # the last one that was answered aloud
 
@@ -83,12 +84,17 @@ class Setup:
                 f"{window}. Waiting for the text took {r.whisper:.1f}, "
                 f"finding the answer {r.reply:.1f}, and starting to speak {r.speech:.1f}.")
 
+    def connections(self) -> str:
+        """What is set up besides the AI service. It doesn't check that each one answers."""
+        others = [self.discord, "Alexa" if self.alexa else "", "Wikipedia"]
+        return f"I'm also set up with {', '.join(filter(None, others))}, and Open Meteo for the weather."
+
     def everything(self) -> str:
         """A summary, because all the details would take half a minute to say."""
         engine = "Piper" if speech.piper else "R H Voice" if speech.rhvoice else "Flite"
         hearing = f"hear you with {self.engine}'s {self.whisper} model, " if self.whisper else ""
         helper = f"ask {self.service} when I need help" if self.service else "work without an A I service"
-        return (f"I {hearing}speak with {engine}, and {helper}. "
+        return (f"I {hearing}speak with {engine}, and {helper}. {self.connections()} "
                 f"For more, ask about my {self.engine} model, voice, AI model, wake word or timing.")
 
 

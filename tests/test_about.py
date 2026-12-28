@@ -9,9 +9,13 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import about  # noqa: E402
+import discord_reader  # noqa: E402
+import discord_webhook  # noqa: E402
 import gemini  # noqa: E402
 import openai_style  # noqa: E402
+import outbox  # noqa: E402
 import speech  # noqa: E402
+import tools  # noqa: E402
 import voice_loop  # noqa: E402
 from assistant import speakable  # noqa: E402
 
@@ -76,6 +80,25 @@ class AboutTest(unittest.TestCase):
             self.assertNotIn("Alexa", self.setup.describe("ai_model"))
             self.setup.alexa = True
             self.assertTrue(self.setup.describe("ai_model").endswith("I only ask Alexa if you tell me to."))
+
+    def test_connections(self):
+        self.assertIn("I'm also set up with Wikipedia, and Open Meteo for the weather.", self.setup.describe("all"))
+        self.setup.discord, self.setup.alexa = "Discord", True
+        self.assertIn("set up with Discord, Alexa, Wikipedia, and Open Meteo", self.setup.describe("all"))
+
+    def test_discord_is_looked_up_each_time(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(about, "setup", self.setup):
+            webhook, token = Path(folder) / "discord", Path(folder) / "discord-bot"
+            discord = discord_webhook.Discord(webhook)
+            tool = tools.Tools(mock.Mock(), mock.Mock(), mock.Mock(), poster=outbox.Outbox(discord, Path(folder) / "waiting"),
+                               reader=discord_reader.Reader(token, discord))
+            token.write_text("secret")
+            self.assertNotIn("Discord", tool.get_setup())  # a bot alone can't do anything
+            webhook.write_text("https://discord.com/api/webhooks/1/secret")
+            self.assertIn("set up with Discord, Wikipedia", tool.get_setup())
+            self.assertNotIn("secret", tool.get_setup())
+            token.unlink()
+            self.assertIn("set up with Discord for posting only, Wikipedia", tool.get_setup())
 
     def test_another_service(self):
         service = openai_style.OpenAIStyle("https://api.openai.com/v1", "openai/gpt-9:mini")

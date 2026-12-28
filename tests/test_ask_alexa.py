@@ -29,6 +29,7 @@ FOR_ALEXA = {
     "Hey Jarvis, ask Alexa to stop the music": "stop the music", "Okay, ask Alexa to please dim the lamp": "dim the lamp",
     # As Whisper may write it.
     "Ask a lecture what time it is.": "what time is it?", "Ask a like, so what time it is.": "what time is it?",  # heard on a Pi
+    "an Alexa to tell a joke": "tell a joke", "Hey Jarvis, an Alexa to turn off the light.": "turn off the light.",
     "Do ask Alexa what time it is.": "what time is it?",  # a Pi heard "do ask Discord"
     "Ask a lexa to turn it off": "turn it off", "Asked Alexa to turn it off": "turn it off",
     "Ask Elexa too turn it off": "turn it off", "Ask, Alexa, to turn it off": "turn it off", "Ilexa, turn it off": "turn it off",
@@ -50,7 +51,8 @@ FOR_ALEXA = {
     "Ask Alexa two plus two": "two plus two",
     "Ask Alexa.": "", "Can you ask Alexa?": "", "Alexa?": "",
 }
-NOT_FOR_ALEXA = ["Tell a lecture hall to be quiet.", "What is a lecture?", "Ask the lecturer to call.", "Ask a lecturer to call.",
+NOT_FOR_ALEXA = ["An Alexa is a speaker.", "Do I need an Alexa to turn on the light?", "An Alexa to-do list.", "What can an Alexa do?",
+                 "Tell a lecture hall to be quiet.", "What is a lecture?", "Ask the lecturer to call.", "Ask a lecturer to call.",
                  "Who made Alexa?", "Alexa is made by whom?", "Alexa's birthday is in June.", "Ask Alexa's mother.", "What is Alexa?",
                  "Tell me about Alexa.", "Alexa and Siri had a chat.", "Ask Alexander to call.", "How do I ask Alexa to stop?",
                  "Add ask Alexa to my list.", "Turn the light on.", "Ask Wikipedia about Alexa.", "Tell a lie.", "Tell Discord I asked Alexa.", "",
@@ -271,11 +273,31 @@ class WithoutAlexaTest(AlexaTestCase):
             with mock.patch.dict(sys.modules, modules), mock.patch.object(ask_alexa, "SETTINGS", Path(__file__)), \
                     redirect_stderr(io.StringIO()) as errors:
                 destination = ask_alexa.with_alexa(self.service, self.light)
-            self.assertEqual(errors.getvalue().count("\n"), logged)
-            self.assertNotIn("secret", errors.getvalue())
-            self.assertFalse(ask_alexa.setup.alexa)
-            self.assertEqual(self.ask("Ask Alexa to turn it off.", destination), "Alexa isn't available right now.")
+                self.assertEqual(errors.getvalue().count("\n"), logged)
+                self.assertNotIn("secret", errors.getvalue())
+                self.assertFalse(ask_alexa.setup.alexa)
+                self.assertEqual(self.ask("Ask Alexa to turn it off.", destination), "Alexa isn't available right now.")
             self.service.assert_not_called()
+
+    def test_set_up_since_the_start(self):
+        """Then nobody has to restart the service."""
+        for name, destination in destinations(self).items():
+            with self.subTest(name), mock.patch.object(ask_alexa, "SETTINGS", Path("/nowhere/alexa.json")):
+                destination = self.make(destination)
+                self.assertEqual(self.ask("Ask Alexa to turn it off.", destination), ask_alexa.NOT_SET_UP)
+                with mock.patch.object(ask_alexa, "SETTINGS", Path(__file__)):
+                    self.ask("Why is the sky blue?", destination)
+                    self.assertFalse(ask_alexa.setup.alexa)  # so other requests don't wait for her
+                    self.assertEqual(self.ask("Ask Alexa to turn it off.", destination), self.reply)
+                    self.assertEqual(self.sent(), ["turn it off."])
+                    self.assertTrue(ask_alexa.setup.alexa)
+                    self.assertTrue(hasattr(destination, "take_answer"))
+                    self.assertEqual(self.ask("What did you hear?", destination), "I heard: Ask Alexa to turn it off. I sent it to Alexa.")
+                    self.assertIs(destination.to_check(), self.alexa.reach)
+        self.small = True
+        destination = self.make(self.service)
+        with mock.patch.object(ask_alexa, "load_alexa", side_effect=AssertionError("looked")):
+            self.assertIsNone(destination.to_check())
 
     def test_too_little_memory(self):
         """Then nothing of hers is loaded, even if she was set up."""
@@ -345,6 +367,13 @@ class AnswerTest(AlexaTestCase):
 
     LAMP = "Ask Alexa to turn on the lamp."
     FIRST = ("turn on the lamp.", False)
+
+    def test_the_answer_goes_to_alexa_if_she_was_just_set_up(self):
+        with mock.patch.object(ask_alexa, "SETTINGS", Path("/nowhere/alexa.json")):
+            destination = self.make(local.LocalFirst(self.tools, self.service))
+        self.replies = [self.which]
+        self.assertEqual(self.converse([self.LAMP, "The kitchen."], destination=destination), [self.which, "Okay."])
+        self.assertEqual(self.asked(), [self.FIRST, ("The kitchen.", True)])
 
     def test_the_answer_goes_to_alexa(self):
         for by_button in (False, True):

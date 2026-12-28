@@ -57,6 +57,11 @@ class Weather:
         self.home_file = home_file
         self.found = {}  # places looked up since the start
 
+    @staticmethod
+    def reach() -> None:
+        """Raises OSError or ValueError if the forecast can't be fetched now. It doesn't ask about the user's home."""
+        fetch("api.open-meteo.com", "/v1/forecast", latitude=0, longitude=0, current="temperature_2m")
+
     def find(self, name: str) -> dict:
         """Look up a place. Raises ValueError if there is none."""
         name = " ".join(str(name).split())[:80]

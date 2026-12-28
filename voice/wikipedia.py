@@ -84,6 +84,11 @@ def fetch(**query) -> dict:
         connection.close()
 
 
+def reach() -> None:
+    """Raises OSError or ValueError if Wikipedia can't be used now."""
+    fetch(action="query", format="json", meta="siteinfo")
+
+
 def key(name: str) -> str:
     """A name without case, accents, punctuation or "the", for comparing."""
     name = name.replace("+", " plus ").replace("#", " sharp ")

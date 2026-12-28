@@ -39,10 +39,11 @@ REPLY_TIMEOUT_S = 20
 NEXT_AFTER_S = 1.0
 
 
-def send_once(path: str, key: str, body: dict) -> tuple[int, str]:
+def send_once(path: str, key: str, body: dict | None) -> tuple[int, str]:
+    """A POST, or a GET if there is no body."""
     connection = Connection(HOST, timeout=REPLY_TIMEOUT_S)
     try:
-        connection.request("POST", path, json.dumps(body).encode(),
+        connection.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body).encode(),
                            {"Content-Type": "application/json", "x-goog-api-key": key})
         response = connection.getresponse()
         return response.status, response.read().decode(errors="replace")
@@ -121,6 +122,16 @@ class Gemini:
             "tools": [{"functionDeclarations": tools}],
             "generationConfig": {"maxOutputTokens": 1024},
         }))
+
+    def check(self) -> None:
+        """Get the list of models, without asking any of them. Raises SpokenError, or OSError if there is no connection."""
+        status, reply = send_once("/v1beta/models?pageSize=1000", self.key, None)
+        if status in (400, 401, 403):
+            raise SpokenError("Google didn't accept my key.")
+        if status != 200:
+            raise OSError(f"Google answered {status}")
+        if not {f"models/{model}" for model in MODELS} & {m.get("name") for m in json.loads(reply).get("models", [])}:
+            raise SpokenError("I can reach Google, but it doesn't list the models that I use.")
 
     @staticmethod
     def describe() -> str:

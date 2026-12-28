@@ -215,8 +215,8 @@ The [log](../README.md#now-that-it-is-a-service) has more details. It leaves out
 | The assistant says | Do this |
 |---|---|
 | "Alexa needs a Pi with more memory." | Use a Pi with 1 GB or more. The rest works without Alexa |
-| "Alexa isn't set up on this device." | [Set it up](#set-it-up), if [you can](#can-you-use-this). If you just did, restart the service |
-| "Alexa isn't available right now." | Do step 1 and then step 5 of [the set-up](#set-it-up), and restart the service |
+| "Alexa isn't set up on this device." | [Set it up](#set-it-up), if [you can](#can-you-use-this) |
+| "Alexa isn't available right now." | Do step 1 and then step 5 of [the set-up](#set-it-up). The log has the reason |
 | "Alexa is not set up properly. Please run its set-up again." | Do step 5 of [the set-up](#set-it-up) again |
 | "Alexa is not set up properly. A package is missing." | Do step 1 of [the set-up](#set-it-up) |
 | "Alexa's login has expired. Please run its set-up again." | Do step 5 of [the set-up](#set-it-up) again |
@@ -288,14 +288,14 @@ On a newer Pi, skip both.
    ```
 
 4. Find your two IDs in the [AVS console](https://developer.amazon.com/alexa/console/avs/home).
-   Open your product there:
+   Open your product there, and choose Product details:
 
    | You need | Where it is | Don't use |
    |---|---|---|
-   | **Product ID** | In the product's details. You chose it, such as `MyVoicePi` | The Amazon ID, or a display name that differs |
-   | **Client ID** | Security Profile, then the "Other devices and platforms" tab | The client ID beside the client secret |
+   | **Product ID** | The Information tab. You chose it, such as `MyVoicePi` | The Amazon ID, or a display name that differs |
+   | **Client ID** | The Security Profile tab, then "Other devices and platforms" | The client ID beside the client secret, or the Security Profile ID |
 
-   - **Copy the Product ID exactly,** including capitals.
+   - **Copy and paste the Product ID,** because its capitals matter.
    - **If that tab has no client ID,** type any name there, and choose Generate ID.
    - **You don't need the client secret.**
 
@@ -305,10 +305,10 @@ On a newer Pi, skip both.
    scripts/setup-alexa.sh zap@sparky
    ```
 
-   Type in the IDs. Then open the address that it shows, and enter the code. The set-up waits for
-   that. Then it asks Alexa a question, to check that everything works.
+   Paste in the Product ID, then the client ID. Then open the address that it shows, and enter the
+   code. The set-up waits for that. Then it asks Alexa a question, to check that everything works.
 
-6. Restart the service. The first set-up needs this:
+6. If step 3 copied a new version of the program, restart the service:
 
    ```bash
    ssh -t zap@sparky "sudo systemctl restart voice"

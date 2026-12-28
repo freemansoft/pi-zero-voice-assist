@@ -25,7 +25,7 @@ sends nothing:
 | Say | You hear |
 |---|---|
 | "What AI model are you using?" | The models it asks, in order |
-| "What is your setup?" | The speech model, the speaking program and the AI service |
+| "What is your setup?" | The speech model, the speaking program, the AI service, and what else is set up, such as Discord |
 | "What did you hear?" | Your last request, and whether the Pi or the service handled it |
 
 [This page has every wording](local-requests.md#its-setup).

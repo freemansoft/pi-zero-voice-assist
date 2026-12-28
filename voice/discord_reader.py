@@ -149,6 +149,16 @@ class Reader:
             raise Problem("Discord can't find that webhook or channel.")
         raise OSError(f"Discord answered {response.status}")
 
+    def reach(self) -> None:
+        """Check the webhook, and the bot if there is one, without posting or reading. Raises as latest() does."""
+        connection = Connection(HOST, timeout=TIMEOUT_S)
+        try:
+            channel = self.webhook_facts(connection)["channel_id"]
+            if self.token_file.exists():
+                self.get(connection, f"/channels/{channel}")
+        finally:
+            connection.close()
+
     def invite(self) -> str:
         """The address that adds the bot to the webhook's server. It holds no secrets."""
         connection = Connection(HOST, timeout=TIMEOUT_S)

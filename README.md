@@ -42,6 +42,7 @@ You can [control this light too](docs/local-requests.md#button-light). The assis
 [Gemini](docs/gemini.md) · [OpenAI-style services](docs/openai.md) ·
 [Destinations](docs/destinations.md) · [Alexa](docs/alexa.md) ·
 [Weather](docs/weather.md) · [Wikipedia](docs/wikipedia.md) · [Discord](docs/setup-discord.md) ·
+[Self-test](docs/self-test.md) ·
 [What you can say without an AI service](docs/local-requests.md) ·
 [3D-printed head with moving ears](case/README.md)
 
@@ -62,7 +63,8 @@ A tool is one thing that the Pi can do. You don't need exact words. The AI servi
 | `cancel_timers` | Cancels every running timer and timed reminder | None | "Cancel my timers" |
 | `list_timers` | Says which timers and timed reminders are running, and the time left | None | "How long is left on the timer?" |
 | `get_device_status` | Gets the processor temperature, free memory, free storage and uptime | `about`: temperature, memory, storage, uptime or all | "How hot are you?" |
-| `get_setup` | Says which speech model, voice, AI models and wake phrase it uses. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?" |
+| `get_setup` | Says which speech model, voice, AI models and wake phrase it uses, and what else is set up. Also says how long your last request took | `about`: speech_to_text, voice, ai_model, wake_phrase, timing or all | "What voice are you using?", "What is your setup?" |
+| `run_self_test` | [Checks each service](docs/self-test.md) that is set up, and says which it can reach | None | "Run a self-test" |
 | `get_weather` | Gets the weather now, or the forecast up to a week ahead | `when`: now, today, tomorrow, a weekday or week<br>`place`: a town, or none for your home | "Will it rain tomorrow?", "What's the weather in Paris?" |
 | `set_home` | Remembers where you live, for the weather | `place`: a town, with its state or country | "Set my home to Portland, Maine" |
 | `look_up_topic` | Reads the start of a [Wikipedia](docs/wikipedia.md) article | `topic`: a person, place or thing | "Ask Wikipedia about Ada Lovelace" |
@@ -89,7 +91,8 @@ service is busy. Ask "What can you do locally?" for a summary. These are example
 | Timers | "Set a pasta timer for ten minutes", "How much time is left?" | Nothing |
 | Time and date | "What time is it?", "What day is today?" | Nothing |
 | Device status | "How hot are you?", "What is your status?" | Nothing |
-| Its own setup | "What Whisper model are you using?", "How long did that take?" | Nothing |
+| Its own setup | "What is your setup?", "What Whisper model are you using?", "How long did that take?" | Nothing |
+| [Self-test](docs/self-test.md) | "Run a self-test" | A check of each service, with nothing you said |
 | What it heard | "What did you hear?", "Say that again" | Nothing |
 | [Changing your mind](#never-mind) | "Never mind", "Cancel that" | Nothing |
 | Weather and home | "Will it rain tomorrow?", "Ask the weather for tomorrow", "Set my home to Portland, Maine" | The place, to Open-Meteo |

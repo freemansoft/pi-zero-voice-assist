@@ -122,6 +122,9 @@ class OpenAIStyle:
 
     def post(self, body: dict) -> tuple[int, str, str]:
         """The status, the reply, and how long to wait if the service says so."""
+        return self.send("POST", "/chat/completions", json.dumps(body).encode())
+
+    def send(self, method: str, path: str, body: bytes | None = None) -> tuple[int, str, str]:
         kind = Connection if self.url.scheme == "https" else NearbyConnection
         connection = kind(self.url.hostname, self.url.port, timeout=HOME_TIMEOUT_S if self.at_home else CLOUD_TIMEOUT_S)
         headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {self.key}"} if self.key else {})}
@@ -130,11 +133,23 @@ class OpenAIStyle:
                 connection.connect()
             except OSError as error:
                 raise Unreachable(str(error)) from error
-            connection.request("POST", f"{self.url.path}/chat/completions", json.dumps(body).encode(), headers)
+            connection.request(method, f"{self.url.path}{path}", body, headers)
             response = connection.getresponse()
             return response.status, response.read().decode(errors="replace"), response.getheader("Retry-After") or ""
         finally:
             connection.close()
+
+    def check(self) -> None:
+        """Get the list of models, without asking any of them. Raises SpokenError, or OSError if there is no connection."""
+        status, reply, _ = self.send("GET", "/models")
+        if status == 404:
+            return  # it answered, but has no list
+        if status != 200:
+            print(f"{self.name} models error {status}", file=sys.stderr, flush=True)
+            raise SpokenError(self.explain(status, ""))
+        listed = {str(m.get("id")) for m in json.loads(reply)["data"]}
+        if not any({m, f"{m}:latest", f"models/{m}", m.rpartition(":")[0]} & listed for m in self.models):
+            raise SpokenError(f"I can reach {self.name}, but it doesn't list the models that I use.")
 
     def describe(self) -> str:
         """The models, for saying aloud, without their punctuation: "llama3.1:8b" and "openai/gpt-5"."""

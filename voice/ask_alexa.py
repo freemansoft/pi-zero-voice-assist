@@ -33,9 +33,10 @@ WAKING = PHRASES["alexa"].spelling
 NAME = rf"(?:{WAKING}|a\W?lexa)\b(?!['’]s\b)"  # "Alexa's birthday" is not said to Alexa
 POLITELY = (r"(?:(?:do(?=\W+ask\b)|please|okay|ok|so|now|well|just|hey|hi|oh|um|uh|er|hmm|yes|no|actually|and|then|go|let's|can you|could you|will you"
             r"|would you|i want you to|i'd like you to)\b\W*)*")
-# Whisper wrote "Ask a lecture what time it is" and "Ask a like, so what time it is" on a Pi. Neither
-# makes sense, so they are for her too.
-ASK = re.compile(rf"^\W*{POLITELY}(?:(?:ask(?:ed|s)?|ax|tell)\W+{NAME}|ask(?:ed|s)? a (?:lecture|like\W+so)\b)\W*(?P<rest>.*)$", re.IGNORECASE)
+# Whisper wrote "Ask a lecture what time it is", "Ask a like, so what time it is" and "an Alexa to tell
+# a joke" on a Pi. None makes sense, so they are for her too.
+ASK = re.compile(rf"^\W*{POLITELY}(?:(?:ask(?:ed|s)?|ax|tell)\W+{NAME}|ask(?:ed|s)? a (?:lecture|like\W+so)\b"
+                 rf"|an {NAME}(?=,? to (?!do\b)))\W*(?P<rest>.*)$", re.IGNORECASE)
 # After the name there is a pause, or the start of a command or question. "Alexa can hear me" is about her.
 COMMAND = (r"(?:(?:turn|switch|set|play|stop|pause|resume|skip|volume|tell|add|remind|open|start|cancel|give|make|dim|lock|unlock|call|show"
            r"|find|read|put|good (?:morning|night)|what|what['’]s|who|who['’]s|when|where|why|how)\b"
@@ -146,15 +147,48 @@ class InFront:
 
 
 class WithoutAlexa(InFront):
-    """Says why Alexa can't be asked, if the user tries to. The name alone may be meant for the Pi."""
+    """Says why Alexa can't be asked, if the user tries to. The name alone may be meant for the Pi.
+
+    She can be set up at any time, so this looks for her again when she is wanted. Once found is set, that takes over.
+    """
+
+    def __init__(self, other, handled_by: str, light=None):
+        super().__init__(other, handled_by)
+        self.light = light
+        self.found = None  # an AlexaFirst
 
     def __call__(self, text: str) -> str:
+        if self.found:
+            return self.found(text)
         if not ASK.match(without_names(text)):
             return self.pass_on(text)
         if dismissed(text):
             return self.dismiss()
+        if self.look_again():
+            return self.found(text)
         self.remember(text, self.handled_by)
         return self.answer
+
+
+    def look_again(self) -> bool:
+        """Whether Alexa can be asked now."""
+        if self.handled_by == TOO_SMALL:
+            return False
+        alexa, self.handled_by = load_alexa()
+        if alexa:
+            print("Alexa has been set up since the start", flush=True)
+            self.found = AlexaFirst(alexa, self.light, self.other)
+            self.take_answer = self.found.take_answer  # the loop only treats answers differently if there is one
+        return bool(alexa)
+
+    def to_check(self):
+        """What the self-test runs, or None if Alexa isn't set up here."""
+        if self.found or self.look_again():
+            return self.found.to_check()
+
+        def fail():
+            raise SpokenError(self.handled_by)
+        return fail if self.handled_by == NOT_AVAILABLE else None
 
 
 class AlexaFirst(InFront):
@@ -217,13 +251,16 @@ class AlexaFirst(InFront):
             return Spoken(again, again.audio)  # too late to answer it
         return again
 
+    def to_check(self):
+        return self.alexa.reach
+
     def expect_answer(self) -> None:
         if isinstance(self.answer, Spoken) and self.answer.expects_answer:
             self.wanted = "answer"
 
 
-def with_alexa(destination, light):
-    """The same destination, with what handles requests for Alexa in front of it."""
+def load_alexa() -> tuple:
+    """What can ask Alexa, or None, and what to say then."""
     alexa, problem = None, NOT_AVAILABLE
     try:
         if speech.small_system():
@@ -238,4 +275,10 @@ def with_alexa(destination, light):
         why = error if isinstance(error, ImportError) else type(error).__name__
         print(f"Alexa can't be used: {why}", file=sys.stderr, flush=True)
     setup.alexa = alexa is not None
-    return AlexaFirst(alexa, light, destination) if alexa else WithoutAlexa(destination, problem)
+    return alexa, problem
+
+
+def with_alexa(destination, light):
+    """The same destination, with what handles requests for Alexa in front of it."""
+    alexa, problem = load_alexa()
+    return AlexaFirst(alexa, light, destination) if alexa else WithoutAlexa(destination, problem, light)
