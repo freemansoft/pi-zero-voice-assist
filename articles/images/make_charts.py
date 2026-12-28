@@ -250,6 +250,57 @@ def first_sound():
     save("first-sound.png", bottom + 38, parts)
 
 
+ARROW = 'marker-end="url(#arrow)"'
+PALE_BLUE, PALE_ORANGE = "#e6f1fe", "#fdebe2"
+
+
+def arrow(*points):
+    """A line through the points, with a head at the end."""
+    path = " ".join(f"{x},{y}" for x, y in points)
+    return f'<polyline points="{path}" fill="none" stroke="{SOFT}" stroke-width="1.5" {ARROW}/>'
+
+
+def architecture():
+    parts = heading("Inside the assistant", "From your voice to the reply")
+    for x, width, name in [(30, 510, "On the Raspberry Pi"), (610, 160, "On the internet")]:
+        parts += [f'<rect x="{x}" y="86" width="{width}" height="376" rx="12" fill="#f6f6f6"/>', text(x + width / 2, 112, name, 16, anchor="middle", weight="bold")]
+    for x, y, width, title, note, home in [
+            (50, 132, 190, "Listen", "wake phrase or button", True), (330, 132, 190, "Speech-to-text", "Whisper", True),
+            (330, 256, 190, "Request routing", "who responds?", True), (330, 380, 190, "Tools", "timers, light, look-ups", True),
+            (50, 380, 190, "Text-to-speech", "and the speaker", True), (625, 256, 130, "LLM", "Gemini or Groq", False),
+            (625, 380, 130, "Services", "such as weather", False)]:
+        parts += box(x, y, width, 62, title, note, PALE_BLUE if home else PALE_ORANGE, BLUE if home else ORANGE)
+    parts += [arrow((244, 163), (326, 163)), text(284, 155, "recording", 13, anchor="middle"),
+              arrow((425, 198), (425, 252)), text(433, 230, "text", 13),
+              arrow((425, 322), (425, 376)), text(433, 354, "tool to use", 13),
+              arrow((326, 411), (244, 411)), text(286, 403, "result", 13, anchor="middle"),
+              arrow((326, 287), (145, 287), (145, 376)), text(236, 279, "the LLM's answer", 13, anchor="middle"),
+              arrow((524, 274), (621, 274)), text(574, 266, "text", 13, anchor="middle"),
+              arrow((621, 302), (524, 302)), text(574, 320, "answer or tool", 13, anchor="middle"),
+              arrow((524, 398), (621, 398)), text(574, 390, "request", 13, anchor="middle"),
+              arrow((621, 426), (524, 426)), text(574, 444, "result", 13, anchor="middle")]
+    save("architecture.png", 482, parts)
+
+
+def routes():
+    rows = [("Set a timer for ten minutes", [("Pi knows it", 1), ("Timer tool", 1), ("Pi speaks", 1)]),
+            ("Ask Wikipedia about Ada Lovelace", [("Pi knows it", 1), ("Look-up tool", 1), ("Wikipedia", 0), ("Pi speaks", 1)]),
+            ("Give me three flashes", [("Pi doesn't know it", 1), ("LLM picks a tool", 0), ("Light tool", 1), ("Pi speaks", 1)]),
+            ("How many states are there in the US?", [("Pi doesn't know it", 1), ("LLM answers", 0), ("Pi speaks", 1)])]
+    parts = heading("Four requests, and who handles them", "After speech-to-text")
+    parts += legend([(BLUE, "On the Pi"), (ORANGE, "On the internet")], 92)
+    for index, (words, steps) in enumerate(rows):
+        y = 134 + 92 * index
+        parts.append(text(30, y, f"\u201c{words}\u201d", 15))
+        for step, (name, home) in enumerate(steps):
+            x = 30 + 190 * step
+            parts += box(x, y + 12, 158, 42, name, "", PALE_BLUE if home else PALE_ORANGE, BLUE if home else ORANGE)
+            if step:
+                parts.append(arrow((x - 29, y + 33), (x - 4, y + 33)))
+    save("routes.png", 134 + 92 * len(rows) - 18, parts)
+
+
 if __name__ == "__main__":
-    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses, first_morning, early_start, first_sound):
+    for draw in (memory_budget, speech_to_text, real_voice, voice_memory, sound_and_pwm, servo_pulses, first_morning, early_start, first_sound,
+                 architecture, routes):
         draw()
