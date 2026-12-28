@@ -115,7 +115,8 @@ def label(words: str) -> str:
 
 
 def item(words: str) -> str:
-    if re.fullmatch(r"(?:of |do |about )?(?:an? )?(?:it|this|that|item|items|something|note|message|list|to|down)", words, re.IGNORECASE):
+    if re.fullmatch(r"(?:of |do |about )?(?:an? )?(?:it|this|that|item|items|something|note|message|(?:to do|todo)(?: list)?|list|to|down)"
+                    r"|(?:that )?say(?:s|ing)|(?:list )?(?:(?:to|on|in) )?discord", words, re.IGNORECASE):
         raise ValueError(f"{words} does not say what")
     if setup.alexa and ALSO_ALEXA.search(words):
         raise ValueError(f"{words} is partly for Alexa")

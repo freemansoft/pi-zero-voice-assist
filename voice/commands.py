@@ -42,6 +42,10 @@ WORDS = {
     "day": "[for] {when}",
     "remind": "(remind me|(set|create|make|add) [a] reminder)",
     "todos": "(todo|todos|to do|to dos|~todo's|~todas|~(to|two|2) (do|dos|do's|doss|dose|does|doors))",
+    # A new one, and the words before and after it. Both models often mishear these: "Post it to do that says".
+    "new_todo": "(add|create|make|post|write|save|~add it|~added|~had|~post it|~posted|~poster|~pose|~posed|~posed it) "
+                "[a|another|~the] [new] (to do|todo|~(to|two|2|tooth) (do|due)) [item]",
+    "saying": "(that says|to|for|called|saying|~it says|~this as)",
     "list": "((my|the|our) [to do|todo|shopping|grocery] (list|lists)|[my|the|our] {todos})",
     "read": "(read|read out|read back|read me|say|tell me|show me|list|what (is|are|was|were)|{ask_discord})",
     "ask": "(ask|~that is)",  # Whisper wrote "Ask the weather for Denver" as "That's the weather for Denver" on a Pi
@@ -242,18 +246,21 @@ COMMANDS = [
 
     # Discord
     ("post_item", {"kind": "todo"}, [
-        "(add|~and|put) {text} (to|on|in) {list}",
-        "(add|create|make) [a|another] [new] (to do|todo) [item] [to|for|called|saying] {text}",
+        "(add|~and|~at|~ad|put) {text} (to|on|in) {list}",
+        "{new_todo} [{saying}] {text} (to|on|in) discord",
+        "{new_todo} [(to|on|in) discord] [{saying}] {text}",
     ]),
     ("post_item", {"kind": "note"}, [
-        "(take|make|add|save|write|post) (a|another) [new] note [that|to|saying|of] {text}",
+        "(take|make|add|save|write|post) (a|another) [new] note [that says|that|to|saying|of] {text}",
         "take note [that|to|of] {text}",
         "note (that|to self) [that|to] {text}",
     ]),
     ("post_item", {"kind": "message"}, [
         "(post|send) [the message] {text} (to|on|in) discord",
-        "(post|send) [a message] (to|on|in) discord [that|saying] {text}",
+        "(post|send) [a message] (to|on|in) discord [that says|that|saying] {text}",
         "tell discord [that] {text}",
+        "~(sell|fell) discord [that] {text}",
+        "~(post|posted|us) (to|a|the) (discord|discard) (that says|that|saying) {text}",
     ]),
     # Reading them back. One is read for "my last note", and a few for "my notes".
     *[("read_items", {**kind, **count}, phrases) for kind, one, many in (

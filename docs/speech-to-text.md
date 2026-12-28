@@ -227,7 +227,30 @@ The older way waited 0.7 s, and couldn't stop. These are the times from the last
 | 0.6 s | 5.7 s | 5.4 s | 4.1 s | 3.8 s |
 | 1.0 s | 8.7 s | 5.4 s | 5.3 s | 3.8 s |
 
-The [log](../README.md#now-that-it-is-a-service) shows how well it works:
+### Leaving out long pauses
+
+A longer recording takes longer to turn into text, even if part of it is silence. So the assistant keeps
+0.24 s on each side of a pause, and leaves out the rest. It does this before Whisper or Parakeet gets the recording.
+
+- **You can still pause.** This doesn't change when a request ends.
+- **It only leaves out quiet.** A pause is where nothing is as loud as speech.
+- **Holding the button** keeps every pause.
+
+We tested this on 28 December 2026, with 40 requests in 8 computer voices. Each had one or two pauses, of 0.8 to 1.6 s.
+On average, the recordings became 3.7 s long instead of 4.9 s:
+
+| | Parakeet, Pi 400, before | Now | Whisper `base`, Pi 3, before | Now |
+|---|---|---|---|---|
+| Fully right, of 40 | 31 | 32 | 22 | 23 |
+| Usual time | 2.7 s | 2.0 s | 4.7 s | 4.4 s |
+| Longest time | 3.6 s | 2.7 s | 7.4 s | 5.7 s |
+
+We also tried making the text of each part by itself. That was quicker, but made more mistakes. In a similar test,
+Parakeet got 21 of 40 right that way, and 29 with the whole recording.
+
+### What the log shows
+
+The [log](../README.md#now-that-it-is-a-service) shows how well this works:
 
 | Log | Means |
 |---|---|
@@ -237,6 +260,7 @@ The [log](../README.md#now-that-it-is-a-service) shows how well it works:
 | "Early start: not used" | You said more, but it couldn't stop, so it started again after the wait |
 | "Whisper got stuck, so trying again" | It [repeated itself](#when-whisper-gets-stuck) |
 | "Carried on after a pause of 0.8 s" | How long you paused during a request |
+| "Left out 0.3 s of pauses" | How much shorter the recording became |
 
 If it often says "not used", raise `EARLY` for Parakeet, or `EARLY_IF_KEPT` for the others.
 
@@ -288,6 +312,7 @@ Deploy and restart after a change. Times are in seconds.
 | `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if it cuts you off |
 | `EARLY` | 0.4 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
 | `EARLY_IF_KEPT` | 0.72 | `voice/listening.py` | The same, for Whisper on a 512 MB board, or for Moonshine |
+| `KEEP` | 0.24 | `voice/listening.py` | How much of a pause to keep on each side. Above 1 keeps every pause |
 | `WAIT_FOR_SPEECH` | 4 | `voice/listening.py` | How long it waits for you to start |
 | `MAX_ANSWERS` | 2 | `voice/voice_loop.py` | How many times in a row it listens after its own questions |
 | `MAX_RECORD` | 10 | `voice/listening.py` | The longest request. Whisper's largest window has to be longer |

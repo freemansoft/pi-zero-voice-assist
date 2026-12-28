@@ -219,12 +219,13 @@ This [contacts each service](self-test.md), but posts nothing and asks nothing.
 | For example | Every way |
 |---|---|
 | Add call Sam to my list | `(add / put) <text> (to / on / in) {list}` |
-| Add a to do to call Sam | `(add / create / make) [a / another] [new] (to do / todo) [item] [to / for / called / saying] <text>` |
-| Take a note call Sam | `(take / make / add / save / write / post) (a / another) [new] note [that / to / saying / of] <text>` |
+| Add a to do call Sam to Discord | `{new_todo} [{saying}] <text> (to / on / in) discord` |
+| Add a to do call Sam | `{new_todo} [(to / on / in) discord] [{saying}] <text>` |
+| Take a note call Sam | `(take / make / add / save / write / post) (a / another) [new] note [that says / that / to / saying / of] <text>` |
 | Take note call Sam | `take note [that / to / of] <text>` |
 | Note that call Sam | `note (that / to self) [that / to] <text>` |
 | Post call Sam to Discord | `(post / send) [the message] <text> (to / on / in) discord` |
-| Post to Discord call Sam | `(post / send) [a message] (to / on / in) discord [that / saying] <text>` |
+| Post to Discord call Sam | `(post / send) [a message] (to / on / in) discord [that says / that / saying] <text>` |
 | Tell Discord call Sam | `tell discord [that] <text>` |
 
 ## Read from Discord
@@ -342,6 +343,8 @@ This [contacts each service](self-test.md), but posts nothing and asks nothing.
 | `{day}` | `[for] <when>` |
 | `{remind}` | `(remind me / (set / create / make / add) [a] reminder)` |
 | `{todos}` | `(todo / todos / to do / to dos)` |
+| `{new_todo}` | `(add / create / make / post / write / save) [a / another] [new] (to do / todo) [item]` |
+| `{saying}` | `(that says / to / for / called / saying)` |
 | `{list}` | `((my / the / our) [to do / todo / shopping / grocery] (list / lists) / [my / the / our] {todos})` |
 | `{read}` | `(read / read out / read back / read me / say / tell me / show me / list / what (is / are / was / were) / {ask_discord})` |
 | `{ask_discord}` | `ask discord (for / to read / to read me / what (is / are / was / were))` |

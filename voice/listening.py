@@ -36,6 +36,7 @@ WAIT_FOR_SPEECH = blocks(4)
 # because it starts EARLY and is still busy then.
 END_SILENCE = blocks(2.0)
 MARGIN = blocks(0.32)  # kept either side of the speech
+KEEP = blocks(0.24)  # and either side of a pause in it: the rest of a longer pause is left out
 # Transcribing starts after this much quiet, in case that was the end. At least MARGIN, so that it
 # gets the same audio as in the end. More than END_SILENCE turns it off.
 EARLY = blocks(0.4)
@@ -181,6 +182,7 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
     # Positions of the first and last loud blocks.
     first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
     loud = len(spoken)
+    heard = list(spoken)  # the positions of all the loud blocks
     since = []  # the levels after the last loud block
     guessed = False  # whether early() has taken what was said up to this pause
     loudest = []  # the three loudest so far, so that a knock is not taken for the voice
@@ -198,6 +200,7 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
             if loud >= 2 and len(since) > MARGIN:  # these help to choose EARLY and END_SILENCE
                 print(f"Carried on after a pause of {(len(since) - 1) * BLOCK_S:.1f} s", flush=True)
             last = position
+            heard.append(position)
             since.clear()
             if guessed:
                 early.drop()
@@ -217,9 +220,27 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
                 if since:  # if this is close to the level of speech, a quiet voice was cut off
                     print(f"Stopped after {len(since) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
                           f"Speech is above {threshold:.0f} dB", flush=True)
-                return b"".join(recording[start:last + 1 + MARGIN][:MAX_RECORD])
+                end = min(last + 1 + MARGIN, start + MAX_RECORD, len(recording))
+                request = shorten_pauses(recording, start, end, heard)
+                if len(request) < end - start:
+                    print(f"Left out {(end - start - len(request)) * BLOCK_S:.1f} s of pauses", flush=True)
+                return b"".join(request)
             if early and not guessed and position - last >= early.after:
-                guessed = early.begin(b"".join(recording[start:last + 1 + MARGIN])) is not False
+                guessed = early.begin(b"".join(shorten_pauses(recording, start, last + 1 + MARGIN, heard))) is not False
+
+
+def shorten_pauses(recording, start, end, heard) -> list:
+    """The blocks from start to end, without the middle of any long pause.
+
+    Text takes longer to make from a longer recording, and a long pause can lead to mistakes.
+    heard has the positions of the loud blocks, in order.
+    """
+    request, at = [], start
+    for before, after in zip(heard, heard[1:]):
+        if before >= start and after - before - 1 > 2 * KEEP:
+            request += recording[at:before + 1 + KEEP]
+            at = after - KEEP
+    return request + recording[at:end]
 
 
 def start_of_request(first, after, recording, level, threshold) -> int:

@@ -76,7 +76,7 @@ Each post is one line: a tag, a colon, a space, and the item. There are only thr
 
 | Tag | Used for | Say, for example | Posted |
 |---|---|---|---|
-| `todo:` | Something for a list | "Add milk to my list", "Add milk to my todos", "Add a to-do: call Sam" | `todo: Milk` |
+| `todo:` | Something for a list | "Add milk to my list", "Add milk to my todos", "Post a to-do that says call Sam" | `todo: Milk` |
 | `note:` | Something to remember | "Take a note, the plumber comes Tuesday", "Note to self, buy stamps" | `note: The plumber comes Tuesday` |
 | `message:` | Anything else to post | "Tell Discord I'm home", "Post dinner is ready to Discord" | `message: Dinner is ready` |
 
@@ -84,8 +84,8 @@ These wordings skip the AI service, with your own words in place of the dots:
 
 | Tag | Wordings |
 |---|---|
-| `todo:` | "Add … to my list", "… to my todos" or "… to my shopping list". "… to the grocery list". "Put … on my list". "Remind me to …", without a time. "Add a to-do: …" or "Create a to-do to …" |
-| `note:` | "Take a note, …" or "Take note, …". "Make a note to …" or "Add a note that …". "Note that …" or "Note to self, …" |
+| `todo:` | "Add … to my list", "… to my todos" or "… to my shopping list". "… to the grocery list". "Put … on my list". "Remind me to …", without a time. "Add a to-do: …" or "Create a to-do to …". "Post a to-do that says …" |
+| `note:` | "Take a note, …" or "Take note, …". "Make a note to …" or "Add a note that …". "Post a note that says …". "Note that …" or "Note to self, …" |
 | `message:` | "Tell Discord …", "Post … to Discord" or "Send … to Discord". "Send a message to Discord saying …" |
 
 With any other wording, the AI service chooses the tag and may tidy the text.

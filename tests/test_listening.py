@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import listening  # noqa: E402
-from listening import EARLY, END_SILENCE, MARGIN, MAX_RECORD, PHRASE, WAIT_FOR_SPEECH, blocks  # noqa: E402
+from listening import EARLY, END_SILENCE, KEEP, MARGIN, MAX_RECORD, PHRASE, WAIT_FOR_SPEECH, blocks  # noqa: E402
 
 QUIET, VOICE = -80, -45
 
@@ -85,6 +85,21 @@ class RecordUntilQuietTest(unittest.TestCase):
                 with self.subTest(said=said, quiet=quiet):
                     self.assertEqual(self.record([QUIET] * 15 + [VOICE] * said + [QUIET] * quiet + [VOICE] * 6).count(VOICE), heard)
 
+    def test_the_middle_of_a_long_pause_is_left_out(self):
+        """The quiet blocks here are numbered, to see which are kept."""
+        for pause in (0, 2 * KEEP, 2 * KEEP + 1, END_SILENCE - 1):
+            quiet = [-100 - i for i in range(pause)]
+            with self.subTest(pause=pause):
+                kept = quiet if pause <= 2 * KEEP else quiet[:KEEP] + quiet[-KEEP:]
+                self.assertEqual(self.record([QUIET] * 15 + [VOICE] * 6 + quiet + [VOICE] * 6),
+                                 [QUIET] * MARGIN + [VOICE] * 6 + kept + [VOICE] * 6 + [QUIET] * MARGIN)
+
+    def test_several_long_pauses(self):
+        for start in ([QUIET] * 15, []):  # without the wake phrase, and with it
+            heard = self.record(start + ([VOICE] * 6 + [QUIET] * 15) * 3 + [VOICE] * 6)
+            self.assertEqual(heard.count(VOICE), 24 if start else 34)
+            self.assertEqual(heard[-(MARGIN + 6 + 2 * KEEP + 6):], [VOICE] * 6 + [QUIET] * 2 * KEEP + [VOICE] * 6 + [QUIET] * MARGIN)
+
     def test_levels_are_logged(self):
         with mock.patch("listening.print") as shown:
             self.record([QUIET] * 15 + [VOICE] * 12 + [-70] * 5)
@@ -133,6 +148,11 @@ class RecordUntilQuietTest(unittest.TestCase):
         self.assertNotEqual(given[0][1], pcm)
         self.assertEqual(given[1][1], pcm)
 
+    def test_early_audio_leaves_out_pauses_too(self):
+        for levels in ([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 20 + [VOICE] * 6, [VOICE] * 6 + [QUIET] * 20 + [VOICE] * 6):
+            pcm, given = self.early(levels)
+            self.assertEqual(given[-1][1], pcm)
+
     def test_early_is_tried_until_it_is_not_busy(self):
         levels, tries = [QUIET] * 15 + [VOICE] * 6, []
         mic = FakeMic(levels)
@@ -175,7 +195,7 @@ class RecordUntilQuietTest(unittest.TestCase):
     def test_pauses_are_logged(self):
         with mock.patch("listening.print") as shown:
             self.record([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 10 + [VOICE] * 6 + [QUIET] * 2 + [VOICE])
-        self.assertEqual([c.args[0] for c in shown.call_args_list if "pause" in c.args[0]], ["Carried on after a pause of 0.8 s"])
+        self.assertEqual([c.args[0] for c in shown.call_args_list if "pause" in c.args[0]], ["Carried on after a pause of 0.8 s", "Left out 0.3 s of pauses"])
 
     def test_noisy_room_still_ends(self):
         noisy = [(b"", l) for l in [-56, -58] * 20 + [VOICE] * 10]
