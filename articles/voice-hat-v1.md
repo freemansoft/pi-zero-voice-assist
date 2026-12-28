@@ -19,7 +19,7 @@ All of it is plain hardware that Linux can reach. The sound driver is already in
 
 ## Turn on the sound
 
-I've done this on a Pi 3 and a Pi Zero 2 W, with the 64-bit Lite version of Raspberry Pi OS (trixie). First, check that the Pi can see the board. The HAT has a small ID chip that the Pi reads when it starts:
+I've done this on a Pi Zero 2 W, a Pi 3 and a Pi 400, with the 64-bit Lite version of Raspberry Pi OS (trixie). First, check that the Pi can see the board. The HAT has a small ID chip that the Pi reads when it starts:
 
 ```bash
 cat /proc/device-tree/hat/product

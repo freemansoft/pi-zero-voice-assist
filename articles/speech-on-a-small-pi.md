@@ -69,7 +69,7 @@ Later I got a Pi 400, which has 4 GB and a faster processor, so I tried bigger m
 
 Parakeet is a model from NVIDIA, and I used the version with 600 million parameters. 85 against 83 is too close to call, but Parakeet got there in a third of the time. The price is memory. With Piper running too, the whole system uses about 1.2 GB, so my program only picks Parakeet on a Pi with 2 GB or more. I've only tried it on my 4 GB Pi 400, not on a 2 GB board.
 
-I took my own advice and tried it with a real voice, though only for 7 requests so far. None of them came out garbled. It spelled two names wrong: "Joe Quinn" for Joaquin, and "Mycraft" for Mycroft.
+I took my own advice and tried it with a real voice, though only for 7 requests so far. None of them came out garbled. It spelled two names wrong: "Joe Quinn" for Joaquin, and "Mycraft" for Mycroft. Later it wrote "tomorrow" as "to morrow", so my program didn't notice the date in a reminder. Now the program fixes that one itself.
 
 The faster processor helped Whisper `base` too. It took 3.1 seconds on the Pi 3 and 1.3 on the Pi 400, and gave exactly the same text on both. **A faster board gets you the same answer sooner. A bigger model gets you a better one.**
 

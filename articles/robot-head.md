@@ -84,7 +84,7 @@ My first prompt was just before noon. By the next morning, the antennas were wig
 
 ## Make your own
 
-Everything is in the [case folder](https://github.com/freemansoft/pi-zero-voice-assist/tree/main/case) on GitHub, with the parts list and build steps:
+Everything is in the [AdaBot case folder](https://github.com/freemansoft/pi-zero-voice-assist/tree/main/case/adabot) on GitHub, with the parts list and build steps:
 
 - [The head](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/head.stl)
 - [The hub half](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/hub-half.stl), which you print four times. The instructions call it a "servo antenna mount adapter"

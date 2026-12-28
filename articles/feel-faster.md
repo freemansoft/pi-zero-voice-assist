@@ -38,6 +38,10 @@ The first version of this, at 0.7 seconds, saved 1.3 to 1.5 seconds on most shor
 
 Pauses cost less now, too. I played the Pi 3 a request with a 1 second pause in it, and the text was ready 3.8 seconds after the last word. It used to take 5.3. That's only one recording, though.
 
+The Pi also leaves the middle of a long pause out of the recording before Whisper gets it. I tested that on the Pi 3 with 40 requests that had pauses in them, spoken by computer voices. The slowest one went from 7.4 seconds to 5.7, and the usual time from 4.7 to 4.4.
+
+Small noises were another problem. After I answered "Yes" to a question, faint sounds in the room kept starting the 2 seconds again, and I waited about 15 seconds for a reply. Now a sound has to last about a quarter of a second to count as more talking. I ran test recordings with a short noise about every second through both versions. The old one stopped listening 5 to 7 seconds after the last word, and the new one after about 2.
+
 ## Give Whisper less to process
 
 Whisper doesn't look at how long your recording is. It always processes a fixed length of sound, called a window, and fills the unused part with silence. Normally that's 30 seconds. So "What time is it?" takes as long to convert as 30 seconds of talking.
