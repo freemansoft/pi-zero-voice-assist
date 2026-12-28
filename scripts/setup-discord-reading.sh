@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Let the assistant read the Discord channel: save a bot's token on the Pi, add the bot
 # to your server, and check it. docs/setup-discord.md shows how to make the bot.
-# Run scripts/deploy.sh and scripts/setup-discord.sh first. Safe to run again.
+# Run scripts/deploy-program.sh and scripts/setup-discord.sh first. Safe to run again.
 # Usage: scripts/setup-discord-reading.sh user@host
 set -euo pipefail
 case "$#:${1:-}" in

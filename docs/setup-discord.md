@@ -249,7 +249,7 @@ repository or in a chat.
 Run these on the Mac, from the project folder. The first copies the program to the Pi:
 
 ```bash
-scripts/deploy.sh zap@sparky
+scripts/deploy-program.sh zap@sparky
 ```
 
 This asks for the URL, and doesn't show it as you paste. Then it posts a test message:

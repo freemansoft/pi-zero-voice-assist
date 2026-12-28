@@ -199,7 +199,7 @@ The wording is in `voice/commands.py`. The top of the file explains the brackets
 2. Add an example to `LOCAL` in `tests/test_local.py`.
 3. Run `python3 scripts/list_requests.py` to update [the list of wordings](docs/local-requests.md).
 4. Run `python3 -m unittest discover tests`.
-5. Run `scripts/deploy.sh --restart zap@sparky`.
+5. Run `scripts/deploy-program.sh --restart zap@sparky`.
 
 Use [`--no-local`](docs/destinations.md#skip-the-pi) to send everything to the AI service instead.
 
@@ -279,9 +279,9 @@ flowchart TB
             container["debian:trixie container<br/>git, cmake, g++"]
         end
         build["build/pi<br/>whisper-server, whisper-cli,<br/>whisper-bench"]
-        deploy["scripts/deploy.sh"]
+        deploy["scripts/deploy-program.sh"]
         packages["scripts/install-downloads.sh"]
-        connect["setup-gemini.sh or<br/>setup-openai.sh,<br/>setup-discord.sh,<br/>setup-alexa.sh"]
+        connect["setup-gemini.sh or<br/>setup-openai.sh,<br/>setup-discord.sh,<br/>setup-discord-reading.sh,<br/>setup-alexa.sh"]
     end
     subgraph pi["The Pi"]
         setup["install-system.sh<br/>apt packages, sound card,<br/>servo pins with 1 GB"]
@@ -321,10 +321,21 @@ You need:
   to stay on the free tier. This is optional; see [local-only mode](#local-only-mode).
   An [OpenAI-style service](docs/openai.md) works in its place.
 
+Run the scripts in this order:
+
+| Step | Script | What it does | How often |
+|---|---|---|---|
+| 1 | `prepare-pi.sh` | Copies your SSH key, runs `install-system.sh` on the Pi, and reboots | Once for each Pi |
+| 2 | `install-downloads.sh` | Installs the speech models, the voice and the Python packages | Once for each Pi |
+| 3 | `build-whisper.sh` | Builds whisper.cpp on the Mac | Once, for all your Pis |
+| 4 | `deploy-program.sh` | Copies whisper.cpp and the program to the Pi | For each Pi, after every change |
+| 5 | `setup-….sh` | Connects a service, such as Gemini or Discord | Once for each service you want |
+| 6 | `install-service.sh` | Starts the assistant at boot | Once for each Pi, and to change its options |
+
 Run these on the Mac, from this folder. Use your Pi's user and
 name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 
-1. Prepare the Pi. This copies your SSH key and installs packages. It turns on the HAT
+1. Prepare the Pi. This copies your SSH key and installs system packages from apt. It turns on the HAT
    and reboots:
 
    ```bash
@@ -339,7 +350,8 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
    scripts/install-downloads.sh zap@sparky
    ```
 
-3. Build whisper.cpp for the Pi. Set `DOCKER_CONTEXT` if you have several Docker engines:
+3. Build whisper.cpp for the Pi. Skip this if you built it for another Pi. Set `DOCKER_CONTEXT` if you
+   have several Docker engines:
 
    ```bash
    scripts/build-whisper.sh
@@ -348,17 +360,34 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 4. Copy the program to the Pi. Repeat this after each change:
 
    ```bash
-   scripts/deploy.sh zap@sparky
+   scripts/deploy-program.sh zap@sparky
    ```
 
-5. Save the key of an AI service. This is optional. For Gemini:
+5. Connect the services you want. They are all optional. For Gemini:
 
    ```bash
    scripts/setup-gemini.sh zap@sparky
    ```
 
-   For an [OpenAI-style service](docs/openai.md), use `scripts/setup-openai.sh`. You can set up
-   both, and choose one when you [start it at boot](#start-at-boot).
+   Run the others in the same way:
+
+   | Script | Connects | You need |
+   |---|---|---|
+   | `scripts/setup-gemini.sh` | [Gemini](docs/gemini.md) | A key |
+   | `scripts/setup-openai.sh` | An [OpenAI-style service](docs/openai.md) | Its address and model names, and perhaps a key |
+   | `scripts/setup-discord.sh` | [Discord](docs/setup-discord.md), to post items | A webhook address |
+   | `scripts/setup-discord-reading.sh` | Discord, to read items aloud | A bot. Run `setup-discord.sh` first |
+   | `scripts/setup-alexa.sh` | [Alexa](docs/alexa.md) | An Alexa Voice Service product, and 1 GB of memory or more |
+
+   You can set up both AI services, and choose one in the next step.
+
+6. Start the assistant at boot. It asks which AI service to use:
+
+   ```bash
+   ssh -t zap@sparky "sudo bash voice/install-service.sh"
+   ```
+
+   [Start at boot](#start-at-boot) has its options. To try the assistant first, [run it by hand](#run).
 
 <details>
 <summary>Step 1 by hand</summary>
@@ -369,7 +398,7 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 ssh-copy-id zap@sparky
 ```
 
-Install the packages and turn on the HAT. Then turn off the default audio, and reboot. On a Pi with 1 GB
+Install the system packages and turn on the HAT. Then turn off the default audio, and reboot. On a Pi with 1 GB
 or more, this also sets up [two servo headers](docs/hardware-tools.md#servos-and-hardware-pwm):
 
 ```bash
@@ -426,7 +455,7 @@ It restarts itself after a crash. It gives up after 5 failed starts in 5 minutes
 **After you change the program,** copy it and restart the service. This clears any timers:
 
 ```bash
-scripts/deploy.sh --restart zap@sparky
+scripts/deploy-program.sh --restart zap@sparky
 ```
 
 **To restart it without copying:**
@@ -681,7 +710,7 @@ in `voice/tools.py`. For example, to roll dice:
    ```
 
 3. **Import what it uses.** Add `import random` at the top of the file.
-4. **Copy it to the Pi and restart** with `scripts/deploy.sh --restart zap@sparky`.
+4. **Copy it to the Pi and restart** with `scripts/deploy-program.sh --restart zap@sparky`.
 5. **Try it.** Say "Hey Jarvis", then "Roll two dice".
 
 To skip the AI service, [add ways of asking](#add-a-way-of-asking) too.

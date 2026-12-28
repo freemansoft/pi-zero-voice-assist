@@ -108,7 +108,7 @@ ssh -t zap@sparky "python3 voice/gemini.py --check"
 2. Copy the program to the Pi, if you haven't yet:
 
    ```bash
-   scripts/deploy.sh zap@sparky
+   scripts/deploy-program.sh zap@sparky
    ```
 
 3. Save the key. This also checks it, and replaces an old one:

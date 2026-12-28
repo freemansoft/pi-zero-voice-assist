@@ -26,7 +26,7 @@ To add one:
 2. For I2C or SPI, [turn it on](#what-to-turn-on-in-the-pis-settings) and reboot.
 3. Copy the example's parts into `voice/tools.py`. The comments say where each goes. Indent
    the method like the others in the `Tools` class.
-4. Run `scripts/deploy.sh --restart zap@sparky`.
+4. Run `scripts/deploy-program.sh --restart zap@sparky`.
 
 [Add a tool](../README.md#add-a-tool) explains how tools work.
 
@@ -217,7 +217,7 @@ in the middle. The code is in `voice/ears.py`. A [3D-printed head](../case/READM
 
 `scripts/check_ears.py` moves the servos without the rest of the program. Use it while you build a head.
 
-1. Copy it to the Pi with `scripts/deploy.sh`.
+1. Copy it to the Pi with `scripts/deploy-program.sh`.
 2. Before you fit the [servo antenna mount adapters](../case/README.md#files), hold both servos in the middle:
 
    ```bash

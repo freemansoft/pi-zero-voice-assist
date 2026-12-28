@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Let the assistant ask Alexa: type in your product's IDs, approve the Pi in a browser, and check
 # that Alexa answers. docs/alexa.md says where the IDs are, and what goes to Amazon.
-# It needs a Pi with 1 GB of memory or more. Run scripts/deploy.sh first. Safe to run again.
+# It needs a Pi with 1 GB of memory or more. Run scripts/deploy-program.sh first. Safe to run again.
 # Usage: scripts/setup-alexa.sh [--check] user@host
 # --check only tests what is set up already.
 # The exit status is 0 only if every check passed, 3 if the Pi is too small, and 4 if only the
@@ -27,7 +27,7 @@ ssh -t "$PI" "memory=0
     { read -r _ memory _ < \"\${MEMORY_FILE:-/proc/meminfo}\"; } 2> /dev/null
     if [ \"\${memory:-0}\" -le $((512 * 1024)) ]; then
         echo 'Alexa needs a Pi with 1 GB of memory or more. The rest of the assistant works without it.'; exit 3; fi
-    if [ ! -f voice/alexa.py ]; then echo 'Run scripts/deploy.sh $PI first.'; exit 1; fi
+    if [ ! -f voice/alexa.py ]; then echo 'Run scripts/deploy-program.sh $PI first.'; exit 1; fi
     if ! voice/venv/bin/python -c 'import h2.connection' 2> /dev/null; then
         echo 'The h2 package is missing. Run scripts/install-downloads.sh $PI first.'; exit 1; fi
     case \" \$(sox --help 2>&1) \" in *' mp3 '*) ;; *)

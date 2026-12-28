@@ -284,7 +284,7 @@ On a newer Pi, skip both.
 3. Copy the program to the Pi:
 
    ```bash
-   scripts/deploy.sh zap@sparky
+   scripts/deploy-program.sh zap@sparky
    ```
 
 4. Find your two IDs in the [AVS console](https://developer.amazon.com/alexa/console/avs/home).

@@ -142,7 +142,7 @@ We have only tried Ollama, Groq and Gemini. Check a cloud service's prices and l
 1. Copy the program to the Pi:
 
    ```bash
-   scripts/deploy.sh zap@sparky
+   scripts/deploy-program.sh zap@sparky
    ```
 
 2. Save the address, models and key. This also checks each model:
