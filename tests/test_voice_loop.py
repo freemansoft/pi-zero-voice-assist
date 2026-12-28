@@ -563,10 +563,15 @@ class WhisperTest(unittest.TestCase):
         again = whisper.request.call_args_list[1].args[0]
         self.assertEqual(again, voice_loop.to_wav(bytes(9600) + b"\1\0" * 1600))
 
-    def test_stuck_twice_is_no_speech(self):
-        whisper = self.hears("W W W W", "W W W W")
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(whisper.transcribe(voice_loop.to_wav(bytes(3200))), "")
+    def test_asks_again_if_trying_again_does_not_help(self):
+        for second in ("W W W W", "", " [BLANK_AUDIO]", " So"):
+            for tidy in (None, str.strip, voice_loop.PHRASES["jarvis"].remove_from):
+                whisper = self.hears("W W W W", second)
+                with redirect_stdout(io.StringIO()) as log:
+                    reply = voice_loop.answer(whisper, voice_loop.to_wav(bytes(3200)), self.fail, tidy)
+                self.assertIn("didn't catch", reply)
+                self.assertTrue(voice_loop.is_question(reply))  # so that it listens again
+                self.assertIn("(no speech)", log.getvalue())
 
     def test_room_for_fast_speech(self):
         self.assertEqual(voice_loop.most_tokens(1.6), 21)

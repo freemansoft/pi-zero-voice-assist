@@ -192,13 +192,16 @@ class Whisper:
             raise RuntimeError(f"whisper-server stopped:\n{tail}")
 
     def transcribe(self, wav: bytes, dropped=lambda: False) -> str:
-        """The text, or "" if Whisper gets stuck twice. It fails if dropped() before it is sent."""
+        """The text, or NO_TEXT if Whisper gets stuck and trying again doesn't help.
+
+        It fails if dropped() before it is sent.
+        """
         text = self.request(wav, dropped)
         if not stuck(text):
             return text
         print(f"Whisper got stuck, so trying again: {text.strip()[:40]}", flush=True)
         text = self.request(to_wav(LEAD_IN + wav[44:]), dropped)  # 44 bytes of header
-        return "" if stuck(text) else text
+        return NO_TEXT if stuck(text) or not clean_transcript(text) else text
 
     def request(self, wav: bytes, dropped=lambda: False) -> str:
         self.check_running()
@@ -231,6 +234,7 @@ class Whisper:
                 self.process.kill()
 
 
+NO_TEXT = "[stuck]"  # in place of a text. A label, so clean_transcript() drops it
 NOISE_WORDS = ("you", "so", "and")  # which mean nothing when they are all that was heard
 
 
@@ -361,13 +365,17 @@ def answer(transcriber: Whisper | Moonshine | HeadStart, wav: bytes, destination
 
     After the wake phrase, tidy removes that phrase from the text. If nothing is
     left, it was probably a false alarm, so there is nothing to say ("").
+    But so far Whisper has only got stuck on real speech, so then it asks again.
     """
     start = time.monotonic()
-    text = clean_transcript(transcriber.transcribe(wav))
+    raw = transcriber.transcribe(wav)
+    text = clean_transcript(raw)
     if tidy:
         text = clean_transcript(tidy(text))  # again, as "Hey Jarvis. So" has only now become "So"
     setup.current.whisper = time.monotonic() - start
     print(f"Heard ({setup.current.whisper:.1f} s): {text or '(no speech)'}", flush=True)
+    if raw == NO_TEXT:
+        return "Sorry, I didn't catch that. Could you say it again?"
     if not text:
         return "" if tidy else "Sorry, I didn't catch that."
     if speech.stopped.is_set():

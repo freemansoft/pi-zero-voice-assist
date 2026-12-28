@@ -294,7 +294,8 @@ program does this:
 
 - **It limits the length** of the text to suit the recording, which wastes less time.
 - **It tries once more,** with 0.3 s of silence at the start.
-- **If that gets stuck too,** it counts as hearing nothing, and the Pi doesn't ask the AI service.
+- **If that doesn't help,** it says "Sorry, I didn't catch that. Could you say it again?" It then listens,
+  [up to twice in a row](../README.md#when-it-asks-you-something).
 
 It takes many repeats to count, so "Stop, stop, stop" still works.
 
@@ -308,8 +309,8 @@ We tried this on a Pi 3, on 26 December 2026. We used 40 recordings of a real vo
 ### Words made out of noise
 
 Whisper can turn silence or faint noise into a single word. So the program treats "You", "So" or "And"
-as no speech when that is all it heard. After the wake phrase, it then says nothing. After a tap, it says
-"Sorry, I didn't catch that."
+as no speech when that is all it heard. After the wake phrase, or its own question, it then says nothing. So a
+bump doesn't make it talk. After a tap, it says "Sorry, I didn't catch that."
 
 ## What you can tune
 
