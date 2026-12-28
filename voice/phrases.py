@@ -24,13 +24,15 @@ HEY = r"(?:(?:hey|hay|he|hi|they|a|okay)\W+)?"
 # computer voices: of 56 quiet clips, 0.5 heard 51 for jarvis, 54 for nabu, 56 for
 # mycroft and 42 for alexa. At 0.5, nabu also woke for "OK Jarvis", both live and in 6 of 44
 # clips. At 0.7 it woke for none, and still heard as many of "Okay Nabu" (41 of 44).
+# At 0.5, mycroft woke by mistake 18 times in 62 minutes of quiet talk by computer voices, and at 0.95
+# (the model's default) 3 times. Both heard all 63 of its clips. jarvis made no mistakes at 0.5.
 PHRASES = {
     "jarvis": Phrase("Hey Jarvis", "hey_jarvis", HEY + r"j[aeiou]+r?[vb][aeiou]+r?[sc]e?"),
     "nabu": Phrase("Okay Nabu", "okay_nabu",
                    # Without "okay", only close spellings: "Nova Scotia" is a place.
                    r"o\W?k(?:ay)?\W*n[aeiou]+h?[bv]h?[aeiou]+h?|n[ae]+h?b(?:u|oo|ou)h?|o\W?k(?:ay)?\W*now(?:\W+uh)?",
                    cutoff=0.7),
-    "mycroft": Phrase("Hey Mycroft", "hey_mycroft", HEY + r"m[iy]\W?[ck]r[aeo]+(?:ff?|s|pp?)(?:t|ed)"),
+    "mycroft": Phrase("Hey Mycroft", "hey_mycroft", HEY + r"m[iy]\W?[ck]r[aeo]+(?:ff?|s|pp?)(?:t|ed)", cutoff=0.95),
     "alexa": Phrase("Alexa", "alexa", r"(?:hey\W+)?[aei]l[ae]x(?:a|er|uh)"),
 }
 DEFAULT = "jarvis"

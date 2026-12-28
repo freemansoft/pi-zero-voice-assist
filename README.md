@@ -516,12 +516,16 @@ didn't count its misses.
 too, so it is stricter since that test. It still hears as many normal clips. It heard 18 of 22
 very quiet ones, down from 20.
 
+**"Hey Mycroft" is stricter too,** since it woke by mistake four times in seven minutes. We then played it
+62 minutes of quiet talk by computer voices. It woke 3 times instead of 18, and still heard all 63 clips of the
+phrase. A person has only tried the new setting a few times. "Hey Jarvis" made no mistakes in the same talk.
+
 [Set up the service again](#start-at-boot) with `--wake-phrase NAME` to change it. Any
 other phrase needs a new microWakeWord model, trained on a computer.
 
 | Problem | Change |
 |---|---|
-| Wakes up by mistake | Raise `cutoff` in `voice/phrases.py`, for example to 0.8 |
+| Wakes up by mistake | Raise `cutoff` in `voice/phrases.py`, up to about 0.95. A higher one can miss you more often |
 | Doesn't hear you | Lower `cutoff`; test distances with `voice/venv/bin/python voice/wake_trial.py --wake-phrase NAME` (on the Pi, with the service stopped) |
 | Cuts you off when you pause | Hold the button while you speak. Or raise `END_SILENCE` in `voice/listening.py` |
 | Cuts you off when you speak quietly | Look for "Stopped after" in the [log](#now-that-it-is-a-service). Its two levels are close if this is why |
