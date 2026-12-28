@@ -4,9 +4,9 @@
 # Prepare a Raspberry Pi Zero 2 W for the Google AIY Voice HAT v1.
 # Run on the Pi with sudo. Safe to run more than once. Reboot afterwards.
 #
-#   sudo bash setup-pi.sh                 # packages, then config.txt
-#   sudo bash setup-pi.sh --packages-only # for a Pi without the Voice HAT
-#   bash setup-pi.sh --config-only FILE   # only edit FILE (for testing)
+#   sudo bash install-system.sh                 # packages, then config.txt
+#   sudo bash install-system.sh --packages-only # for a Pi without the Voice HAT
+#   bash install-system.sh --config-only FILE   # only edit FILE (for testing)
 set -euo pipefail
 
 OVERLAY="dtoverlay=googlevoicehat-soundcard"

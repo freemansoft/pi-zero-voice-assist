@@ -18,7 +18,7 @@ If Piper fails, RHVoice speaks. If that fails, Flite does.
   `RHVOICE_LOUDNESS` evens out how loud they are. Then deploy and restart.
 - **Piper, RHVoice or Flite:** [set up the service again](../README.md#start-at-boot) with
   `--tts piper`, `--tts rhvoice` or `--tts flite`.
-- **Another Piper voice:** set `VOICE` and `VOICE_URL` in `scripts/install-packages.sh`.
+- **Another Piper voice:** set `VOICE` and `VOICE_URL` in `scripts/install-downloads.sh`.
   Set `PIPER_VOICE` in `voice/speech.py` too.
 
 ## Compare the voices

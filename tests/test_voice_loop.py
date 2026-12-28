@@ -369,9 +369,9 @@ class MoonshineTest(unittest.TestCase):
         recognizer.create_stream.return_value.accept_waveform.assert_called_with(16000, [0, 0.5, -1])
 
     def test_not_installed(self):
-        with self.assertRaisesRegex(RuntimeError, "encoder_model.ort.*install-packages"):
+        with self.assertRaisesRegex(RuntimeError, "encoder_model.ort.*install-downloads"):
             moonshine.Moonshine()
-        with mock.patch.dict(sys.modules, sherpa_onnx=None), self.assertRaisesRegex(RuntimeError, "install-packages"):
+        with mock.patch.dict(sys.modules, sherpa_onnx=None), self.assertRaisesRegex(RuntimeError, "install-downloads"):
             moonshine.Moonshine()
 
     def start(self, *options, small):

@@ -85,7 +85,7 @@ flowchart LR
   clocks, which the Pi makes. Each has its own pin for sound.
 - **The amplifier is a chip on the HAT.** It turns digital sound into a signal for the speaker.
 - **The ID chip** is a small memory that says which board this is. The Pi reads it at boot.
-  `scripts/setup-pi.sh` checks it, and warns you if the HAT is missing. The assistant doesn't use it.
+  `scripts/install-system.sh` checks it, and warns you if the HAT is missing. The assistant doesn't use it.
 - **The sound pins** are from [pinout.xyz](https://pinout.xyz/pinout/voice_hat). The chip names are from
   [Google's documentation](https://aiyprojects.readthedocs.io/en/latest/voice.html).
 
@@ -161,7 +161,7 @@ The Pi has two channels. Each can use one of two pins:
 | PWM0 | 12 | Servo 4 | 18, taken by the sound clocks |
 | PWM1 | 13 | Servo 2 | 19, taken by the sound clocks |
 
-1. Turn on hardware PWM. `scripts/setup-pi.sh` does this on a Pi with 1 GB of memory or more. It adds
+1. Turn on hardware PWM. `scripts/install-system.sh` does this on a Pi with 1 GB of memory or more. It adds
    a line to `/boot/firmware/config.txt`, which needs a reboot. Without the pins, the line stops the HAT's sound:
 
    ```text
@@ -190,7 +190,7 @@ The Pi has two channels. Each can use one of two pins:
 **Two servos that face opposite ways** need opposite pulses to move together. If one gets 2.4 ms, give the
 other 0.6 ms.
 
-**The Pi's own analogue sound uses PWM too.** `scripts/setup-pi.sh` turns that sound off, so both channels are
+**The Pi's own analogue sound uses PWM too.** `scripts/install-system.sh` turns that sound off, so both channels are
 free.
 
 ### Moving ears
@@ -315,7 +315,7 @@ We haven't tried this. NeoPixels need exact timing, which the Pi can make in thr
 |---|---|---|
 | Digital input and output | None | |
 | PWM with gpiozero | None: software does it | |
-| Hardware PWM | `scripts/setup-pi.sh` [sets it up](#servos-and-hardware-pwm), with 1 GB of memory or more | `dtoverlay=pwm-2chan,…` |
+| Hardware PWM | `scripts/install-system.sh` [sets it up](#servos-and-hardware-pwm), with 1 GB of memory or more | `dtoverlay=pwm-2chan,…` |
 | I2C | `sudo raspi-config nonint do_i2c 0` | `dtparam=i2c_arm=on` |
 | SPI | `sudo raspi-config nonint do_spi 0` | `dtparam=spi=on` |
 

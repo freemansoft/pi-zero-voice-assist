@@ -63,7 +63,7 @@ def main() -> int:
     ears = Ears(numbers=HEADERS.get(what, (0, 1)))
     if not ears.can_move():
         print("The ears can't move. They need a Pi with 1 GB of memory or more, and hardware PWM.\n"
-              "To turn that on, run scripts/setup-pi.sh, then restart the Pi.", file=sys.stderr)
+              "To turn that on, run scripts/install-system.sh, then restart the Pi.", file=sys.stderr)
         return 1
     if what != "center":
         return move(ears)

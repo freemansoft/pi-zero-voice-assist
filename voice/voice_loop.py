@@ -115,7 +115,7 @@ def choose_model(name: str | None, prefer_small: bool = False) -> str:
         installed.reverse()
     if name in installed or not name and installed:
         return name or installed[0]
-    raise RuntimeError(f"Whisper model not found: {name or 'any'}. Run scripts/install-packages.sh on the Mac.")
+    raise RuntimeError(f"Whisper model not found: {name or 'any'}. Run scripts/install-downloads.sh on the Mac.")
 
 
 def describe_whisper(model: str) -> None:

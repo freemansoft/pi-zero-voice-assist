@@ -28,9 +28,9 @@ class Moonshine:
         try:
             import sherpa_onnx
         except ImportError as error:
-            raise RuntimeError(f"Moonshine is not installed ({error}). Run scripts/install-packages.sh on the Mac.") from error
+            raise RuntimeError(f"Moonshine is not installed ({error}). Run scripts/install-downloads.sh on the Mac.") from error
         if missing := [file for file in FILES.values() if not (MODEL / file).exists()]:
-            raise RuntimeError(f"Moonshine model not found: {', '.join(missing)}. Run scripts/install-packages.sh on the Mac.")
+            raise RuntimeError(f"Moonshine model not found: {', '.join(missing)}. Run scripts/install-downloads.sh on the Mac.")
         self.recognizer = sherpa_onnx.OfflineRecognizer.from_moonshine_v2(
             **{name: str(MODEL / file) for name, file in FILES.items()}, num_threads=4)
 

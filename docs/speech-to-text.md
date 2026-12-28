@@ -210,7 +210,7 @@ Deploy and restart after a change. Times are in seconds.
 | `MAX_RECORD` | 10 | `voice/listening.py` | The longest request. Whisper's largest window has to be longer |
 | `TAP` | 1.0 | `voice/listening.py` | A shorter press is a tap |
 | `WINDOWS` | See above | `voice/voice_loop.py` | Which window each recording gets, in steps of 0.02 |
-| `WHISPER_MODELS` | `base`, `tiny` | `voice/voice_loop.py` | The models. Add the file to `MODELS` in `scripts/install-packages.sh` too |
+| `WHISPER_MODELS` | `base`, `tiny` | `voice/voice_loop.py` | The models. Add the file to `MODELS` in `scripts/install-downloads.sh` too |
 
 `python3 voice/bench_whisper.py FILE` times the Whisper models on the Pi. Give it a recording, as a 16 kHz
 mono WAV file.

@@ -5,14 +5,14 @@
 # The detector, Piper, what runs Moonshine and what connects to Alexa go in the program's own
 # Python environment (voice/venv).
 # Run on the Mac. Safe to run again: downloads are kept in build/.
-# Usage: scripts/install-packages.sh user@host
+# Usage: scripts/install-downloads.sh user@host
 #
 # Everything is downloaded here and copied over, because pip on the Pi
 # stalls on a network that advertises IPv6 but does not carry it.
 set -euo pipefail
 case "$#:${1:-}" in
     1:[!-]*) PI="$1" ;;
-    *) echo "Which Pi? Usage: scripts/install-packages.sh user@host, such as zap@sparky" >&2; exit 2 ;;
+    *) echo "Which Pi? Usage: scripts/install-downloads.sh user@host, such as zap@sparky" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
 WHEELS=build/wheels

@@ -90,7 +90,7 @@ class CheckEarsTest(unittest.TestCase):
         (self.chip / "export").unlink()
         code, said = self.run_check("center")
         self.assertEqual((code, self.log), (1, []))
-        self.assertIn("setup-pi.sh", said)
+        self.assertIn("install-system.sh", said)
 
     def test_it_reads_the_power(self):
         for answer, power in (("throttled=0x50005\n", 0x50005), ("throttled=0x0\n", 0), ("", None)):

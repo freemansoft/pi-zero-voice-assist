@@ -271,14 +271,14 @@ On a newer Pi, skip both.
 1. Install the packages again. This adds `h2`, which connects to Alexa:
 
    ```bash
-   scripts/install-packages.sh zap@sparky
+   scripts/install-downloads.sh zap@sparky
    ```
 
 2. Install the system's packages again. This adds `libsox-fmt-mp3`, which lets `sox` play the answers:
 
    ```bash
-   scp scripts/setup-pi.sh zap@sparky:setup-pi.sh
-   ssh -t zap@sparky "sudo bash setup-pi.sh --packages-only"
+   scp scripts/install-system.sh zap@sparky:install-system.sh
+   ssh -t zap@sparky "sudo bash install-system.sh --packages-only"
    ```
 
 3. Copy the program to the Pi:

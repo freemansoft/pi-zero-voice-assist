@@ -53,7 +53,7 @@ They need no Pi. `tests/test_docs.py` fails if:
 
 ## Code
 
-- **Only the standard library,** plus the packages in `scripts/install-packages.sh`.
+- **Only the standard library,** plus the packages in `scripts/install-downloads.sh`.
 - **Each AI service has its own file,** such as `voice/gemini.py`. All that is particular to it
   goes there. `voice/assistant.py` has what they share, and knows no service's format.
 - **Connect with `Connection` in `voice/net.py`.** The docs test uses that to find integrations.

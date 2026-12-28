@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Two servos that move the ears, on the Voice HAT's servo headers 4 and 2.
 
-They need a Pi with 1 GB of memory or more, and hardware PWM, which scripts/setup-pi.sh turns on. See docs/hardware-tools.md.
+They need a Pi with 1 GB of memory or more, and hardware PWM, which scripts/install-system.sh turns on. See docs/hardware-tools.md.
 """
 import atexit
 import os

@@ -879,7 +879,7 @@ def check_answer(alexa: Alexa) -> None:
     if not reply:
         raise failed("Alexa accepted the question, but said nothing. Check that this device is in the Alexa app, and try again.")
     if PLAYS and not can_play(reply.audio):
-        raise failed("Alexa answered, but sox can't play the sound. Install its MP3 part with scripts/setup-pi.sh, and try again.")
+        raise failed("Alexa answered, but sox can't play the sound. Install its MP3 part with scripts/install-system.sh, and try again.")
 
 
 def can_play(mp3: bytes) -> bool:
@@ -897,7 +897,7 @@ def run_stages(alexa: Alexa) -> int:
     try:
         import h2.connection  # noqa: F401
     except ImportError:
-        print("The h2 package is missing. Run scripts/install-packages.sh.", flush=True)
+        print("The h2 package is missing. Run scripts/install-downloads.sh.", flush=True)
         return 1
     number = 1
 

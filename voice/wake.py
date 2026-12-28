@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""The wake phrase detector. Needs the environment from scripts/install-packages.sh."""
+"""The wake phrase detector. Needs the environment from scripts/install-downloads.sh."""
 import numpy as np
 from pymicro_wakeword import MicroWakeWord, MicroWakeWordFeatures, Model
 

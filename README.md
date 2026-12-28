@@ -280,11 +280,11 @@ flowchart TB
         end
         build["build/pi<br/>whisper-server, whisper-cli,<br/>whisper-bench"]
         deploy["scripts/deploy.sh"]
-        packages["scripts/install-packages.sh"]
+        packages["scripts/install-downloads.sh"]
         connect["setup-gemini.sh or<br/>setup-openai.sh,<br/>setup-discord.sh,<br/>setup-alexa.sh"]
     end
     subgraph pi["The Pi"]
-        setup["setup-pi.sh<br/>apt packages, sound card,<br/>servo pins with 1 GB"]
+        setup["install-system.sh<br/>apt packages, sound card,<br/>servo pins with 1 GB"]
         service["install-service.sh"]
         folder["~/voice<br/>programs, binaries, models<br/>and Python environment"]
         logins["~/.config/voice<br/>keys and logins"]
@@ -328,7 +328,7 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
    and reboots:
 
    ```bash
-   scripts/setup-ssh.sh zap@sparky
+   scripts/prepare-pi.sh zap@sparky
    ```
 
    It warns you if it can't find the Voice HAT, and carries on.
@@ -336,7 +336,7 @@ name in place of `zap@sparky`. Scripts that change a Pi stop without it.
 2. Install the Whisper and Moonshine models, wake word detector and Piper voice, once:
 
    ```bash
-   scripts/install-packages.sh zap@sparky
+   scripts/install-downloads.sh zap@sparky
    ```
 
 3. Build whisper.cpp for the Pi. Set `DOCKER_CONTEXT` if you have several Docker engines:
@@ -373,7 +373,7 @@ Install the packages and turn on the HAT. Then turn off the default audio, and r
 or more, this also sets up [two servo headers](docs/hardware-tools.md#servos-and-hardware-pwm):
 
 ```bash
-scp scripts/setup-pi.sh zap@sparky: && ssh -t zap@sparky "sudo bash setup-pi.sh && sudo reboot"
+scp scripts/install-system.sh zap@sparky: && ssh -t zap@sparky "sudo bash install-system.sh && sudo reboot"
 ```
 
 </details>
@@ -573,7 +573,7 @@ The rest are estimates from the Zero 2 W:
 - **Use a good power supply,** of 5.1 V and 2.5 A for a Pi 3. A weak one slows it down.
 - **A Pi 3** has the same kind of processor as the Zero 2 W. **A Pi 4 or 5** is faster.
 - **A bigger Whisper model** should fit, but will be slower. Add it to `MODELS` in
-  `scripts/install-packages.sh`, and to `WHISPER_MODELS` in `voice/voice_loop.py`.
+  `scripts/install-downloads.sh`, and to `WHISPER_MODELS` in `voice/voice_loop.py`.
 
 ### On another board, or without the Voice HAT
 
@@ -581,13 +581,13 @@ We haven't tried this. These parts assume a Pi and the HAT:
 
 | What | Where | Change |
 |---|---|---|
-| HAT | `scripts/setup-pi.sh` | Run it with `--packages-only`. Otherwise it turns off the Pi's own sound |
+| HAT | `scripts/install-system.sh` | Run it with `--packages-only`. Otherwise it turns off the Pi's own sound |
 | Sound device | `AUDIO_DEVICE` in `voice/listening.py` | Use the name from `arecord -L`, and keep `plughw:`. It serves the microphone and speaker. Two devices need a change to `voice/speech.py` |
 | Microphone level | `GAIN` in `voice/wake.py` | Lower it from 20 for a louder microphone |
 | Button and light | `BUTTON_PIN` and `LED_PIN` in `voice/voice_loop.py` | The program needs both to start. Only a Pi can use gpiozero. Other boards need new code in `main()` and `Light` |
-| Processor | `scripts/build-whisper.sh` | The build runs on any 64-bit Pi. For Intel or AMD, change `--platform` and remove the ARM settings. Change `PLATFORMS` in `scripts/install-packages.sh` too |
-| System | `scripts/build-whisper.sh`, `scripts/install-packages.sh` | They assume 64-bit Debian trixie and Python 3.13 |
-| RHVoice | `scripts/setup-pi.sh` | It needs Debian's "non-free" packages, which Raspberry Pi OS turns on |
+| Processor | `scripts/build-whisper.sh` | The build runs on any 64-bit Pi. For Intel or AMD, change `--platform` and remove the ARM settings. Change `PLATFORMS` in `scripts/install-downloads.sh` too |
+| System | `scripts/build-whisper.sh`, `scripts/install-downloads.sh` | They assume 64-bit Debian trixie and Python 3.13 |
+| RHVoice | `scripts/install-system.sh` | It needs Debian's "non-free" packages, which Raspberry Pi OS turns on |
 
 `check_button.py` and `wake_trial.py` in `scripts/` have their own copies of the pins.
 `wake_trial.py` has its own sound device too.

@@ -29,11 +29,11 @@ ssh -t "$PI" "memory=0
         echo 'Alexa needs a Pi with 1 GB of memory or more. The rest of the assistant works without it.'; exit 3; fi
     if [ ! -f voice/alexa.py ]; then echo 'Run scripts/deploy.sh $PI first.'; exit 1; fi
     if ! voice/venv/bin/python -c 'import h2.connection' 2> /dev/null; then
-        echo 'The h2 package is missing. Run scripts/install-packages.sh $PI first.'; exit 1; fi
+        echo 'The h2 package is missing. Run scripts/install-downloads.sh $PI first.'; exit 1; fi
     case \" \$(sox --help 2>&1) \" in *' mp3 '*) ;; *)
-        echo 'The sox program cannot play MP3s yet. Install what it needs with scripts/setup-pi.sh first:'
-        echo '  scp scripts/setup-pi.sh $PI:setup-pi.sh'
-        echo '  ssh -t $PI \"sudo bash setup-pi.sh --packages-only\"'; exit 1 ;; esac
+        echo 'The sox program cannot play MP3s yet. Install what it needs with scripts/install-system.sh first:'
+        echo '  scp scripts/install-system.sh $PI:install-system.sh'
+        echo '  ssh -t $PI \"sudo bash install-system.sh --packages-only\"'; exit 1 ;; esac
     voice/venv/bin/python voice/alexa.py $ACTION" || status=$?
 
 restart() {

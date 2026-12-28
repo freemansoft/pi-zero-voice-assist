@@ -314,7 +314,7 @@ class PlainTest(AlexaTest):
         with mock.patch.dict(sys.modules, {"h2": None, "h2.config": None, "h2.connection": None}):
             self.fails(self.loaded(), "package")
             self.assertEqual(alexa.main(["--check"]), 1)
-        self.assertIn("install-packages.sh", self.out.getvalue())
+        self.assertIn("install-downloads.sh", self.out.getvalue())
 
 
 REAL_POST = alexa.post
@@ -688,7 +688,7 @@ class StagesTest(AlexaTest):
         for made in (FileNotFoundError("sox"), [subprocess.CompletedProcess([], 2, b"")], [subprocess.CompletedProcess([], 0, bytes(8))]):
             self.player.side_effect = made
             self.check(4, 4, "can't play the sound")
-            self.assertIn("scripts/setup-pi.sh", self.out.getvalue())
+            self.assertIn("scripts/install-system.sh", self.out.getvalue())
         with mock.patch.object(alexa, "PLAYS", False):  # on a Mac
             self.check(0, 4)
 

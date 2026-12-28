@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Joe Freeman
 # SPDX-License-Identifier: MIT
-"""setup-pi.sh looks for the Voice HAT when it edits config.txt. Nothing is installed."""
+"""install-system.sh looks for the Voice HAT when it edits config.txt. Nothing is installed."""
 import os
 import subprocess
 import sys
@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 from speech import SMALL_SYSTEM_MB  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "setup-pi.sh"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "install-system.sh"
 
 
 class SetupPiTest(unittest.TestCase):

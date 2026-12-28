@@ -181,4 +181,4 @@ One board gives you an amplifier, two microphones, a big lit button and two good
 
 Mine now sits inside a robot head that wiggles its antennas when I ask it to. That's [another article](LINK-TO-ROBOT-HEAD-ARTICLE).
 
-The [hardware page](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/hardware-tools.md) in my GitHub repository has a wiring diagram and all the test results. The [setup script](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/scripts/setup-pi.sh) there makes these changes for you. It only sets up the servo pins on a Pi with 1 GB of memory or more, because my program doesn't offer the wiggling on smaller ones.
+The [hardware page](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/hardware-tools.md) in my GitHub repository has a wiring diagram and all the test results. The [setup script](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/scripts/install-system.sh) there makes these changes for you. It only sets up the servo pins on a Pi with 1 GB of memory or more, because my program doesn't offer the wiggling on smaller ones.

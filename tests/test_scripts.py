@@ -109,8 +109,8 @@ class SetupAlexaTest(unittest.TestCase):
                     self.assertIn("not set up", done.stderr)
 
     def test_what_has_to_be_there_first(self):
-        for missing, script in (("deployed", "scripts/deploy.sh a@one"), ("h2", "scripts/install-packages.sh a@one"),
-                                ("mp3", 'ssh -t a@one "sudo bash setup-pi.sh --packages-only"')):
+        for missing, script in (("deployed", "scripts/deploy.sh a@one"), ("h2", "scripts/install-downloads.sh a@one"),
+                                ("mp3", 'ssh -t a@one "sudo bash install-system.sh --packages-only"')):
             for options in (("a@one",), ("--check", "a@one")):
                 with self.subTest(missing=missing, options=options):
                     done = self.run_script(*options, **{missing: False})
