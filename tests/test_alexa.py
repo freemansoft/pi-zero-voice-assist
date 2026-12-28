@@ -434,6 +434,13 @@ class ConversationTest(AlexaTest):
         self.fails(self.loaded(), "exception")
         self.assertIn("INTERNAL: for (hidden)", self.out.getvalue())
 
+    def test_secrets_are_hidden_in_what_set_up_prints(self):
+        service = self.loaded()
+        service.access = "newly-made"
+        with self.assertRaises(alexa.AlexaError) as caught, service.plainly():
+            raise OSError("refused sekret-refresh and newly-made")
+        self.assertEqual(caught.exception.detail, "OSError: refused (hidden) and (hidden)")
+
     def test_answer_without_its_sound(self):
         self.amazon.replies["Recognize"] = 200, speaks(sound=b"")
         self.fails(self.loaded(), "incomplete")

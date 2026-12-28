@@ -71,7 +71,8 @@ class AboutTest(unittest.TestCase):
                          "Waiting for the text took 3.7, finding the answer 0.5, and starting to speak 1.1.")
 
     def test_without_google(self):
-        self.setup.models = gemini.Gemini.describe()
+        with mock.patch.object(gemini, "MODELS", ["gemini-3-flash-preview", "gemini-flash-lite-latest"]):  # GEMINI_MODEL changes them
+            self.setup.models = gemini.Gemini.describe()
         self.assertIn("I ask Google's Gemini 3 Flash Preview, and then", self.setup.describe("ai_model"))
         self.setup.service = ""
         self.assertIn("don't ask an A I service", self.setup.describe("ai_model"))

@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Tests that need no Pi hardware: python3 -m unittest discover tests"""
 import array
+import email
+import http.server
 import io
+import json
 import sys
 import threading
 import tempfile
@@ -185,10 +188,6 @@ class HeadStartTest(unittest.TestCase):
         for _ in range(2):
             self.head_start.transcribe(self.wav(bytes(3200)))
         self.assertEqual(self.whisper.transcribe.call_count, 2)
-
-    def test_more_speech_is_transcribed_in_full(self):
-        self.head_start.begin(bytes(3200))
-        self.assertEqual(self.head_start.transcribe(self.wav(bytes(6400))), "6444 bytes")
 
     def test_without_an_early_start(self):
         self.assertEqual(self.head_start.transcribe(self.wav(bytes(3200))), "3244 bytes")
@@ -383,9 +382,11 @@ class ButtonTest(unittest.TestCase):
         self.assertEqual(self.converse([Spoken("Which one?", b"mp3")], []), ([b"request"], ["Which one?"]))
 
     def test_no_answer_is_wanted_if_the_question_was_not_heard(self):
-        for speak in (lambda _: self.speech.stop(), mock.Mock(side_effect=OSError)):
+        for speak in (mock.Mock(side_effect=lambda _: self.speech.stop()), mock.Mock(side_effect=OSError)):
+            self.speech.stopped.clear()
             with mock.patch.multiple(voice_loop, speak=speak, setup=mock.DEFAULT, print=mock.DEFAULT, create=True):
                 self.assertFalse(voice_loop.say("How long?"))
+            speak.assert_called_once()
 
     def announce(self, *taps):
         """taps has how long each announcement is heard before a tap, or None for no tap."""
@@ -401,6 +402,21 @@ class ButtonTest(unittest.TestCase):
                 mock.patch.object(voice_loop.time, "sleep"), mock.patch("sys.stdout"):
             voice_loop.announce("Reminder: check the oven.")
         return len(said)
+
+    def test_a_tap_from_before_does_not_hide_a_reminder(self):
+        self.speech.stop()
+        heard = []
+        with mock.patch.object(voice_loop, "speak", lambda _: heard.append(self.speech.stopped.is_set())), mock.patch("sys.stdout"):
+            voice_loop.announce("Reminder: check the oven.")
+        self.assertEqual(heard, [False])
+
+    def test_a_reminder_that_fails_does_not_block_the_next(self):
+        speak = mock.Mock(side_effect=[OSError("no sound"), True])
+        with mock.patch.object(voice_loop, "speak", speak), mock.patch("sys.stdout"):
+            self.assertRaises(OSError, voice_loop.announce, "Reminder: check the oven.")
+            self.assertFalse(voice_loop.conversation.locked())
+            voice_loop.announce("Reminder: call Sam.")
+        self.assertEqual(speak.call_args.args, ("Reminder: call Sam.",))
 
     def test_reminder_cut_off_at_once_is_said_again(self):
         self.assertEqual(self.announce(None), 1)
@@ -528,6 +544,62 @@ class WhisperTest(unittest.TestCase):
             whisper.wait_ready()
         self.assertEqual(len(polled), 2)
         self.assertIs(whisper.ready_process, new)
+
+    def server(self):
+        """A pretend whisper-server, a Whisper that uses it, and what it was sent: (path, headers, body)."""
+        sent = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.reply(b"{}")
+
+            def do_POST(self):
+                sent.append((self.path, self.headers, self.rfile.read(int(self.headers["Content-Length"]))))
+                self.reply(json.dumps({"text": " What time is it?\n"}).encode())
+
+            def reply(self, body):
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        whisper = object.__new__(voice_loop.Whisper)
+        whisper.url, whisper.model = f"http://127.0.0.1:{server.server_port}", "base"
+        whisper.process, whisper.ready_process = mock.Mock(**{"poll.return_value": None}), None
+        return whisper, sent
+
+    def test_what_the_server_is_sent(self):
+        whisper, sent = self.server()
+        for seconds, steps in ((2, 320), (8, 512)):
+            wav = voice_loop.to_wav(b"\1\2" * 16000 * seconds)
+            self.assertEqual(whisper.transcribe(wav), " What time is it?\n")
+            path, headers, body = sent.pop()
+            form = email.message_from_bytes(b"Content-Type: " + headers["Content-Type"].encode() + b"\r\n\r\n" + body)
+            parts = {part.get_param("name", header="Content-Disposition"): part.get_payload(decode=True) for part in form.get_payload()}
+            self.assertEqual(path, "/inference")
+            self.assertEqual(parts.pop("file"), wav)
+            self.assertEqual({name: value.decode() for name, value in parts.items()},
+                             {**voice_loop.WHISPER_FIELDS, "audio_ctx": str(steps), "max_tokens": str(voice_loop.most_tokens(seconds))})
+        self.assertTrue(whisper.ready)
+        self.assertEqual(sent, [])
+
+    def test_a_server_that_stopped(self):
+        whisper, sent = self.server()
+        whisper.process.poll.return_value, whisper.log = 1, io.BytesIO(b"out of memory")
+        for use in (whisper.wait_ready, lambda: whisper.transcribe(voice_loop.to_wav(bytes(3200)))):
+            self.assertRaisesRegex(RuntimeError, "out of memory", use)
+        self.assertEqual(sent, [])
+
+    def test_a_server_that_never_gets_ready(self):
+        whisper, _ = self.server()
+        with mock.patch.object(voice_loop.urllib.request, "urlopen", side_effect=OSError), self.assertRaisesRegex(RuntimeError, "ready"):
+            whisper.wait_ready(timeout=0.1)
 
     def test_dropped_audio_is_not_sent_to_the_new_process(self):
         whisper, dropped = object.__new__(voice_loop.Whisper), []

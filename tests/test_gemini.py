@@ -5,6 +5,7 @@ import copy
 import socket
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -285,6 +286,27 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual(self.tools.list_timers(), "Your timer has 1 minute and 30 seconds left.")
         self.assertEqual(self.tools.cancel_timers(), "Cancelled 1 timer.")
         self.assertEqual(self.tools.list_timers(), "No timers are running.")
+
+    def test_a_timer_goes_off_by_itself(self):
+        done = threading.Event()
+        self.tools.announce = lambda text: self.said.append(text) or done.set()
+        self.tools._start(0.01, "tea timer", "Your tea timer is done.")
+        self.assertTrue(done.wait(5))
+        self.assertEqual((self.said, self.tools.timers), (["Your tea timer is done."], {}))
+
+    def test_a_cancelled_timer_never_goes_off(self):
+        self.tools._start(0.05, "timer", "Your timer is done.")
+        timer = next(iter(self.tools.timers))
+        self.tools.cancel_timers()
+        timer.join(5)
+        self.assertFalse(timer.is_alive())
+        self.assertEqual(self.said, [])
+
+    def test_too_many_timers(self):
+        for _ in range(tools.MAX_TIMERS):
+            self.tools.set_timer(60)
+        with self.assertRaisesRegex(ValueError, "already"):
+            self.tools.set_timer(60)
 
     def test_reminders(self):
         self.tools.poster.post = lambda kind, words: f"{kind}: {words}"
