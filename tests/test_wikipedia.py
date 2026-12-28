@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Choosing a Wikipedia article, and making its start fit to say. Nothing is sent."""
 import io
+import json
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -11,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import wikipedia  # noqa: E402
 
+FETCH = wikipedia.fetch
 LIST = {"pageprops": {"disambiguation": ""}}
 
 
@@ -72,6 +74,22 @@ class WikipediaTest(unittest.TestCase):
         self.found = [page("Zed", **LIST)]
         with self.assertRaises(ValueError):
             wikipedia.look_up("Zed")
+
+    def test_a_busy_search(self):
+        """Wikipedia said this to a Pi, and "New York" then had nothing to choose from."""
+        busy = {"error": {"code": "cirrussearch-too-busy-error"}}
+        choices = {"query": {"pages": [page("New York City", index=1), page("New York (state)", index=2)]}}
+        listed = {"query": {"pages": [page("New York", **LIST)]}}
+        article = {"query": {"pages": [page("New York", "It is a place.")]}}
+        for replies, said in (([busy, choices, listed], "On Wikipedia, New York can mean several things. Which one: New York City, or New York state?"),
+                              ([busy, busy, listed], wikipedia.UNREACHABLE),
+                              ([busy, busy, article], "From Wikipedia: It is a place.")):
+            made = mock.Mock()
+            made.return_value.getresponse.side_effect = [mock.Mock(status=200, read=mock.Mock(return_value=json.dumps(r).encode())) for r in replies]
+            with self.subTest(said), mock.patch.object(wikipedia, "fetch", FETCH), mock.patch.object(wikipedia, "Connection", made), \
+                    mock.patch.object(wikipedia, "BUSY_WAIT_S", 0):
+                self.assertEqual(wikipedia.look_up("New York"), said)
+            self.assertEqual(made.call_count, len(replies))
 
     def test_which_one(self):
         asked = wikipedia.WhichOne("Mercury", ["Mercury planet", "Freddie Mercury", "Mercury element"])

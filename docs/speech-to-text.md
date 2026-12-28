@@ -11,6 +11,7 @@ unless you choose another model with `--stt`. This page compares the models, and
 |---|---|
 | `--stt whisper-base` (normal) | Most people. It made the fewest mistakes on short requests |
 | `--stt whisper-tiny` | Speed, or leaving room for Piper on a 512 MB board |
+| `--stt whisper-small` | [A trial](#a-bigger-whisper-model) on a Pi 400. It made fewer mistakes than `base`, but took 4 times as long |
 | `--stt moonshine` | Speed, with more than 512 MB. It did worse with a real voice |
 
 [Set up the service again](../README.md#start-at-boot) to change it. Give your other options too.
@@ -45,6 +46,23 @@ December 2026. One person said it 5 times to a Zero 2 W:
 
 "What time is it?" was right 3 of 3 times with every setting. So a quiet voice
 isn't the cause. None of these helped enough to use.
+
+### A bigger Whisper model
+
+Whisper `small` is bigger than `base`, in spite of its name. We tested both on a Pi 400 on 27 December 2026,
+with 100 quiet recordings of computer voices:
+
+| Model | Fully right | Usual time | Peak memory |
+|---|---|---|---|
+| `base` | 73 | 1.3 s | 149 MB |
+| `small` | 83 | 4.9 s | 336 MB |
+
+- **We haven't scored it with a real voice.** The program uses `base` instead on 512 MB boards.
+- **Pausing in a request can make it slower still.** The Pi may [start early](#starting-early), and can't stop until that ends.
+
+The install script doesn't download it. Get
+[`ggml-small.en-q5_1.bin`](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin),
+and copy it to `voice/models/` on the Pi. Then use `--stt whisper-small`.
 
 ## Moonshine
 

@@ -7,8 +7,8 @@
 #   --tts NAME                      speak with piper, rhvoice or flite. Without this, the memory size decides
 #   --destination NAME              send what the Pi can't answer to gemini, openai or another, or local for nowhere.
 #                                   Without this it asks you, or keeps the one from last time if there is no terminal
-#   --stt NAME                      turn speech into text with whisper (the default), whisper-base, whisper-tiny
-#                                   or moonshine, which needs more than 512 MB of memory
+#   --stt NAME                      turn speech into text with whisper (the default), whisper-base, whisper-tiny,
+#                                   whisper-small or moonshine. The last two need more than 512 MB of memory
 #   --wake-phrase NAME              listen for jarvis, nabu, mycroft or alexa
 #   --no-wake-word                  only listen after a press of the button
 # Safe to run again. "--print USER [OPTIONS]" only shows the service file.
@@ -35,8 +35,8 @@ check_options() {
                 esac ;;
             --stt)
                 case "${2:-}" in
-                    whisper|whisper-base|whisper-tiny|moonshine) shift 2 ;;
-                    *) echo "Give whisper, whisper-base, whisper-tiny or moonshine after --stt" >&2; exit 1 ;;
+                    whisper|whisper-base|whisper-tiny|whisper-small|moonshine) shift 2 ;;
+                    *) echo "Give whisper, whisper-base, whisper-tiny, whisper-small or moonshine after --stt" >&2; exit 1 ;;
                 esac ;;
             --destination|--wake-phrase)
                 [[ "${2:-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { echo "Give a name after $1" >&2; exit 1; }

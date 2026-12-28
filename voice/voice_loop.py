@@ -72,7 +72,7 @@ BASE = Path.home() / "voice"
 SERVER_BIN = BASE / "bin" / "whisper-server"
 # The first is more accurate. The second is quicker and needs about 40 MB less memory,
 # but repeats itself with a window shorter than the full one.
-WHISPER_MODELS = {"base": "ggml-base.en-q5_1.bin", "tiny": "ggml-tiny.en-q5_1.bin"}
+WHISPER_MODELS = {"base": "ggml-base.en-q5_1.bin", "tiny": "ggml-tiny.en-q5_1.bin", "small": "ggml-small.en-q5_1.bin"}
 SPEECH_TO_TEXT = ["whisper", *(f"whisper-{name}" for name in WHISPER_MODELS), "moonshine"]
 VOICES = ["piper", "rhvoice", "flite"]
 SERVER_PORT = 8178
@@ -106,15 +106,14 @@ def stuck(text: str) -> bool:
 
 
 def choose_model(name: str | None, prefer_small: bool = False) -> str:
-    """The model to use: the one asked for, or else the first that is installed.
+    """The model to use: the one asked for, or else base or tiny, whichever is installed.
 
-    prefer_small is for when Piper leaves little memory.
+    prefer_small is for when Piper leaves little memory. The model called small is the biggest and
+    slowest, so it is only used if asked for.
     """
-    installed = [n for n, file in WHISPER_MODELS.items() if (BASE / "models" / file).exists()]
-    if prefer_small:
-        installed.reverse()
-    if name in installed or not name and installed:
-        return name or installed[0]
+    wanted = [name] if name else ["tiny", "base"] if prefer_small else ["base", "tiny"]
+    if found := next((n for n in wanted if (BASE / "models" / WHISPER_MODELS[n]).exists()), None):
+        return found
     raise RuntimeError(f"Whisper model not found: {name or 'any'}. Run scripts/install-downloads.sh on the Mac.")
 
 
@@ -465,7 +464,7 @@ def main() -> int:
                              "piper sounds the most natural; rhvoice needs little memory; flite is the simplest")
     parser.add_argument("--stt", choices=SPEECH_TO_TEXT, default="whisper",
                         help="what turns speech into text. whisper is normal, and chooses a model; whisper-base makes "
-                             "fewer mistakes; whisper-tiny is quicker; moonshine is quick, but needs more than 512 MB of memory")
+                             "fewer mistakes; whisper-tiny is quicker; whisper-small makes the fewest mistakes, but is slow; moonshine is quick, but needs more than 512 MB of memory")
     waking = parser.add_mutually_exclusive_group()
     waking.add_argument("--wake-phrase", choices=sorted(PHRASES), default=DEFAULT,
                         help="; ".join(f'{name}: "{phrase.words}"' for name, phrase in PHRASES.items()))
@@ -499,9 +498,9 @@ def main() -> int:
 
     speech.rhvoice = args.tts != "flite"
     use_piper = args.tts == "piper" or not args.tts and speech.should_use_piper()
-    if args.stt == "moonshine" and speech.small_system():
+    if args.stt in ("moonshine", "whisper-small") and speech.small_system():
         # It would leave next to nothing free, so everything would crawl.
-        print("Moonshine needs more than 512 MB of memory, so using Whisper.", flush=True)
+        print(f"{args.stt.capitalize()} needs more than 512 MB of memory, so using the normal Whisper.", flush=True)
         args.stt = "whisper"
     if args.stt == "moonshine":
         print("Loading Moonshine...", flush=True)

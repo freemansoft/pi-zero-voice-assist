@@ -81,6 +81,8 @@ sequenceDiagram
 
 - **The name has to be close.** A misheard name shouldn't get you a different article.
 - **It leaves out parts in brackets,** such as dates and how to say a name.
+- **If Wikipedia says that its search is too busy,** the Pi tries once more after half a second. We looked up
+  "New York" 20 times on 28 December 2026. Three were too busy at first, and one still was the second time.
 - **If the AI service can't find it either,** the Pi tells it to say so. Anything it adds is from memory,
   so it can be wrong.
 - **Without an AI service,** the assistant says that it couldn't find the topic.
@@ -100,7 +102,7 @@ the voices speak English.
 | Problem | Do this |
 |---|---|
 | "I couldn't find … on Wikipedia" | Say "What did you hear?" to check for a mishearing |
-| "I can't reach Wikipedia right now" | Check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
+| "I can't reach Wikipedia right now" | Ask again, because its search may be too busy. If that fails, check the Pi's network. The [log](../README.md#now-that-it-is-a-service) has the reason |
 | It says something is from memory | Don't rely on it. Ask again with the exact name |
 | It reads about the wrong thing | Add a word, such as "Mercury planet" |
 

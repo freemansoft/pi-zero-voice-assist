@@ -429,6 +429,7 @@ You can combine these, by hand or [at boot](#start-at-boot).
 | `--tts piper`, `rhvoice` or `flite` | Speaks with that [voice](#text-to-speech). Otherwise, [memory](#memory) decides |
 | `--stt whisper` | Turns [speech into text](#speech-to-text) with Whisper. This is the default |
 | `--stt whisper-base` or `whisper-tiny` | The same, accurately or quickly |
+| `--stt whisper-small` | The same, more accurately but much more slowly. This is a trial, and needs a [model that you add](docs/speech-to-text.md#a-bigger-whisper-model) |
 | `--stt moonshine` | Uses [Moonshine](docs/speech-to-text.md#moonshine) instead. It needs more than 512 MB |
 | `--wake-phrase NAME` | Listens for [another phrase](#wake-phrase) |
 | `--no-wake-word` | Listens only when you press the button |

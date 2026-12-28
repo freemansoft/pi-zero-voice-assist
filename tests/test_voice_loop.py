@@ -398,7 +398,7 @@ class MoonshineTest(unittest.TestCase):
 
     def test_whisper_models(self):
         for options, model in (((), None), (("--stt", "whisper"), None), (("--stt", "whisper-base"), "base"),
-                               (("--stt", "whisper-tiny"), "tiny")):
+                               (("--stt", "whisper-tiny"), "tiny"), (("--stt", "whisper-small"), "small")):
             with self.subTest(options):
                 self.assertEqual(self.start("--destination", "echo", *options, small=False), ["Whisper"])
                 self.assertEqual(self.model_asked_for, model)
@@ -406,6 +406,8 @@ class MoonshineTest(unittest.TestCase):
     def test_only_with_enough_memory(self):
         self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=False), ["Moonshine"])
         self.assertEqual(self.start("--destination", "echo", "--stt", "moonshine", small=True), ["Whisper"])
+        self.start("--destination", "echo", "--stt", "whisper-small", small=True)
+        self.assertIsNone(self.model_asked_for)
         self.assertEqual(self.start("--destination", "echo", small=False), ["Whisper"])
 
 
@@ -466,6 +468,10 @@ class WhisperTest(unittest.TestCase):
             self.assertEqual(voice_loop.choose_model("tiny"), "tiny")
             self.assertEqual(voice_loop.choose_model(None, prefer_small=True), "tiny")
             self.assertEqual(voice_loop.choose_model("base", prefer_small=True), "base")
+            self.assertRaises(RuntimeError, voice_loop.choose_model, "small")
+            (models / voice_loop.WHISPER_MODELS["small"]).touch()  # only used if it is asked for
+            self.assertEqual([voice_loop.choose_model(None, small) for small in (False, True)], ["base", "tiny"])
+            self.assertEqual(voice_loop.choose_model("small"), "small")
 
 
 if __name__ == "__main__":

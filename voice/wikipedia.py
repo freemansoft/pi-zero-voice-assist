@@ -10,6 +10,7 @@ import http.client
 import json
 import re
 import sys
+import time
 import unicodedata
 from urllib.parse import quote, urlencode
 
@@ -18,6 +19,7 @@ from net import Connection
 HOST = "en.wikipedia.org"
 USER_AGENT = "pi-zero-voice-assist/1.0 (https://github.com/freemansoft/pi-zero-voice-assist)"
 TIMEOUT_S = 8
+BUSY_WAIT_S = 0.5
 RESULTS = 8  # articles to choose from
 MAX_CHARS = 320  # for a second sentence to be read too
 MAX_DETAILS = 3000  # characters
@@ -71,7 +73,20 @@ class WhichOne(str):
         return found[0] if len(found) == 1 else None
 
 
+class Busy(OSError):
+    """Wikipedia answered, but only with an error. Its search was too busy for 1 in 12 tries on 28 December 2026."""
+
+
 def fetch(**query) -> dict:
+    try:
+        return fetch_once(**query)
+    except Busy as error:
+        print(f"{error}. Trying again.", file=sys.stderr, flush=True)
+        time.sleep(BUSY_WAIT_S)
+        return fetch_once(**query)
+
+
+def fetch_once(**query) -> dict:
     connection = Connection(HOST, timeout=TIMEOUT_S)
     try:
         connection.request("GET", f"/w/api.php?{urlencode(query)}", headers={"User-Agent": USER_AGENT})
@@ -79,7 +94,10 @@ def fetch(**query) -> dict:
         reply = response.read()
         if response.status != 200:
             raise OSError(f"{HOST} answered {response.status}: {reply[:200]!r}")
-        return json.loads(reply)
+        data = json.loads(reply)
+        if "error" in data:  # with status 200 all the same
+            raise Busy(f"Wikipedia sent an error: {str(data['error'].get('code'))[:80]}")
+        return data
     finally:
         connection.close()
 
@@ -131,6 +149,13 @@ def choose(topic: str, pages: list[dict]) -> dict | None:
     return None
 
 
+def meanings(topic: str, pages: list[dict]) -> list[str]:
+    """The names of up to three articles that the topic can mean."""
+    words = set(key(topic).split())
+    return [" ".join(re.sub(r"[(),]", " ", p["title"]).split()) for p in pages
+            if not p["meanings"] and words <= set(key(p["title"]).split())][:3]
+
+
 def opening(text: str) -> str:
     """The first sentence or two, without the parts in brackets, such as how to pronounce a name."""
     text = " ".join(text.split())
@@ -155,19 +180,22 @@ def look_up(topic: str, details: bool = False) -> str | dict:
     if not key(topic):
         raise ValueError("topic must be the name of something")
     try:
-        pages = search(topic)
+        busy = None
+        try:
+            pages = search(topic)
+        except Busy as error:
+            pages, busy = [], error  # an article with exactly this name can still be found
         page = choose(topic, pages)
         if page and not page["text"]:
             page = named(page["title"]) or page
+        names = meanings(topic, pages) if page and page["meanings"] else []
+        if busy and not names and (not page or page["meanings"]):
+            raise busy  # so that nobody hears that there is no such article
     except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
         print(f"Wikipedia failed: {error!r}", file=sys.stderr, flush=True)
         return UNREACHABLE
-    if page and page["meanings"]:
-        words = set(key(topic).split())
-        names = [" ".join(re.sub(r"[(),]", " ", p["title"]).split()) for p in pages
-                 if not p["meanings"] and words <= set(key(p["title"]).split())][:3]
-        if names:
-            return WhichOne(topic, names)
+    if names:
+        return WhichOne(topic, names)
     if not page or page["meanings"] or not opening(page["text"]):
         raise ValueError(NOT_FOUND.format(topic) if details else f"I couldn't find {topic} on Wikipedia")
     print(f"Wikipedia: https://{HOST}/wiki/{quote(page['title'].replace(' ', '_'))}", flush=True)
