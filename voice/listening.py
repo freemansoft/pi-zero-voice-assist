@@ -35,6 +35,10 @@ WAIT_FOR_SPEECH = blocks(4)
 # Raise this if you are cut off when you pause. Up to about 3 s costs no time with Whisper base,
 # because it starts EARLY and is still busy then.
 END_SILENCE = blocks(2.0)
+# After a pause, only this many loud blocks, this close together, start END_SILENCE again. A noise in the
+# room is often shorter. So is a word such as "up", so the recording still has it.
+SPEECH = 3
+SPEECH_WITHIN = blocks(0.4)
 MARGIN = blocks(0.32)  # kept either side of the speech
 KEEP = blocks(0.24)  # and either side of a pause in it: the rest of a longer pause is left out
 # Transcribing starts after this much quiet, in case that was the end. At least MARGIN, so that it
@@ -183,6 +187,7 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
     first, last = (spoken[0], spoken[-1]) if spoken else (None, None)
     loud = len(spoken)
     heard = list(spoken)  # the positions of all the loud blocks
+    spoke = last  # the last loud block that was not just a short noise
     since = []  # the levels after the last loud block
     guessed = False  # whether early() has taken what was said up to this pause
     loudest = []  # the three loudest so far, so that a knock is not taken for the voice
@@ -201,6 +206,8 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
                 print(f"Carried on after a pause of {(len(since) - 1) * BLOCK_S:.1f} s", flush=True)
             last = position
             heard.append(position)
+            if loud < 2 or position - spoke <= MARGIN or sum(position - h < SPEECH_WITHIN for h in heard[-SPEECH:]) >= SPEECH:
+                spoke = position
             since.clear()
             if guessed:
                 early.drop()
@@ -216,10 +223,12 @@ def until_quiet(mic, level, recording, threshold, spoken=(), quiet=None, cancell
             return None
         if speaking:
             start = start_of_request(first, after, recording, level, threshold)
-            if position - last >= END_SILENCE or position + 1 - start >= MAX_RECORD:
+            if position - spoke >= END_SILENCE and position - last >= MARGIN or position + 1 - start >= MAX_RECORD:
                 if since:  # if this is close to the level of speech, a quiet voice was cut off
-                    print(f"Stopped after {len(since) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
+                    print(f"Stopped after {(position - spoke) * BLOCK_S:.1f} s of quiet, at up to {max(since):.0f} dB. "
                           f"Speech is above {threshold:.0f} dB", flush=True)
+                if last > spoke:
+                    print(f"Short noises in that: {sum(h > spoke for h in heard) * BLOCK_S:.1f} s", flush=True)
                 end = min(last + 1 + MARGIN, start + MAX_RECORD, len(recording))
                 request = shorten_pauses(recording, start, end, heard)
                 if len(request) < end - start:

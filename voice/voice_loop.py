@@ -237,9 +237,11 @@ NOISE_WORDS = ("you", "so", "and")  # which mean nothing when they are all that 
 def clean_transcript(text: str) -> str:
     """Drop sound labels such as [BLANK_AUDIO] or (music); "" means no speech.
 
-    Whisper also makes one of NOISE_WORDS out of silence or faint noise.
+    Whisper also makes one of NOISE_WORDS out of silence or faint noise. Parakeet can write "to morrow",
+    but "to Morrow" is a town.
     """
     text = " ".join(re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text).split())
+    text = re.sub(r"\b([Tt])o[ -]morrow\b", r"\1omorrow", text)
     words = re.sub(r"[^a-z0-9]", "", text.lower())
     return "" if not words or words in NOISE_WORDS else text
 

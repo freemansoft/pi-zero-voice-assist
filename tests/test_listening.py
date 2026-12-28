@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice"))
 import listening  # noqa: E402
-from listening import EARLY, END_SILENCE, KEEP, MARGIN, MAX_RECORD, PHRASE, WAIT_FOR_SPEECH, blocks  # noqa: E402
+from listening import EARLY, END_SILENCE, KEEP, MARGIN, MAX_RECORD, PHRASE, SPEECH, WAIT_FOR_SPEECH, blocks  # noqa: E402
 
 QUIET, VOICE = -80, -45
 
@@ -85,6 +85,29 @@ class RecordUntilQuietTest(unittest.TestCase):
                 with self.subTest(said=said, quiet=quiet):
                     self.assertEqual(self.record([QUIET] * 15 + [VOICE] * said + [QUIET] * quiet + [VOICE] * 6).count(VOICE), heard)
 
+    def test_short_noises_do_not_keep_it_listening(self):
+        """But they are kept, in case one was a short word. SPEECH loud blocks count as more talking."""
+        said = [QUIET] * 15 + [VOICE] * 6
+        for size in range(1, SPEECH + 1):
+            with self.subTest(size=size):
+                heard = self.record(said + ([QUIET] * 10 + [VOICE] * size) * 5)
+                self.assertEqual(heard.count(VOICE), 6 + size * (5 if size >= SPEECH else 2))
+                extra = self.mic.reads - len(said) - END_SILENCE
+                if size >= SPEECH:
+                    self.assertEqual(extra, 5 * (10 + size))
+                else:
+                    self.assertLess(extra, MARGIN)  # which it waits after a noise, so as not to cut a word short
+
+    def test_a_noise_just_before_the_end_is_not_cut_short(self):
+        heard = self.record([QUIET] * 15 + [VOICE] * 6 + [QUIET] * (END_SILENCE - 2) + [VOICE])
+        self.assertEqual(heard[-MARGIN - 1:], [VOICE] + [QUIET] * MARGIN)
+        self.assertEqual(self.mic.reads, 21 + END_SILENCE - 1 + MARGIN)
+
+    def test_short_noises_are_logged(self):
+        with mock.patch("listening.print") as shown:
+            self.record([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 10 + [VOICE] * 2)
+        self.assertIn("Short noises in that: 0.2 s", [c.args[0] for c in shown.call_args_list])
+
     def test_the_middle_of_a_long_pause_is_left_out(self):
         """The quiet blocks here are numbered, to see which are kept."""
         for pause in (0, 2 * KEEP, 2 * KEEP + 1, END_SILENCE - 1):
@@ -152,6 +175,10 @@ class RecordUntilQuietTest(unittest.TestCase):
         for levels in ([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 20 + [VOICE] * 6, [VOICE] * 6 + [QUIET] * 20 + [VOICE] * 6):
             pcm, given = self.early(levels)
             self.assertEqual(given[-1][1], pcm)
+
+    def test_early_audio_has_short_noises_too(self):
+        pcm, given = self.early([QUIET] * 15 + [VOICE] * 6 + [QUIET] * 10 + [VOICE])
+        self.assertEqual(given[-1][1], pcm)
 
     def test_early_is_tried_until_it_is_not_busy(self):
         levels, tries = [QUIET] * 15 + [VOICE] * 6, []

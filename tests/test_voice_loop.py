@@ -38,6 +38,11 @@ class VoiceLoopTest(unittest.TestCase):
     def test_speech_is_kept_on_one_line(self):
         self.assertEqual(voice_loop.clean_transcript(" Hello\n there. [MUSIC]"), "Hello there.")
 
+    def test_tomorrow_as_two_words(self):
+        for heard, meant in (("Remind me to go to Lowes to morrow.", "Remind me to go to Lowes tomorrow."),
+                             ("To morrow's weather", "Tomorrow's weather"), ("Is it far to Morrow?", "Is it far to Morrow?")):
+            self.assertEqual(voice_loop.clean_transcript(heard), meant)
+
     def test_sentences_with_noise_words_are_kept(self):
         for text in ("Who are you?", "So what's the weather?", "And tomorrow?", "So so"):
             self.assertEqual(voice_loop.clean_transcript(text), text)

@@ -178,6 +178,13 @@ flowchart TB
 
 Every recording stops at 10 seconds, even if you are still talking.
 
+**Short noises don't start the 2 seconds again.** Once you pause, a sound counts as more talking if about 0.24 s
+of it is loud. The recording keeps shorter ones, in case one is a word such as "up".
+
+We tested this on 28 December 2026, with 120 requests in computer voices. Of these, 80 ended in one short word after
+a pause. All 120 recordings came out the same as before. We then added a 0.16 s noise about every second. The assistant
+stopped about 2 s after the last word, instead of 5 to 7 s.
+
 ### Starting early
 
 The assistant doesn't wait idly for that quiet. After 0.4 s, it starts to turn what you have
@@ -260,6 +267,7 @@ The [log](../README.md#now-that-it-is-a-service) shows how well this works:
 | "Early start: not used" | You said more, but it couldn't stop, so it started again after the wait |
 | "Whisper got stuck, so trying again" | It [repeated itself](#when-whisper-gets-stuck) |
 | "Carried on after a pause of 0.8 s" | How long you paused during a request |
+| "Short noises in that: 0.2 s" | It heard short noises after you stopped, and didn't wait longer for them |
 | "Left out 0.3 s of pauses" | How much shorter the recording became |
 
 If it often says "not used", raise `EARLY` for Parakeet, or `EARLY_IF_KEPT` for the others.
@@ -310,6 +318,7 @@ Deploy and restart after a change. Times are in seconds.
 | Setting | Now | Where | Does |
 |---|---|---|---|
 | `END_SILENCE` | 2.0 | `voice/listening.py` | How much quiet ends a request. Raise it if it cuts you off |
+| `SPEECH` | 3 | `voice/listening.py` | How many loud blocks of 0.08 s count as more talking. At 1, any noise does |
 | `EARLY` | 0.4 | `voice/listening.py` | How much quiet starts the text early. Keep it above 0.32. Above 2 turns it off |
 | `EARLY_IF_KEPT` | 0.72 | `voice/listening.py` | The same, for Whisper on a 512 MB board, or for Moonshine |
 | `KEEP` | 0.24 | `voice/listening.py` | How much of a pause to keep on each side. Above 1 keeps every pause |
@@ -331,5 +340,6 @@ mono WAV file.
 | It cuts you off when you pause | Hold the button while you speak, or raise `END_SILENCE` |
 | It often mishears one phrase | Use other words, or [add a way of asking](../README.md#add-a-way-of-asking) |
 | It answers a noise with a question | Say "What did you hear?" If it's one word, add that to `NOISE_WORDS` in `voice/voice_loop.py` |
+| It writes "to morrow" | Nothing. The assistant changes it to "tomorrow", for every request |
 | It repeats itself | Use `base`. `tiny` does this more often. It [tries again](#when-whisper-gets-stuck) by itself |
 | Moonshine hears no words | Use Whisper |
