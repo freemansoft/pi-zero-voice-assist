@@ -38,6 +38,10 @@ The rings around the ears were rounded domes, which need supports to print. Clau
 
 It also found another spot that would have needed supports, the top of a wide opening on one side, and slanted its corners. I hadn't asked for that. It told me what it had done and why, and I kept it.
 
+Here is the design from behind, with the back cut away to show the servos in their seats:
+
+![The head from behind, cut open, with a blue servo bolted inside each side wall and an antenna outside](../case/adabot/head-servos.png)
+
 I printed the head, and the servos fit. I never would have gotten that right myself.
 
 I recorded this video at that point, on Christmas Day. It shows Claude's 3D model, the printed head and the servos in their seats:
@@ -91,6 +95,8 @@ Everything is in the [AdaBot case folder](https://github.com/freemansoft/pi-zero
 - [The first hub](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/hub-first-version.stl), if you want to see what didn't work
 - [All four prompts](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/case/adabot/prompts.md), with their times
 
+The model is also [on Printables](https://www.printables.com/model/1985920-adabot-google-aiy-voice-kit-with-servos).
+
 GitHub shows the STL files in 3D, so you can turn them around in your browser. Small servos vary from maker to maker, so measure yours before you print.
 
-The antennas and lids are Adafruit's originals. Get those from [their page](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit). My head is adapted from their "Adabot Google AIY Voice Kit" and shared under the same license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adafruit hasn't endorsed this version.
+The antennas and lids are Adafruit's originals. Get those from [their page](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit). My head and its picture are adapted from their "Adabot Google AIY Voice Kit" and shared under the same license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adafruit hasn't endorsed this version.

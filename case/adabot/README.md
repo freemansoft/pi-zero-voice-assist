@@ -6,6 +6,12 @@ This is a 3D-printed case for the assistant. Two small servos inside it move the
 It changes [Adafruit's AdaBot case](https://www.printables.com/model/7218-adabot-google-aiy-voice-kit).
 The program for the ears is on [another page](../../docs/hardware-tools.md#moving-ears).
 
+**This model is also [on Printables](https://www.printables.com/model/1985920-adabot-google-aiy-voice-kit-with-servos).**
+
+![The robot head from the front, with an antenna on each side and two blue servos inside](head-assembled.png)
+
+This picture is from the 3D design. It leaves out the lids, the electronics and the wires.
+
 ## Files
 
 | File | What | How many |
@@ -82,6 +88,11 @@ Wear eye protection when you cut the horns.
 
 Don't turn an adapter by hand. That can strip the servo's gears.
 
+This cut through both ears shows how the parts fit together. The servos are blue, the horns are white
+and the adapters are orange.
+
+![A cut through the head, with a servo, horn, adapter and antenna on each side](head-cut-through.png)
+
 ## What has been tried
 
 - **We printed and built one set** on 26 December 2026. "Wiggle your ears" worked.
@@ -92,7 +103,7 @@ Don't turn an adapter by hand. That can strip the servo's gears.
 
 | Files | License |
 |---|---|
-| `head.stl`, `head.step` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `head.stl`, `head.step`, and the three pictures of the head | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `hub-half.stl`, `hub-half.step` | [MIT](../../LICENSE), like the program |
 
 We adapted the head from `av-headh.stl` in "Adabot Google AIY Voice Kit" by Adafruit. That is
@@ -103,3 +114,5 @@ has not endorsed this version. These are the changes:
 - It has seats and screw holes for two servos.
 - The ear sockets are wider, and the rings around them are cones.
 - The wide port opening has slanted top corners.
+
+The pictures also show Adafruit's antenna, `av-earc.stl`. We didn't change its shape.
