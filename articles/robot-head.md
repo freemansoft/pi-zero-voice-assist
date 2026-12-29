@@ -4,7 +4,7 @@ I find out something new about Claude every week. This week I took somebody else
 
 There are thousands of free designs out there that are almost what you want. Usually all you get is an STL file, which is just the outside surface of the shape. That's easy to print and hard to change, unless you know your way around a CAD program. I don't, and I didn't need to.
 
-![PHOTO: the finished head, antennas on]()
+![The finished robot head on a desk, printed in white, with two black antennas and a green button on top](images/robot-head.jpg)
 
 ## The robot
 
@@ -43,6 +43,10 @@ Here is the design from behind, with the back cut away to show the servos in the
 ![The head from behind, cut open, with a blue servo bolted inside each side wall and an antenna outside](../case/adabot/head-servos.png)
 
 I printed the head, and the servos fit. I never would have gotten that right myself.
+
+Here they are in the finished head, with the speaker, the Pi and the Voice HAT:
+
+![The open head from above. A blue servo sits against each side wall, next to the speaker and the Voice HAT. The lid beside it holds the button and the microphone board](images/robot-head-inside.jpg)
 
 I recorded this video at that point, on Christmas Day. It shows Claude's 3D model, the printed head and the servos in their seats:
 
