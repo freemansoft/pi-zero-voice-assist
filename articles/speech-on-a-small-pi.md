@@ -1,6 +1,6 @@
-# Choosing speech recognition and voices to fit your Raspberry Pi's memory
+# Choosing speech recognition and voices to fit your Raspberry Pi
 
-The best speech-to-text and text-to-speech for a Raspberry Pi depend on how much memory it has. Two of the cheapest are a Pi Zero 2 W, with 512 MB, and a Pi 3, with 1 GB. Both can do all of the speech processing locally, if we pick the right software for each.
+The best speech-to-text and text-to-speech for a Raspberry Pi depend on how much memory it has and how fast its processor is. Two of the cheapest are a Pi Zero 2 W, with 512 MB, and a Pi 3, with 1 GB. Both can do all of the speech processing locally, if we pick the right software for each.
 
 My [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) checks the memory when it starts, and picks its speech-to-text and text-to-speech to match. I tried several speech-to-text models and 18 voice options to work out what it should pick:
 
@@ -11,6 +11,10 @@ My [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) checks
 | 2 GB or more | Parakeet | Piper |
 
 Whisper is the same on the two small boards, and the memory decides which text-to-speech fits next to it. With 2 GB or more, there's room for a bigger speech-to-text model called Parakeet.
+
+Fitting in memory isn't enough for a speech-to-text model. It also has to be quick, because nothing else can happen until it has worked out what you said. The slowest I settled for was Whisper `base` on the two small boards, at 3 to 4 seconds for a short request. A bigger Whisper model took almost 5 seconds even on a Pi 400, which has a faster processor, so it didn't make the list.
+
+My program only checks memory size. That works because every Pi with 2 GB or more also has a faster processor than a Pi 3.
 
 ## The memory budget
 
@@ -73,6 +77,12 @@ I took my own advice and tried it with a real voice, though only for 7 requests 
 
 The faster processor helped Whisper `base` too. It took 3.1 seconds on the Pi 3 and 1.3 on the Pi 400, and gave exactly the same text on both. **A faster board gets you the same answer sooner. A bigger model gets you a better one.**
 
+### Could an LLM fix the mistakes?
+
+Sometimes. When my Pi doesn't recognize a request, it sends the text to an LLM, and tells it that the text may contain speech recognition mistakes. The LLM can sometimes work out what I meant from the rest of the sentence.
+
+I could send it every request to correct, but then the text of everything I say would leave the Pi, even for a timer. It would also add a wait, and might cost money. And it only works when the sentence gives the mistake away. If the Pi hears "fifteen minutes" instead of "fifty", nothing looks wrong. I haven't measured how much it helps, and I'd rather start with a better model on the Pi.
+
 ## Text-to-speech
 
 Here is one voice from each of the four programs I tried:
@@ -115,6 +125,6 @@ The second change is worth making on any Pi, because you hear the first words so
 
 You don't need a big computer or a cloud service to talk to a Raspberry Pi, but you're still limited by the hardware. On a Pi Zero 2 W or a Pi 3, it takes 3 to 4 seconds to turn a short request into text, and about another second to start speaking. That's fine for setting a timer. It's slow for a conversation, and only a faster processor fixes that without more mistakes.
 
-You do need to choose the speech recognition and the voice together, and start from the memory you have. With 512 MB, you have to decide which matters more: understanding you correctly, or sounding natural. I chose understanding. With 1 GB, you don't have to choose. With 2 GB or more, you can have a model that understands you better still.
+You do need to choose the speech recognition and the voice together, and start from the memory you have. Then check that the speech recognition is quick enough on your processor. With 512 MB, you have to decide which matters more: understanding you correctly, or sounding natural. I chose understanding. With 1 GB, you don't have to choose. With 2 GB or more, you can have a model that understands you better still.
 
 All the measurements are on the [speech-to-text](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/speech-to-text.md) and [text-to-speech](https://github.com/freemansoft/pi-zero-voice-assist/blob/main/docs/text-to-speech.md) pages in my GitHub repository, including the other 14 voice options.
