@@ -4,7 +4,9 @@ If you have a Google AIY Voice Kit in a drawer, get it out. The original board, 
 
 I'm using mine for a [voice assistant](https://github.com/freemansoft/pi-zero-voice-assist) that listens and talks on the Pi itself. Here are the settings, the pins, and a bonus that comes with the board's I2S sound: it leaves the Pi's PWM hardware free for other uses.
 
-[PHOTO: the Voice HAT v1 on a Pi, with the microphone board, button and speaker connected]
+![An open 3D-printed case from above. The Voice HAT sits on a Pi in the middle, with the speaker on its left. The lid beside it holds the green button and the microphone board](images/robot-head-inside.jpg)
+
+This is mine, in a 3D-printed case. The Voice HAT is on top of the Pi, with the speaker to its left. The microphone board and the button are in the lid. The two blue servos are my own addition.
 
 ## What's on the board
 
