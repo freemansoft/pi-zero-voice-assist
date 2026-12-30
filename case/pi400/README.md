@@ -5,8 +5,11 @@
 These are design notes for two 3D-printed cases. Each holds a Raspberry Pi 400's board, out of its keyboard.
 They say what we need, what we decided and what is left to test. The sizes live in the design files.
 
-**Status on December 28, 2026:** both designs are drawn, and we have printed a few parts. Nobody has
-assembled either case yet.
+**To build one:** follow [Build the Voice HAT version](build-voice-hat.md). Both cases need
+[a cut metal plate](cutting-the-plate.md), and that page has a full-size template to print.
+
+**Status on December 29, 2026:** both designs are drawn. We have assembled an earlier Voice HAT case, which
+used screws. Nobody has assembled either of the versions with clips yet.
 
 | | Voice HAT version | ReSpeaker version |
 |---|---|---|
@@ -49,6 +52,7 @@ Both versions use the same board rail, spacer rings and cut metal plate.
 
 - **Board lies flat.** The board is thin, so the case can be low.
 - **Metal plate is cut.** The whole plate is 263 mm wide, too wide for the case and the printer.
+  [How to cut it](cutting-the-plate.md)
 - **Ribbon cable runs straight.** It is hard to bend, so the voice board lines up with the Pi's 40 pins.
 - **Cable is an extension, 170 mm between its connectors.** A cable with two sockets and a pin strip swaps the rows. That can put 5 V on a 3.3 V pin.
 - **Rail keeps two screws.** Without them, a tug on a plug could pull the back cover off.
@@ -80,6 +84,7 @@ We checked the Pi board's sizes against two cases on Printables:
 ## What we have tested
 
 - **Board rail:** we printed it in PETG, and it fits the board. Our print lacks the two holes for the board's front corners. A 2.1 mm drill can add them.
+- **Cut plate:** we cut one to the lines on [the template](plate-cutting-template.pdf), and it fits.
 - **Heat, with the cut plate on the open rail:** all four cores were busy for 20 minutes. The highest temperature was 67.6 °C, and the Pi didn't slow down.
 - **Older front panel:** we printed one with the hexagon pattern. It doesn't fit the new body.
 - **Tab test:** all three pieces fell out, so it proved nothing. The bracket bends too easily, and nothing holds the foot of a piece. We kept 0.7 mm.
@@ -170,6 +175,7 @@ is one part, with its adjustable sizes and the reasons for them. Lines that star
 3. If the online design is gone, ask for a new 3D Builds design from the folder's files.
 4. Export new 3MF files from the design's Build it tab. Set the body and back cover to PETG.
 5. Copy the changed source files and 3MF files here, and update this page.
+6. Update the build page, the cutting page and their pictures. The cutting template is a drawing of its own.
 
 We rebuilt both designs from copies of these folders, and their checks for overlapping parts passed. The
 folders leave out the `.mesh.txt` files, which the design tool makes again.
